@@ -1,0 +1,11 @@
+/// Pure zero-capability DOM AST, Tier 0/1/2 classifier, scoped CSS hasher, and HTML5 document renderer.
+Package {
+    name: "edda_dom"
+    version: "0.2.0-rc.1"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "html", source: .Blood }
+    ]
+}

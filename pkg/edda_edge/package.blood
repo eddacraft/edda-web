@@ -1,0 +1,13 @@
+/// Edge WASM SSR/API service layers (EdgeKv, EdgeEnv), packed Fetch ABI codec, and Cloudflare Worker templates.
+Package {
+    name: "edda_edge"
+    version: "0.2.0-rc.1"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "edda_dom", caps: [] }
+        Dep { name: "edda_router", caps: [] }
+        Dep { name: "edda_content", caps: [] }
+    ]
+}

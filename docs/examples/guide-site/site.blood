@@ -1,0 +1,48 @@
+namespace guide_site
+
+pub fn home_document() -> edda_dom.Document {
+    let body = edda_dom.main_el([], [
+        edda_dom.h1([edda_dom.attr("id", "top")], [edda_dom.text("Field guide")]),
+        edda_dom.p([], [edda_dom.text("Read the installation steps and check the result of your first local build.")]),
+        edda_dom.a([edda_dom.attr("href", "/docs/start#guide")], [edda_dom.text("Start here")]),
+        edda_dom.a([edda_dom.attr("href", "/docs/first-page#change-the-heading")], [edda_dom.text("Edit a page")]),
+    ])
+    edda_dom.Document.new(
+        "Field guide",
+        "Static site and Edge WASM service authored in zero-capability Blood.",
+        "https://example.com/",
+        move body,
+    )
+}
+
+pub fn routes() -> edda_router.RouteTable {
+    let table = edda_router.RouteTable.new("https://example.com", "Field guide", "Install and check the toolkit")
+    assert (try table.add(edda_router.RouteSpec {
+        id: "home", method: .Get, pattern: "/", mode: .Static,
+        expected_tier: .Tier0, summary: "Home", public_index: true,
+    })).is_ok()
+    assert (try table.add(edda_router.RouteSpec {
+        id: "health", method: .Get, pattern: "/api/health", mode: .EdgeApi,
+        expected_tier: .Tier0, summary: "Health check", public_index: false,
+    })).is_ok()
+    assert (try table.add(edda_router.RouteSpec {
+        id: "guide", method: .Get, pattern: "/docs/start", mode: .Static,
+        expected_tier: .Tier0, summary: "Start here", public_index: true,
+    })).is_ok()
+    assert (try table.add(edda_router.RouteSpec {
+        id: "tutorial", method: .Get, pattern: "/docs/first-page", mode: .Static,
+        expected_tier: .Tier0, summary: "First page", public_index: true,
+    })).is_ok()
+    move table
+}
+
+pub fn handle_edge(req: edda_edge.EdgeRequest) -> edda_edge.EdgeResponse {
+    if req.path != "/api/health" {
+        return edda_edge.EdgeResponse.not_found("unknown_path")
+    }
+    if req.method != "GET" && req.method != "HEAD" {
+        return edda_edge.EdgeResponse.method_not_allowed("GET, HEAD")
+    }
+    edda_edge.EdgeResponse.json(200u16, "{\"status\":\"ok\"}")
+        .with_cache_control("no-store")
+}

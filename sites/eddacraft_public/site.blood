@@ -1,0 +1,393 @@
+/// eddacraft public showcase site bundle, route table, and Edge SSR/API handler.
+namespace eddacraft_public
+
+pub struct BuiltStaticPage {
+    pub route: str
+    pub doc: edda_dom.Document
+    pub content_doc: Option<edda_content.ContentDoc>
+}
+
+pub struct SiteBundle {
+    pub route_table: edda_router.RouteTable
+    pub static_pages: Vec<BuiltStaticPage>
+    pub content_docs: Vec<edda_content.ContentDoc>
+    pub css_text: str
+}
+
+@derive(Eq, Show, std.Json)
+pub struct HealthApiResponse {
+    pub status: str
+    pub r#region: str
+    pub kv_status: str
+    pub service: str
+    pub version: str
+}
+
+@derive(Eq, Show, std.Json)
+pub struct EvaluateApiRequest {
+    pub path: str
+    pub snippet: str
+}
+
+@derive(Eq, Show, std.Json)
+pub struct EvaluateApiResponse {
+    pub decision: str
+    pub safe_default: str
+    pub rule_id: str
+    pub blast_radius_symbols: u32
+    pub summary: str
+    pub eval_count: u64
+}
+
+@derive(Eq, Show, std.Json)
+pub struct EvaluateStatsResponse {
+    pub eval_count: u64
+    pub last_decision: str
+    pub last_rule: str
+    pub r#region: str
+}
+
+priv fn push_route_checked(mut rt: edda_router.RouteTable, move spec: edda_router.RouteSpec) {
+    let res = try rt.add(move spec)
+    assert res.is_ok()
+}
+
+pub fn build_route_table() -> edda_router.RouteTable {
+    let rt = edda_router.RouteTable.new(
+        "https://eddacraft.ai",
+        "eddacraft",
+        "A Blood framework for static sites, browser interactions and Workers.",
+    )
+
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "home",
+        method: .Get,
+        pattern: "/",
+        mode: .Static,
+        expected_tier: .Tier0,
+        summary: "edda-web framework showcase",
+        public_index: true,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "docs_index",
+        method: .Get,
+        pattern: "/docs",
+        mode: .Static,
+        expected_tier: .Tier0,
+        summary: "Documentation overview, control points, agent surfaces, and payload tiers",
+        public_index: true,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "docs_architecture",
+        method: .Get,
+        pattern: "/docs/architecture",
+        mode: .Static,
+        expected_tier: .Tier0,
+        summary: "anvil Decision Integrity, pre-write validation gate, and GATT-006 graph architecture",
+        public_index: true,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "docs_policy_packs",
+        method: .Get,
+        pattern: "/docs/policy-packs",
+        mode: .Static,
+        expected_tier: .Tier0,
+        summary: "Deterministic pre-write policy packs and guardrails reference",
+        public_index: true,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "docs_edda_web",
+        method: .Get,
+        pattern: "/docs/edda-web",
+        mode: .Static,
+        expected_tier: .Tier0,
+        summary: "edda-web zero-capability views, Tier 0/1/2 classifier, and coalesced WASM guide",
+        public_index: true,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "not_found_404",
+        method: .Get,
+        pattern: "/404.html",
+        mode: .Static,
+        expected_tier: .Tier0,
+        summary: "Tier 0 diagnostic 404 Not Found page",
+        public_index: false,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "cli_onboarding",
+        method: .Get,
+        pattern: "/cli",
+        mode: .Static,
+        expected_tier: .Tier1,
+        summary: "Interactive Tier 1 edda-web setup tabs, copy blocks, and troubleshooting",
+        public_index: true,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "policy_playground",
+        method: .Get,
+        pattern: "/playground",
+        mode: .Static,
+        expected_tier: .Tier2,
+        summary: "Interactive Tier 2 coalesced WASM anvil Policy & GATT-006 Attestation Playground",
+        public_index: true,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "edge_status_ssr",
+        method: .Get,
+        pattern: "/status",
+        mode: .EdgeSsr,
+        expected_tier: .Tier0,
+        summary: "Dynamic Edge WASM SSR telemetry and pre-write decision ledger",
+        public_index: false,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "api_health",
+        method: .Get,
+        pattern: "/api/health",
+        mode: .EdgeApi,
+        expected_tier: .Tier0,
+        summary: "Edge Worker health, region, and KV probe",
+        public_index: false,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "api_evaluate",
+        method: .Post,
+        pattern: "/api/evaluate",
+        mode: .EdgeApi,
+        expected_tier: .Tier0,
+        summary: "Evaluate a proposed file write against anvil policy packs and persist KV counters",
+        public_index: false,
+    })
+    push_route_checked(mut rt, edda_router.RouteSpec {
+        id: "api_evaluate_stats",
+        method: .Get,
+        pattern: "/api/evaluate/stats",
+        mode: .EdgeApi,
+        expected_tier: .Tier0,
+        summary: "Read aggregate pre-write evaluation stats from EdgeKv",
+        public_index: false,
+    })
+
+    move rt
+}
+
+pub fn build_site_bundle() -> SiteBundle {
+    let theme = build_theme()
+    let rt = build_route_table()
+
+    let arch_doc = load_architecture_doc()
+    let packs_doc = load_policy_packs_doc()
+    let edda_doc = load_edda_web_doc()
+
+    let home_page = BuiltStaticPage {
+        route: "/",
+        doc: render_home_page(theme),
+        content_doc: .None,
+    }
+    let docs_page = BuiltStaticPage {
+        route: "/docs",
+        doc: render_docs_index_page(theme),
+        content_doc: .None,
+    }
+    let arch_page = BuiltStaticPage {
+        route: "/docs/architecture",
+        doc: render_content_doc_page(theme, arch_doc),
+        content_doc: .Some(arch_doc.clone()),
+    }
+    let packs_page = BuiltStaticPage {
+        route: "/docs/policy-packs",
+        doc: render_content_doc_page(theme, packs_doc),
+        content_doc: .Some(packs_doc.clone()),
+    }
+    let edda_page = BuiltStaticPage {
+        route: "/docs/edda-web",
+        doc: render_content_doc_page(theme, edda_doc),
+        content_doc: .Some(edda_doc.clone()),
+    }
+    let not_found_page = BuiltStaticPage {
+        route: "/404.html",
+        doc: render_not_found_page(theme),
+        content_doc: .None,
+    }
+    let cli_page = BuiltStaticPage {
+        route: "/cli",
+        doc: render_cli_page(theme),
+        content_doc: .None,
+    }
+    let playground_page = BuiltStaticPage {
+        route: "/playground",
+        doc: render_playground_page(theme),
+        content_doc: .None,
+    }
+
+    SiteBundle {
+        route_table: move rt,
+        static_pages: [
+            move home_page,
+            move docs_page,
+            move arch_page,
+            move packs_page,
+            move edda_page,
+            move not_found_page,
+            move cli_page,
+            move playground_page,
+        ],
+        content_docs: [move arch_doc, move packs_doc, move edda_doc],
+        css_text: theme.css_text.clone(),
+    }
+}
+
+priv fn read_eval_count_kv() -> u64 needs { edda_edge.EdgeKv } {
+    let raw = edda_edge.EdgeKv.get("eval:count") ?? "0"
+    std.num.parse_u64(raw) ?? 0u64
+}
+
+priv fn is_dynamic_edge_path(clean_path: str) -> bool {
+    clean_path == "/api/health"
+        || clean_path == "/api/evaluate"
+        || clean_path == "/api/evaluate/stats"
+        || clean_path == "/status"
+}
+
+priv fn format_allow_header(methods: [edda_router.HttpMethod]) -> str {
+    let labels: Vec<str> = Vec.with_capacity<str>(methods.len())
+    for i in 0..methods.len() {
+        labels.push(edda_router.HttpMethod.as_str(methods[i]))
+    }
+    std.text.join(labels, ", ")
+}
+
+pub fn handle_edge(req: edda_edge.EdgeRequest) -> edda_edge.EdgeResponse needs { edda_edge.EdgeKv, edda_edge.EdgeEnv } {
+    let (clean_path, _) = edda_router.split_path_and_query(req.path)
+    let edge_region = edda_edge.EdgeEnv.var("EDDA_REGION") ?? "global"
+    let kv_status = edda_edge.EdgeKv.get("health:override") ?? "ok"
+    let method_opt = req.http_method()
+    let is_get_or_head = method_opt == .Some(.Get) || method_opt == .Some(.Head)
+
+    if clean_path == "/api/health" && is_get_or_head {
+        let payload = std.json.encode(HealthApiResponse {
+            status: kv_status.clone(),
+            r#region: edge_region,
+            kv_status,
+            service: "eddacraft-edge",
+            version: edda_content.FRAMEWORK_VERSION,
+        })
+        return edda_edge.EdgeResponse.json(200u16, payload).with_cache_control("no-store")
+    }
+
+    if clean_path == "/api/evaluate" && method_opt == .Some(.Post) {
+        let parsed = std.json.decode<EvaluateApiRequest>(req.body) catch {
+            std.json.Bad { .. } => return edda_edge.EdgeResponse.bad_request("invalid_evaluate_json"),
+        }
+        let verdict = evaluate_policy(parsed.path, parsed.snippet, strict_all_policy_packs())
+        let next_count = read_eval_count_kv() + 1u64
+        let count_str = "${next_count}"
+        let kv_err = try {
+            edda_edge.EdgeKv.put("eval:count", count_str, 86400u64)?
+            edda_edge.EdgeKv.put("eval:last_decision", verdict.decision, 86400u64)?
+            edda_edge.EdgeKv.put("eval:last_rule", verdict.rule_id, 86400u64)?
+            ""
+        } catch {
+            edda_edge.KvError { detail } => detail,
+        }
+        if !kv_err.is_empty() {
+            return edda_edge.EdgeResponse.json(503u16, "{\"error\":\"kv_unavailable\",\"detail\":${std.json.encode(kv_err)}}")
+        }
+        let payload = std.json.encode(EvaluateApiResponse {
+            decision: verdict.decision,
+            safe_default: verdict.safe_default,
+            rule_id: verdict.rule_id,
+            blast_radius_symbols: verdict.blast_radius_symbols,
+            summary: verdict.summary,
+            eval_count: next_count,
+        })
+        return edda_edge.EdgeResponse.json(200u16, payload).with_cache_control("no-store")
+    }
+
+    if clean_path == "/api/evaluate/stats" && is_get_or_head {
+        let eval_count = read_eval_count_kv()
+        let last_decision = edda_edge.EdgeKv.get("eval:last_decision") ?? "NONE"
+        let last_rule = edda_edge.EdgeKv.get("eval:last_rule") ?? "none"
+        let payload = std.json.encode(EvaluateStatsResponse {
+            eval_count,
+            last_decision,
+            last_rule,
+            r#region: edge_region,
+        })
+        return edda_edge.EdgeResponse.json(200u16, payload).with_cache_control("no-store")
+    }
+
+    if clean_path == "/status" && is_get_or_head {
+        let eval_count = read_eval_count_kv()
+        let last_decision = edda_edge.EdgeKv.get("eval:last_decision") ?? "NONE"
+        let last_rule = edda_edge.EdgeKv.get("eval:last_rule") ?? "none"
+        let (static_page_count, content_doc_count) = if std.os.target() is .Wasm {
+            (8u64, 3u64)
+        } else {
+            let bundle = build_site_bundle()
+            (bundle.static_pages.len(), bundle.content_docs.len())
+        }
+        let theme = build_theme()
+        let doc = render_edge_status_page(
+            theme,
+            EdgeStatusViewData {
+                edge_region,
+                kv_status,
+                eval_count,
+                last_decision,
+                last_rule,
+                static_page_count,
+                content_doc_count,
+            },
+        )
+        return edda_edge.EdgeResponse.ssr_document(200u16, doc).with_cache_control("no-store")
+    }
+
+    if is_dynamic_edge_path(clean_path) {
+        let rt = build_route_table()
+        let allowed = rt.allowed_methods(clean_path)
+        if !allowed.is_empty() {
+            return edda_edge.EdgeResponse.method_not_allowed(format_allow_header(allowed))
+        }
+    }
+
+    if clean_path == "/api" || clean_path.starts_with("/api/") {
+        return edda_edge.EdgeResponse.not_found("api_route_not_found")
+    }
+
+    if !(std.os.target() is .Wasm) && is_get_or_head {
+        let bundle = build_site_bundle()
+        if clean_path == "/assets/site.css" {
+            return edda_edge.EdgeResponse {
+                status: 200u16,
+                headers: [edda_edge.HeaderPair { name: "content-type", value: "text/css; charset=utf-8" }],
+                body: bundle.css_text.clone(),
+            }
+        }
+        for i in 0..bundle.static_pages.len() {
+            if bundle.static_pages[i].route == clean_path {
+                let code: u16 = if clean_path == "/404.html" { 404u16 } else { 200u16 }
+                return edda_edge.EdgeResponse.ssr_document(code, bundle.static_pages[i].doc)
+            }
+        }
+    }
+
+    let theme = build_theme()
+    let not_found_doc = render_not_found_page(theme)
+    edda_edge.EdgeResponse.ssr_document(404u16, not_found_doc).with_cache_control("no-store")
+}
+
+/// The static distribution has no live telemetry or API.
+pub fn static_status_document() -> edda_dom.Document {
+    let theme = build_theme()
+    let intro = edda_dom.section([edda_dom.attr("class", theme.hero_cls)], [
+        edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("Static site")]),
+        edda_dom.p([], [edda_dom.text("Live status requires the native development server or a Cloudflare Worker. This static build has no live telemetry.")]),
+        edda_dom.a([edda_dom.attr("href", "/docs/edda-web")], [edda_dom.text("Read the deployment guide")]),
+    ])
+    wrap_document(DocumentMeta {
+        title: "Status for static builds",
+        description: "Learn where to view live status when serving the static edition of the eddacraft site.",
+        route: "/status", cohort_wasm_url: "", include_json_ld: true,
+    }, render_shell(theme, "/status", "TIER 0 · 0 B JS / 0 B WASM", move intro))
+}

@@ -1,0 +1,119 @@
+/// Access policies are literal, absolute, segment-aligned paths.
+namespace edda_edge
+
+pub fn valid_access_path(path: str) -> bool {
+    if path == "/" {
+        return true
+    }
+    if !path.starts_with("/") || path.ends_with("/") || path.contains("//") {
+        return false
+    }
+    for i in 0..path.len() {
+        let ch = path.byte(i)
+        if ch != '/' && ch != '-' && ch != '_' && !(ch >= '0' && ch <= '9')
+            && !(ch >= 'A' && ch <= 'Z') && !(ch >= 'a' && ch <= 'z') {
+            return false
+        }
+    }
+    true
+}
+
+/// Only included for Workers configured with Access. Key selection never
+/// uses a hostname from an assertion. Cache public keys, never identities.
+priv fn access_runtime(paths: Vec<str>) -> str {
+    if paths.is_empty() {
+        return "const checkAccess = null;\n"
+    }
+    for i in 0..paths.len() {
+        if !valid_access_path(paths[i]) {
+            return "const checkAccess = async () => jsonErrorResponse(503, \"invalid_access_policy\");\n"
+        }
+    }
+    let encoded = std.json.encode(paths)
+    let out = "const ACCESS_PATHS = ${encoded};\n"
+    out.push(r#"let signingKeys;
+
+function jwtBytes(segment) {
+  if (!/^[A-Za-z0-9_-]+$/.test(segment)) throw new Error("invalid encoding");
+  return Uint8Array.from(atob(segment.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+}
+
+async function accessKey(issuer, kid) {
+  const select = keys => keys.find(k => k.kid === kid && k.kty === "RSA" &&
+    (!k.use || k.use === "sig") && (!k.alg || k.alg === "RS256"));
+  if (signingKeys?.issuer === issuer && signingKeys.expires > Date.now()) {
+    const previous = select(signingKeys.keys);
+    if (previous) return previous;
+  }
+  // A new kid can appear during rotation before cached keys expire.
+  const response = await fetch(issuer + "/cdn-cgi/access/certs", {
+    redirect: "error", signal: AbortSignal.timeout(5000)
+  });
+  if (!response.ok) throw new Error("key source unavailable");
+  const { keys } = await response.json();
+  if (!Array.isArray(keys) || !keys.length || keys.length > 16) throw new Error("invalid key set");
+  const selected = select(keys);
+  signingKeys = { issuer, keys, expires: Date.now() + 60000 };
+  return selected;
+}
+
+async function checkAccess(request, env, pathname) {
+  // Match whole decoded segments, including a static host's .html alias.
+  // Do not pass ambiguous encoded separators through to a second decoder.
+  let path;
+  try {
+    path = decodeURIComponent(pathname);
+    if (/%(?:2f|5c)/i.test(pathname) || /[%\\\x00-\x1f\x7f]/.test(path) || path.includes("//")) {
+      return jsonErrorResponse(400, "invalid_path");
+    }
+  } catch {
+    return jsonErrorResponse(400, "invalid_path");
+  }
+  if (!ACCESS_PATHS.some(p => p === "/" || path === p || path.startsWith(p + "/") ||
+      path === p + ".html" || path.startsWith(p + ".html/"))) return null;
+
+  const issuer = env?.ACCESS_ISSUER;
+  const audience = env?.ACCESS_AUD;
+  if (typeof issuer !== "string" ||
+      !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.cloudflareaccess\.com$/.test(issuer) ||
+      typeof audience !== "string" || !audience || audience.trim() !== audience) {
+    return jsonErrorResponse(503, "access_unavailable");
+  }
+  const deny = () => jsonErrorResponse(401, "access_required");
+  const assertion = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!assertion || assertion.length > 32768) return deny();
+  const parts = assertion.split(".");
+  if (parts.length !== 3) return deny();
+  let header, claims, signature;
+  try {
+    header = JSON.parse(textDecoder.decode(jwtBytes(parts[0])));
+    claims = JSON.parse(textDecoder.decode(jwtBytes(parts[1])));
+    signature = jwtBytes(parts[2]);
+  } catch {
+    return deny();
+  }
+  if (header?.alg !== "RS256" || typeof header.kid !== "string" ||
+      !header.kid || header.kid.length > 256 || header.crit !== undefined ||
+      claims?.iss !== issuer || (claims.type !== undefined && claims.type !== "app")) return deny();
+  const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!aud.every(value => typeof value === "string") || !aud.includes(audience)) return deny();
+  try {
+    const jwk = await accessKey(issuer, header.kid);
+    if (!jwk) return deny();
+    const algorithm = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+    const key = await crypto.subtle.importKey("jwk", jwk, algorithm, false, ["verify"]);
+    const signed = textEncoder.encode(parts[0] + "." + parts[1]);
+    if (!await crypto.subtle.verify(algorithm.name, key, signature, signed)) return deny();
+  } catch {
+    return jsonErrorResponse(503, "access_unavailable");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const { sub, email = "", exp, iat, nbf } = claims;
+  if (!Number.isSafeInteger(exp) || exp <= now || !Number.isSafeInteger(iat) || iat > now ||
+      (nbf !== undefined && (!Number.isSafeInteger(nbf) || nbf > now)) ||
+      typeof sub !== "string" || !sub.trim() || typeof email !== "string") return deny();
+  return { subject: sub, email };
+}
+"#)
+    move out
+}

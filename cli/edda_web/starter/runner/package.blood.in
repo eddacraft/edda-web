@@ -1,0 +1,11 @@
+Package {
+    name: "__SITE___runner"
+    src: "."
+    entry: "__SITE___runner.main"
+    caps: [.Fs, .Stdio, .Env, .Clock, .Process]
+    deps: [
+        Dep { name: "__PACKAGE__", allow_ffi: true, caps: [] }
+        Dep { name: "edda_edge", caps: [] }
+        Dep { name: "edda_build", caps: [.Fs, .Process, .Env, .Stdio, .Clock] }
+    ]
+}

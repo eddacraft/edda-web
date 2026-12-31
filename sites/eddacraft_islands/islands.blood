@@ -1,0 +1,684 @@
+/// Shared deterministic Anvil policy evaluator and Tier 2 freestanding wasm32-unknown coalesced islands.
+namespace eddacraft_islands
+
+@derive(Copy, Eq, Show)
+pub struct PolicyPackConfig {
+    pub enforce_crypto_signoff: bool
+    pub enforce_secrets: bool
+    pub enforce_caps_boundary: bool
+}
+
+pub fn PolicyPackConfig.strict_all() -> PolicyPackConfig {
+    PolicyPackConfig {
+        enforce_crypto_signoff: true,
+        enforce_secrets: true,
+        enforce_caps_boundary: true,
+    }
+}
+
+@derive(Eq, Show)
+pub struct PolicyVerdict {
+    pub decision: str
+    pub safe_default: str
+    pub rule_id: str
+    pub blast_radius_symbols: u32
+    pub summary: str
+}
+
+priv fn ascii_lower(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { b + 32u8 } else { b }
+}
+
+priv fn contains_icase(haystack: str, needle: str) -> bool {
+    let hlen = haystack.len()
+    let nlen = needle.len()
+    if nlen == 0u64 {
+        return true
+    }
+    if hlen < nlen {
+        return false
+    }
+    let limit = (hlen - nlen) + 1u64
+    for start in 0..limit {
+        let matched = for j in 0..nlen {
+            if ascii_lower(haystack.byte(start + j)) != ascii_lower(needle.byte(j)) {
+                break false
+            }
+        } else {
+            true
+        }
+        if matched {
+            return true
+        }
+    }
+    false
+}
+
+/// Pure Blood pre-write policy evaluator shared by the client WASM island and Edge `POST /api/evaluate`.
+pub fn evaluate_policy(path: str, snippet: str, packs: PolicyPackConfig) -> PolicyVerdict {
+    let has_secret_marker = contains_icase(snippet, "aws_secret")
+        || contains_icase(snippet, "access_key")
+        || contains_icase(snippet, "private_key")
+        || contains_icase(snippet, "credential_literal")
+        || contains_icase(snippet, "bearer_token")
+
+    if has_secret_marker {
+        if packs.enforce_secrets {
+            return PolicyVerdict {
+                decision: "BLOCK",
+                safe_default: "do-not-write",
+                rule_id: "secret-detection",
+                blast_radius_symbols: 14u32,
+                summary: "Hardcoded credential material detected in proposed write; bind secrets through EdgeEnv instead.",
+            }
+        }
+        return PolicyVerdict {
+            decision: "WARN",
+            safe_default: "write",
+            rule_id: "secret-detection",
+            blast_radius_symbols: 14u32,
+            summary: "Advisory: credential literal matched while secret-detection enforcement is disabled.",
+        }
+    }
+
+    let touches_crypto_or_auth = contains_icase(path, "auth/")
+        || contains_icase(path, "crypto/")
+        || contains_icase(path, "jwt")
+        || contains_icase(path, "tls")
+        || contains_icase(snippet, "alg = \"none\"")
+        || contains_icase(snippet, "alg: 'none'")
+        || contains_icase(snippet, "skip_verify")
+
+    if touches_crypto_or_auth {
+        if packs.enforce_crypto_signoff {
+            return PolicyVerdict {
+                decision: "BLOCK",
+                safe_default: "do-not-write",
+                rule_id: "crypto-human-signoff",
+                blast_radius_symbols: 31u32,
+                summary: "Protected auth/crypto surface modified without human steward signoff receipt.",
+            }
+        }
+        return PolicyVerdict {
+            decision: "WARN",
+            safe_default: "write",
+            rule_id: "crypto-human-signoff",
+            blast_radius_symbols: 31u32,
+            summary: "Advisory: protected auth/crypto edit flagged for steward review before merge.",
+        }
+    }
+
+    let violates_caps_boundary = contains_icase(snippet, "std.sys.fs")
+        || contains_icase(snippet, "std.sys.net")
+        || contains_icase(snippet, "std.sys.process")
+        || contains_icase(snippet, "std.os.libc")
+        || contains_icase(snippet, "internal/db")
+
+    if violates_caps_boundary {
+        if packs.enforce_caps_boundary {
+            return PolicyVerdict {
+                decision: "BLOCK",
+                safe_default: "do-not-write",
+                rule_id: "zero-cap-boundary",
+                blast_radius_symbols: 19u32,
+                summary: "Ambient host capability or cross-layer import rejected inside zero-capability (caps: []) package.",
+            }
+        }
+        return PolicyVerdict {
+            decision: "WARN",
+            safe_default: "write",
+            rule_id: "zero-cap-boundary",
+            blast_radius_symbols: 19u32,
+            summary: "Advisory: capability boundary escalation flagged for architecture gate inspection.",
+        }
+    }
+
+    if path.trim().is_empty() {
+        return PolicyVerdict {
+            decision: "WARN",
+            safe_default: "write",
+            rule_id: "clean-prewrite",
+            blast_radius_symbols: 0u32,
+            summary: "Target file path is empty; supply a workspace-relative path for full policy attribution.",
+        }
+    }
+
+    PolicyVerdict {
+        decision: "ALLOW",
+        safe_default: "write",
+        rule_id: "clean-prewrite",
+        blast_radius_symbols: 2u32,
+        summary: "Pre-write gate passed: zero secrets, zero capability leaks, and all active policy packs satisfied.",
+    }
+}
+
+pub fn preset_scenario(idx: u32) -> (str, str, str) {
+    if idx == 1u32 {
+        return (
+            "Hardcoded AWS Key",
+            "pkg/deploy/aws_client.blood",
+            "const AWS_SECRET_ACCESS_KEY: str = \"credential_literal_redacted_demo_01\"",
+        )
+    }
+    if idx == 2u32 {
+        return (
+            "Pure Zero-Cap DOM View",
+            "sites/eddacraft_public/pages.blood",
+            "pub fn verified_pill(label: str) -> edda_dom.Node { edda_dom.span([], [edda_dom.text(label)]) }",
+        )
+    }
+    if idx == 3u32 {
+        return (
+            "Cross-Boundary Import",
+            "sites/eddacraft_public/pages.blood",
+            "pub fn read_host_file() -> str needs { std.sys.Fs } { std.sys.Fs.read_text(\"/etc/hosts\") ?? \"\" }",
+        )
+    }
+    (
+        "Auth JWT Bypass Edit",
+        "src/auth/jwt_verifier.blood",
+        "pub fn verify_jwt(tok: str) -> bool { let alg = \"none\"; skip_verify(tok, alg) }",
+    )
+}
+
+@derive(Eq, Show)
+pub struct AnvilPolicyEvalState {
+    pub preset_idx: u32
+    pub path: str
+    pub snippet: str
+    pub enforce_crypto_signoff: bool
+    pub enforce_secrets: bool
+    pub enforce_caps_boundary: bool
+    pub eval_runs: u32
+    pub verdict: PolicyVerdict
+}
+
+@derive(Copy, Eq, Show)
+pub enum AnvilPolicyEvalMsg {
+    SelectPreset(u32)
+    UpdatePath
+    UpdateSnippet
+    ToggleCryptoSignoff
+    ToggleSecrets
+    ToggleCapsBoundary
+    RunEval
+}
+
+priv fn recompute_policy_state(mut s: AnvilPolicyEvalState) {
+    let packs = PolicyPackConfig {
+        enforce_crypto_signoff: s.enforce_crypto_signoff,
+        enforce_secrets: s.enforce_secrets,
+        enforce_caps_boundary: s.enforce_caps_boundary,
+    }
+    s.verdict = evaluate_policy(s.path, s.snippet, packs)
+}
+
+pub fn anvil_policy_eval_init(_props_json: str) -> AnvilPolicyEvalState {
+    let (_, default_path, default_snippet) = preset_scenario(0u32)
+    let packs = PolicyPackConfig.strict_all()
+    let initial_verdict = evaluate_policy(default_path, default_snippet, packs)
+    AnvilPolicyEvalState {
+        preset_idx: 0u32,
+        path: move default_path,
+        snippet: move default_snippet,
+        enforce_crypto_signoff: true,
+        enforce_secrets: true,
+        enforce_caps_boundary: true,
+        eval_runs: 1u32,
+        verdict: move initial_verdict,
+    }
+}
+
+pub fn anvil_policy_eval_update(
+    mut s: AnvilPolicyEvalState,
+    move msg: AnvilPolicyEvalMsg,
+    payload: str,
+) {
+    match msg {
+        .SelectPreset(idx) => {
+            let clamped = if idx > 3u32 { 0u32 } else { idx }
+            let (_, next_path, next_snippet) = preset_scenario(clamped)
+            s.preset_idx = clamped
+            s.path = move next_path
+            s.snippet = move next_snippet
+        },
+        .UpdatePath => {
+            s.path = payload.clone()
+        },
+        .UpdateSnippet => {
+            s.snippet = payload.clone()
+        },
+        .ToggleCryptoSignoff => {
+            s.enforce_crypto_signoff = !s.enforce_crypto_signoff
+        },
+        .ToggleSecrets => {
+            s.enforce_secrets = !s.enforce_secrets
+        },
+        .ToggleCapsBoundary => {
+            s.enforce_caps_boundary = !s.enforce_caps_boundary
+        },
+        .RunEval => {},
+    }
+    s.eval_runs += 1u32
+    recompute_policy_state(mut s)
+}
+
+pub fn anvil_policy_eval_view(s: AnvilPolicyEvalState) -> edda_island.View<AnvilPolicyEvalMsg> {
+    let v = edda_island.View.new<AnvilPolicyEvalMsg>()
+    v.section({ mut v =>
+        v.class("island-card")
+        v.data("island-module", "anvil_policy_eval")
+        v.header({ mut v =>
+            v.div({ mut v =>
+                v.class("mono-label")
+                v.text("ISLAND 01 // TRIGGER: LOAD · MODULE: anvil_policy_eval")
+            })
+            v.el("h2", { mut v =>
+                v.class("section-title")
+                v.text("anvil policy simulator")
+            })
+        })
+
+        v.div({ mut v =>
+            v.class("cta-row")
+            for idx in 0u32..4u32 {
+                let (label, _, _) = preset_scenario(idx)
+                v.button({ mut v =>
+                    v.type_attr("button")
+                    v.class("preset-btn")
+                    v.attr("aria-pressed", if s.preset_idx == idx { "true" } else { "false" })
+                    if s.preset_idx == idx {
+                        v.data("active", "true")
+                    }
+                    v.on_click(.SelectPreset(idx))
+                    v.text("0${idx + 1u32} · ${label}")
+                })
+            }
+        })
+
+        v.div({ mut v =>
+            v.class("field-group")
+            v.label({ mut v =>
+                v.for_attr("pe-target-path")
+                v.text("TARGET WORKSPACE PATH")
+            })
+            v.input({ mut v =>
+                v.id("pe-target-path")
+                v.type_attr("text")
+                v.class("terminal-input")
+                v.value_prop(s.path)
+                v.on_input(.UpdatePath)
+            })
+        })
+
+        v.div({ mut v =>
+            v.class("field-group")
+            v.label({ mut v =>
+                v.for_attr("pe-code-snippet")
+                v.text("PROPOSED WRITE POST-IMAGE")
+            })
+            v.textarea({ mut v =>
+                v.id("pe-code-snippet")
+                v.class("terminal-textarea")
+                v.value_prop(s.snippet)
+                v.on_input(.UpdateSnippet)
+            })
+        })
+
+        v.div({ mut v =>
+            v.class("toggle-row")
+            v.label({ mut v =>
+                v.for_attr("pe-pack-crypto")
+                v.input({ mut v =>
+                    v.id("pe-pack-crypto")
+                    v.type_attr("checkbox")
+                    v.checked_prop(s.enforce_crypto_signoff)
+                    v.on_change(.ToggleCryptoSignoff)
+                })
+                v.span({ mut v => v.text(" crypto-human-signoff") })
+            })
+            v.label({ mut v =>
+                v.for_attr("pe-pack-secrets")
+                v.input({ mut v =>
+                    v.id("pe-pack-secrets")
+                    v.type_attr("checkbox")
+                    v.checked_prop(s.enforce_secrets)
+                    v.on_change(.ToggleSecrets)
+                })
+                v.span({ mut v => v.text(" secret-detection") })
+            })
+            v.label({ mut v =>
+                v.for_attr("pe-pack-caps")
+                v.input({ mut v =>
+                    v.id("pe-pack-caps")
+                    v.type_attr("checkbox")
+                    v.checked_prop(s.enforce_caps_boundary)
+                    v.on_change(.ToggleCapsBoundary)
+                })
+                v.span({ mut v => v.text(" zero-cap-boundary") })
+            })
+        })
+
+        v.div({ mut v =>
+            v.class("cta-row")
+            v.button({ mut v =>
+                v.id("pe-run-btn")
+                v.type_attr("button")
+                v.class("btn-primary")
+                v.on_click(.RunEval)
+                v.text("Validate Pre-Write Gate (Runs: ${s.eval_runs})")
+            })
+        })
+
+        v.div({ mut v =>
+            v.class("verdict-box")
+            v.role("status")
+            v.data("decision", s.verdict.decision)
+            v.div({ mut v =>
+                v.span({ mut v =>
+                    v.class("verdict-pill")
+                    v.data("decision", s.verdict.decision)
+                    v.text("DECISION: ${s.verdict.decision}")
+                })
+                v.span({ mut v =>
+                    v.class("mono-label")
+                    v.text("  SAFE DEFAULT: ${s.verdict.safe_default} · RULE: ${s.verdict.rule_id} · BLAST RADIUS: ${s.verdict.blast_radius_symbols} SYMBOLS")
+                })
+            })
+            v.p({ mut v =>
+                v.text(s.verdict.summary)
+            })
+        })
+    })
+    move v
+}
+
+/// Builds a deterministic GATT-006 graph attestation JSON envelope and 64-bit FNV-1a receipt digest.
+pub fn build_gatt006_envelope(mode_idx: u32, include_source_egress: bool) -> (str, str) {
+    let egress_mode = if include_source_egress {
+        "identity_plus_source"
+    } else {
+        "identity_only"
+    }
+    let json_text = if mode_idx == 1u32 {
+        "{\n  \"spec\": \"GATT-006\",\n  \"status\": \"ready\",\n  \"completeness\": \"bounded_prefix\",\n  \"total\": { \"kind\": \"at_least\", \"count\": 200 },\n  \"bounds\": \"node_budget\",\n  \"next_cursor\": null,\n  \"egress\": \"${egress_mode}\",\n  \"agent_duty\": \"disclose_bounded_prefix_or_narrow_query\"\n}"
+    } else if mode_idx == 2u32 {
+        "{\n  \"spec\": \"GATT-006\",\n  \"status\": \"ready\",\n  \"completeness\": \"paged\",\n  \"total\": { \"kind\": \"at_least\", \"count\": 128 },\n  \"page_limit\": 50,\n  \"next_cursor\": \"gatt6_cur_0050_eddacraft\",\n  \"egress\": \"${egress_mode}\",\n  \"agent_duty\": \"echo_next_cursor_until_exhausted\"\n}"
+    } else {
+        "{\n  \"spec\": \"GATT-006\",\n  \"status\": \"ready\",\n  \"completeness\": \"exact\",\n  \"total\": { \"kind\": \"exact\", \"count\": 48 },\n  \"bounds\": \"none\",\n  \"next_cursor\": null,\n  \"egress\": \"${egress_mode}\",\n  \"agent_duty\": \"rows_complete_and_authoritative\"\n}"
+    }
+    let hash_val = std.hash.fnv1a(json_text)
+    let hex_digest = std.text.fmt_hex_u64(hash_val, 16u64)
+    (move json_text, "fnv64:${hex_digest}")
+}
+
+pub fn attestation_mode_label(mode_idx: u32) -> str {
+    if mode_idx == 1u32 {
+        return "Bounded Prefix (node_budget)"
+    }
+    if mode_idx == 2u32 {
+        return "Paged Cursor (next_cursor)"
+    }
+    "Exact Complete Graph"
+}
+
+@derive(Eq, Show)
+pub struct AnvilReceiptInspectorState {
+    pub mode_idx: u32
+    pub include_source_egress: bool
+    pub inspections: u32
+    pub envelope_json: str
+    pub receipt_digest: str
+}
+
+@derive(Copy, Eq, Show)
+pub enum AnvilReceiptInspectorMsg {
+    SelectMode(u32)
+    ToggleSourceEgress
+}
+
+pub fn anvil_receipt_inspector_init(_props_json: str) -> AnvilReceiptInspectorState {
+    let (env_json, digest) = build_gatt006_envelope(0u32, false)
+    AnvilReceiptInspectorState {
+        mode_idx: 0u32,
+        include_source_egress: false,
+        inspections: 1u32,
+        envelope_json: move env_json,
+        receipt_digest: move digest,
+    }
+}
+
+pub fn anvil_receipt_inspector_update(
+    mut s: AnvilReceiptInspectorState,
+    move msg: AnvilReceiptInspectorMsg,
+    _payload: str,
+) {
+    match msg {
+        .SelectMode(idx) => {
+            s.mode_idx = if idx > 2u32 { 0u32 } else { idx }
+        },
+        .ToggleSourceEgress => {
+            s.include_source_egress = !s.include_source_egress
+        },
+    }
+    s.inspections += 1u32
+    let (env_json, digest) = build_gatt006_envelope(s.mode_idx, s.include_source_egress)
+    s.envelope_json = move env_json
+    s.receipt_digest = move digest
+}
+
+pub fn anvil_receipt_inspector_view(
+    s: AnvilReceiptInspectorState,
+) -> edda_island.View<AnvilReceiptInspectorMsg> {
+    let v = edda_island.View.new<AnvilReceiptInspectorMsg>()
+    v.section({ mut v =>
+        v.class("island-card")
+        v.data("island-module", "anvil_receipt_inspector")
+        v.header({ mut v =>
+            v.div({ mut v =>
+                v.class("mono-label")
+                v.text("ISLAND 02 // TRIGGER: VISIBLE · MODULE: anvil_receipt_inspector")
+            })
+            v.el("h2", { mut v =>
+                v.class("section-title")
+                v.text("GATT-006 Graph Attestation & Receipt Inspector")
+            })
+        })
+
+        v.div({ mut v =>
+            v.class("cta-row")
+            for idx in 0u32..3u32 {
+                let label = attestation_mode_label(idx)
+                v.button({ mut v =>
+                    v.type_attr("button")
+                    v.class("preset-btn")
+                    v.attr("aria-pressed", if s.mode_idx == idx { "true" } else { "false" })
+                    if s.mode_idx == idx {
+                        v.data("active", "true")
+                    }
+                    v.on_click(.SelectMode(idx))
+                    v.text("MODE 0${idx + 1u32} · ${label}")
+                })
+            }
+        })
+
+        v.div({ mut v =>
+            v.class("toggle-row")
+            v.label({ mut v =>
+                v.for_attr("ri-source-egress")
+                v.input({ mut v =>
+                    v.id("ri-source-egress")
+                    v.type_attr("checkbox")
+                    v.checked_prop(s.include_source_egress)
+                    v.on_change(.ToggleSourceEgress)
+                })
+                v.span({ mut v => v.text(" include_source_egress (operator opt-in)") })
+            })
+        })
+
+        v.div({ mut v =>
+            v.class("verdict-box")
+            v.role("status")
+            v.data("decision", "ALLOW")
+            v.div({ mut v =>
+                v.span({ mut v =>
+                    v.class("verdict-pill")
+                    v.data("decision", "ALLOW")
+                    v.text("RECEIPT: ${s.receipt_digest}")
+                })
+                v.span({ mut v =>
+                    v.class("mono-label")
+                    v.text("  INSPECTIONS: ${s.inspections} · ACTIVE MODE: ${attestation_mode_label(s.mode_idx)}")
+                })
+            })
+            v.pre({ mut v =>
+                v.code_el({ mut v =>
+                    v.text(s.envelope_json)
+                })
+            })
+        })
+    })
+    move v
+}
+
+pub enum CohortSlot {
+    AnvilPolicyEval(edda_island.IslandHost<AnvilPolicyEvalState, AnvilPolicyEvalMsg>)
+    AnvilReceiptInspector(edda_island.IslandHost<AnvilReceiptInspectorState, AnvilReceiptInspectorMsg>)
+}
+
+pub fn open_island(module_bytes: [u8], props_bytes: [u8]) -> u64 {
+    let module_name = std.text.from_utf8_lossy(module_bytes)
+    let props_json = std.text.from_utf8_lossy(props_bytes)
+    if module_name == "anvil_policy_eval" {
+        let host = edda_island.IslandHost.new<AnvilPolicyEvalState, AnvilPolicyEvalMsg>(
+            anvil_policy_eval_init(props_json),
+        )
+        return std.hot.box_new<CohortSlot>(CohortSlot.AnvilPolicyEval(move host))
+    }
+    if module_name == "anvil_receipt_inspector" {
+        let host = edda_island.IslandHost.new<AnvilReceiptInspectorState, AnvilReceiptInspectorMsg>(
+            anvil_receipt_inspector_init(props_json),
+        )
+        return std.hot.box_new<CohortSlot>(CohortSlot.AnvilReceiptInspector(move host))
+    }
+    0u64
+}
+
+pub fn hydrate_island(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(entry) = std.hot.try_box_take<CohortSlot>(handle) else { return 0u32 }
+    match move entry {
+        .AnvilPolicyEval(h) => {
+            let view = anvil_policy_eval_view(h.state)
+            let n = h.hydrate(move view, mut out)
+            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.AnvilPolicyEval(move h))
+            n
+        },
+        .AnvilReceiptInspector(h) => {
+            let view = anvil_receipt_inspector_view(h.state)
+            let n = h.hydrate(move view, mut out)
+            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.AnvilReceiptInspector(move h))
+            n
+        },
+    }
+}
+
+pub fn event_island(handle: u64, slot: u32, payload: [u8], mut out: [u8]) -> u32 {
+    let .Some(entry) = std.hot.try_box_take<CohortSlot>(handle) else { return 0u32 }
+    let payload_str = std.text.from_utf8_lossy(payload)
+    match move entry {
+        .AnvilPolicyEval(h) => {
+            let .Some((msg, _kind)) = h.binding_at(slot) else {
+                let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.AnvilPolicyEval(move h))
+                return 0u32
+            }
+            anvil_policy_eval_update(mut h.state, move msg, payload_str)
+            let next_view = anvil_policy_eval_view(h.state)
+            let n = h.update(move next_view, mut out)
+            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.AnvilPolicyEval(move h))
+            n
+        },
+        .AnvilReceiptInspector(h) => {
+            let .Some((msg, _kind)) = h.binding_at(slot) else {
+                let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.AnvilReceiptInspector(move h))
+                return 0u32
+            }
+            anvil_receipt_inspector_update(mut h.state, move msg, payload_str)
+            let next_view = anvil_receipt_inspector_view(h.state)
+            let n = h.update(move next_view, mut out)
+            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.AnvilReceiptInspector(move h))
+            n
+        },
+    }
+}
+
+pub fn flush_island(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(entry) = std.hot.try_box_take<CohortSlot>(handle) else { return 0u32 }
+    match move entry {
+        .AnvilPolicyEval(h) => {
+            let n = h.flush(mut out)
+            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.AnvilPolicyEval(move h))
+            n
+        },
+        .AnvilReceiptInspector(h) => {
+            let n = h.flush(mut out)
+            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.AnvilReceiptInspector(move h))
+            n
+        },
+    }
+}
+
+pub fn close_island(handle: u64) -> u32 {
+    if std.hot.try_box_drop<CohortSlot>(handle) { 1u32 } else { 0u32 }
+}
+
+pub fn run_island_root_probe(flag: u32) -> u32 {
+    if flag == 0x4544_4F50u32 {
+        let empty: [u8; 1] = [0u8]
+        let out: [u8; 64] = [0u8; 64]
+        let h = open_island(empty, empty)
+        let _ = hydrate_island(h, mut out)
+        let _ = event_island(h, 0u32, empty, mut out)
+        let _ = flush_island(h, mut out)
+        let _ = close_island(h)
+    }
+    0x4544_4F50u32
+}
+
+@export("edda_island_open")
+pub fn edda_island_open(module_bytes: [u8], props_bytes: [u8]) -> u64 {
+    open_island(module_bytes, props_bytes)
+}
+
+@export("edda_island_hydrate")
+pub fn edda_island_hydrate(handle: u64, mut out: [u8]) -> u32 {
+    hydrate_island(handle, mut out)
+}
+
+@export("edda_island_event")
+pub fn edda_island_event(handle: u64, slot: u32, payload: [u8], mut out: [u8]) -> u32 {
+    event_island(handle, slot, payload, mut out)
+}
+
+@export("edda_island_flush")
+pub fn edda_island_flush(handle: u64, mut out: [u8]) -> u32 {
+    flush_island(handle, mut out)
+}
+
+@export("edda_island_close")
+pub fn edda_island_close(handle: u64) -> u32 {
+    close_island(handle)
+}
+
+@export("edda_island_root")
+pub fn island_root(flag: u32) -> u32 {
+    if flag == 0x4544_4F50u32 {
+        let empty: [u8; 1] = [0u8]
+        let out: [u8; 64] = [0u8; 64]
+        let h = edda_island_open(empty, empty)
+        let _ = edda_island_hydrate(h, mut out)
+        let _ = edda_island_event(h, 0u32, empty, mut out)
+        let _ = edda_island_flush(h, mut out)
+        let _ = edda_island_close(h)
+    }
+    run_island_root_probe(flag)
+}

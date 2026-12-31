@@ -1,0 +1,199 @@
+namespace edda_web
+
+priv fn sleep_ms(ms: u64) {
+    let flag = std.sync.WaitFlag.new()
+    let _ = flag.wait_timeout(ms * 1_000_000u64)
+}
+
+priv fn read_http_close_reply(fd: std.os.Fd) -> str needs { std.sys.Net } fails { std.sys.IoError } {
+    let buf = std.bytes.Bytes.new()
+    while buf.len() < 65536u64 {
+        let got = std.sys.Net.recv_upto(fd, mut buf, 4096u64)?
+        if got == 0u64 {
+            break
+        }
+    }
+    std.text.from_utf8_lossy(buf.view_of())
+}
+
+priv fn send_simple_get(port: u16, target: str) -> str needs { std.sys.Net } fails { std.sys.IoError } {
+    let addr = std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_bits(http.LOOPBACK), port)
+    let fd = std.sys.Net.connect(addr, .None)?
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.send(fd, "GET ${target} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")?
+    read_http_close_reply(fd)?
+}
+
+test "cli help exits zero and unknown subcommand exits nonzero" {
+    provide { std.sys.Host } {
+        assert run_args(["--help"]) == 0u8
+        assert run_args(["help"]) == 0u8
+        assert run_args([]) == 0u8
+        assert run_args(["unknown-cmd"]) == 1u8
+    }
+}
+
+test "cli reports the packaged framework version" {
+    provide { std.sys.Host } {
+        assert run_args(["--version"]) == 0u8
+        assert run_args(["--version", "extra"]) == 1u8
+    }
+}
+
+test "edda-web new scaffolds a zero-capability starter project in TempDir" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_cli_new_")?
+        defer tmp.close_quiet()
+
+        let project_dir = std.path.join(tmp.path(), "nordic-demo")
+        assert run_args(["new", project_dir.clone()]) == 0u8
+
+        let pkg_file = std.path.join(project_dir, "package.blood")
+        let site_file = std.path.join(project_dir, "site.blood")
+        let tests_file = std.path.join(project_dir, "site_tests.blood")
+
+        let manifest = std.sys.Fs.read_text(std.path.join(project_dir, "edda.toml"))?
+        assert manifest.contains("runner = \"nordic_demo_runner.main\"")
+        assert std.sys.Fs.exists(std.path.join(project_dir, "workspace.blood"))?
+        assert std.sys.Fs.exists(std.path.join(project_dir, "package.lock"))?
+        assert std.sys.Fs.exists(pkg_file)?
+        assert std.sys.Fs.exists(site_file)?
+        assert std.sys.Fs.exists(tests_file)?
+
+        let pkg_txt = std.sys.Fs.read_text(pkg_file)?
+        assert pkg_txt.contains("name: \"nordic_demo\"")
+        assert pkg_txt.contains("caps: []")
+        assert pkg_txt.contains("test_caps: []")
+
+        let site_txt = std.sys.Fs.read_text(site_file)?
+        assert site_txt.contains("namespace nordic_demo")
+        assert site_txt.contains("handle_edge")
+
+        // Missing DIR argument exits 1
+        assert run_args(["new"]) == 1u8
+    }
+}
+
+test "edda-web build and verify commands succeed in TempDir" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_cli_build_")?
+        defer tmp.close_quiet()
+
+        let static_out = std.path.join(tmp.path(), "static_dist")
+        assert run_args(["build", "--target", "static", "--out-dir", static_out.clone()]) == 0u8
+        assert std.sys.Fs.exists(std.path.join(static_out, "index.html"))?
+        assert std.sys.Fs.exists(std.path.join(static_out, "llms.txt"))?
+        assert std.sys.Fs.exists(std.path.join(static_out, "_edda/routes.json"))?
+
+        let home = std.sys.Fs.read_text(std.path.join(static_out, "index.html"))?
+        assert home.contains("Workers show live status. Static builds explain where to find it.")
+        let status = std.sys.Fs.read_text(std.path.join(static_out, "status/index.html"))?
+        assert status.contains("no live telemetry")
+        let routes = std.sys.Fs.read_text(std.path.join(static_out, "_edda/routes.json"))?
+        assert !routes.contains("EdgeApi") && !routes.contains("EdgeSsr")
+
+        let verify_out = std.path.join(tmp.path(), "verify_dist")
+        assert run_args(["verify", "--out-dir", verify_out]) == 0u8
+
+        let cf_out = std.path.join(tmp.path(), "dist")
+        assert run_args(["build", "--target=cloudflare", "--out-dir", cf_out.clone(), "--worker-name", "eddacraft-test"]) == 0u8
+        assert std.sys.Fs.exists(std.path.join(cf_out, "edda_app.wasm"))?
+        assert std.sys.Fs.exists(std.path.join(cf_out, "worker.mjs"))?
+        assert std.sys.Fs.exists(std.path.join(tmp.path(), "wrangler.toml"))?
+        let worker_home = std.sys.Fs.read_text(std.path.join(cf_out, "static/index.html"))?
+        assert worker_home.contains("Workers show live status. Static builds explain where to find it.")
+    }
+}
+
+test "dev server serves static HTML with SSE snippet, Edge API, and live-reload SSE frame over loopback TCP" {
+    provide { std.tasks.Tasks = std.tasks.PoolTasks, std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_cli_dev_")?
+        defer tmp.close_quiet()
+
+        let static_dir = std.path.join(tmp.path(), "static")
+        let site_in = site_input_from_eddacraft()
+        let _ = edda_build.build_site(site_in, edda_build.BuildOptions.development(static_dir))?
+
+        let (srv, handle) = bind_dev_server(0u16, 15u64, 250u64)?
+        defer handle.release()
+        let port = srv.port()
+        assert port > 0u16
+
+        let h_cli = handle.share()
+        defer h_cli.release()
+        let static_for_cli = static_dir.clone()
+
+        let (srv_ok, cli_ok): (bool, bool) = scope {
+            let t_cli = fork {
+                let ok: bool = try {
+                    // 1. Static GET / injects dev-only SSE live-reload script without mutating disk file
+                    let r_home = send_simple_get(port, "/")?
+                    let disk_home = std.sys.Fs.read_text(std.path.join(static_for_cli, "index.html"))?
+
+                    // 2. Agent surface GET /llms.txt
+                    let r_llms = send_simple_get(port, "/llms.txt")?
+
+                    // 3. Dynamic Edge API GET /api/health dispatched through eddacraft_public.handle_edge
+                    let r_api = send_simple_get(port, "/api/health")?
+
+                    // 4. Live-reload SSE stream GET /_edda/reload + file change notification via DevWatcherTicker
+                    let sse_addr = std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_bits(http.LOOPBACK), port)
+                    let sse_fd = std.sys.Net.connect(sse_addr, .None)?
+                    defer std.sys.Net.close_quiet(move sse_fd)
+                    std.sys.Net.send(
+                        sse_fd,
+                        "GET /_edda/reload HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: text/event-stream\r\n\r\n",
+                    )?
+
+                    let sse_rx = std.bytes.Bytes.new()
+                    // Read initial SSE HTTP 200 response head
+                    while !std.text.from_utf8_lossy(sse_rx.view_of()).contains("\r\n\r\n") && sse_rx.len() < 8192u64 {
+                        let n = std.sys.Net.recv_upto(sse_fd, mut sse_rx, 1024u64)?
+                        if n == 0u64 { break }
+                    }
+
+                    // Let DevWatcherTicker take its baseline snapshot, then touch a file in static_dir
+                    sleep_ms(40u64)
+                    std.sys.write_text(std.path.join(static_for_cli, "_dev_touch.txt"), "reload-now")?
+
+                    // Wait for reactor to flush SseFrame { event: "reload", data: "changed" }
+                    std.sys.Net.set_nonblocking(sse_fd, true)?
+                    let deadline_ns = std.sys.Clock.now() + 3_000_000_000u64
+                    let saw_reload = false
+                    while std.sys.Clock.now() < deadline_ns {
+                        let _ = try std.sys.Net.recv_upto(sse_fd, mut sse_rx, 1024u64)
+                        let wire_now = std.text.from_utf8_lossy(sse_rx.view_of())
+                        if wire_now.contains("event: reload") && wire_now.contains("data: changed") {
+                            saw_reload = true
+                            break
+                        }
+                        sleep_ms(10u64)
+                    }
+
+                    r_home.contains("200 OK")
+                        && r_home.contains("eddacraft")
+                        && r_home.contains("EventSource(\"/_edda/reload\")")
+                        && !disk_home.contains("data-edda-dev-reload")
+                        && r_llms.contains("200 OK")
+                        && r_llms.contains("# eddacraft")
+                        && r_api.contains("200 OK")
+                        && r_api.contains("\"service\":\"eddacraft-edge\"")
+                        && saw_reload
+                } catch {
+                    std.sys.IoError { .. } => false,
+                    std.Malformed { .. } => false,
+                }
+                h_cli.shutdown()
+                ok
+            }
+
+            let s_opt: Option<()> = try run_bound_dev_server(move srv, static_dir)
+            let s_res = s_opt.is_some()
+            let c_res = std.tasks.Task.join_ok<bool>(move t_cli)
+            (s_res, c_res)
+        }
+
+        assert srv_ok
+        assert cli_ok
+    }
+}

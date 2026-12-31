@@ -1,0 +1,64 @@
+/// Deterministic scoped CSS sheet builder collecting deduplicated rules and global CSS blocks.
+namespace edda_dom
+
+pub struct StyleSheet {
+    pub raw_blocks: Vec<str>
+    pub scoped_classes: Vec<str>
+    pub scoped_rules: Vec<str>
+}
+
+pub fn StyleSheet.new() -> StyleSheet {
+    StyleSheet {
+        raw_blocks: [],
+        scoped_classes: [],
+        scoped_rules: [],
+    }
+}
+
+pub fn StyleSheet.add_raw(mut s: StyleSheet, css: str) {
+    let trimmed = css.trim()
+    if !trimmed.is_empty() && !s.raw_blocks.contains(trimmed) {
+        s.raw_blocks.push(move trimmed)
+    }
+}
+
+pub fn StyleSheet.scope(mut s: StyleSheet, scope_name: str, rule_css: str) -> str {
+    let (cls, rule) = scoped_class(scope_name, rule_css)
+    if !s.scoped_classes.contains(cls) {
+        s.scoped_classes.push(cls.clone())
+        s.scoped_rules.push(move rule)
+    }
+    move cls
+}
+
+pub fn StyleSheet.scope_selector(mut s: StyleSheet, scope_name: str, suffix: str, rule_css: str) -> str {
+    let trimmed = rule_css.trim()
+    let (cls, _) = scoped_class(scope_name, trimmed)
+    let full_rule = ".${cls}${suffix} { ${trimmed} }"
+    if !s.scoped_rules.contains(full_rule) {
+        if !s.scoped_classes.contains(cls) {
+            s.scoped_classes.push(cls.clone())
+        }
+        s.scoped_rules.push(move full_rule)
+    }
+    move cls
+}
+
+pub fn StyleSheet.rule_count(s: StyleSheet) -> u64 {
+    s.raw_blocks.len() + s.scoped_rules.len()
+}
+
+pub fn StyleSheet.is_empty(s: StyleSheet) -> bool {
+    s.raw_blocks.is_empty() && s.scoped_rules.is_empty()
+}
+
+pub fn StyleSheet.render(s: StyleSheet) -> str {
+    let parts: Vec<str> = []
+    for i in 0..s.raw_blocks.len() {
+        parts.push(s.raw_blocks[i].clone())
+    }
+    for i in 0..s.scoped_rules.len() {
+        parts.push(s.scoped_rules[i].clone())
+    }
+    std.text.join(parts, "\n")
+}

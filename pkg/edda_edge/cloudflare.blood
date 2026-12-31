@@ -1,0 +1,447 @@
+/// Zero-dependency Cloudflare Workers ES module shim and Wrangler configuration templates.
+namespace edda_edge
+
+pub const DEFAULT_MAX_BODY_BYTES: u64 = 1_048_576u64
+
+@derive(Eq, Show)
+pub struct WorkerConfig {
+    pub wasm_rel_path: str
+    pub max_body_bytes: u64 = 1_048_576u64
+    pub static_prefixes: Vec<str> = []
+    pub public_env_keys: Vec<str> = []
+    pub access_paths: Vec<str> = []
+}
+
+pub fn WorkerConfig.new(wasm_rel_path: str) -> WorkerConfig {
+    WorkerConfig {
+        wasm_rel_path: wasm_rel_path.clone(),
+        max_body_bytes: DEFAULT_MAX_BODY_BYTES,
+        static_prefixes: ["/_edda/", "/assets/"],
+        public_env_keys: [],
+    }
+}
+
+pub fn WorkerConfig.with_max_body_bytes(move config: WorkerConfig, max_body_bytes: u64) -> WorkerConfig {
+    config.max_body_bytes = max_body_bytes
+    move config
+}
+
+pub fn WorkerConfig.with_static_prefixes(move config: WorkerConfig, prefixes: Vec<str>) -> WorkerConfig {
+    config.static_prefixes = prefixes.clone()
+    move config
+}
+
+pub fn WorkerConfig.with_public_env_keys(move config: WorkerConfig, keys: Vec<str>) -> WorkerConfig {
+    config.public_env_keys = keys.clone()
+    move config
+}
+
+pub fn WorkerConfig.with_access_paths(move config: WorkerConfig, paths: Vec<str>) -> WorkerConfig {
+    config.access_paths = paths.clone()
+    move config
+}
+
+pub fn render_worker_mjs(wasm_rel_path: str) -> str {
+    render_worker_mjs_with(WorkerConfig.new(wasm_rel_path))
+}
+
+pub fn render_worker_mjs_with(options: WorkerConfig) -> str {
+    let wasm_path_json = std.json.encode(options.wasm_rel_path)
+    let prefixes_json = std.json.encode(options.static_prefixes)
+    let public_env_json = std.json.encode(options.public_env_keys)
+    let max_bytes = options.max_body_bytes
+
+    let out = "import wasmModule from ${wasm_path_json};\n\n"
+    out.push("const MAX_BODY_BYTES = ")
+    std.text.push_u64(mut out, max_bytes)
+    out.push(";\n")
+    out.push("const MAX_R2_OBJECT_BYTES = ${MAX_R2_OBJECT_BYTES};\n")
+    out.push("const INITIAL_OUT_CAP = 16384;\n")
+    out.push("const STATIC_PREFIXES = ${prefixes_json};\n")
+    out.push("const STATIC_EXACT = new Set([\"/llms.txt\", \"/llms-full.txt\", \"/sitemap.xml\", \"/robots.txt\"]);\n")
+    out.push("const PUBLIC_ENV_KEYS = ${public_env_json};\n")
+    out.push(access_runtime(options.access_paths))
+    out.push(r#"const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder("utf-8", { fatal: true });
+
+function isStaticAssetPath(pathname) {
+  if (STATIC_EXACT.has(pathname)) {
+    return true;
+  }
+  for (let i = 0; i < STATIC_PREFIXES.length; i += 1) {
+    if (pathname.startsWith(STATIC_PREFIXES[i])) {
+      return true;
+    }
+  }
+  const lastSlash = pathname.lastIndexOf("/");
+  const lastSegment = lastSlash >= 0 ? pathname.slice(lastSlash + 1) : pathname;
+  return lastSegment.includes(".") && !lastSegment.startsWith(".");
+}
+
+async function instantiateWasm(source) {
+  if (source instanceof WebAssembly.Instance) {
+    return source;
+  }
+  if (source instanceof WebAssembly.Module) {
+    return await WebAssembly.instantiate(source, {});
+  }
+  if (ArrayBuffer.isView(source) || source instanceof ArrayBuffer) {
+    const result = await WebAssembly.instantiate(source, {});
+    return result.instance || result;
+  }
+  throw new TypeError("Unsupported WebAssembly module source");
+}
+
+async function readBoundedBody(request, maxBytes) {
+  const clHeader = request.headers.get("content-length");
+  if (clHeader !== null) {
+    const declared = Number(clHeader);
+    if (!Number.isFinite(declared) || declared < 0) {
+      return { ok: false, status: 400, error: "invalid_content_length" };
+    }
+    if (declared > maxBytes) {
+      return { ok: false, status: 413, error: "payload_too_large" };
+    }
+  }
+  if (!request.body || request.method === "GET" || request.method === "HEAD") {
+    return { ok: true, body: "" };
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (value && value.byteLength > 0) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel("payload_too_large").catch(() => {});
+          return { ok: false, status: 413, error: "payload_too_large" };
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (total === 0) {
+    return { ok: true, body: "" };
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (let i = 0; i < chunks.length; i += 1) {
+    merged.set(chunks[i], offset);
+    offset += chunks[i].byteLength;
+  }
+  try {
+    return { ok: true, body: textDecoder.decode(merged) };
+  } catch {
+    return { ok: false, status: 400, error: "invalid_utf8_body" };
+  }
+}
+
+function jsonErrorResponse(status, error, extra = {}) {
+  return new Response(JSON.stringify({ error, ...extra }), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+// Copy everything out of linear memory before awaiting a host operation.
+// A concurrent request may grow memory or reuse the same allocation.
+function withInput(exports, text, call) {
+  const bytes = textEncoder.encode(text);
+  const size = Math.max(bytes.length, 1);
+  const ptr = exports.blood_alloc(size, 16) >>> 0;
+  if (!ptr) throw new Error("blood_alloc failed for input buffer");
+  try {
+    new Uint8Array(exports.memory.buffer, ptr, bytes.length).set(bytes);
+    return call(ptr, bytes.length);
+  } finally {
+    exports.blood_free(ptr, size);
+  }
+}
+
+function readStep(exports, run, flush) {
+  let cap = INITIAL_OUT_CAP;
+  let ptr = exports.blood_alloc(cap, 16) >>> 0;
+  if (!ptr) throw new Error("blood_alloc failed for output buffer");
+  try {
+    let need = run(ptr, cap) >>> 0;
+    if (need > cap) {
+      exports.blood_free(ptr, cap);
+      ptr = 0;
+      cap = need;
+      ptr = exports.blood_alloc(cap, 16) >>> 0;
+      if (!ptr) throw new Error("blood_alloc failed for grown output buffer");
+      // Retrying fetch/resume here could replay a mutation.
+      if (!flush) throw new Error("oversized edge reply requires a flush export");
+      need = flush(ptr, cap) >>> 0;
+    }
+    if (!need || need > cap) throw new Error("invalid edge reply length");
+    return JSON.parse(textDecoder.decode(new Uint8Array(exports.memory.buffer, ptr, need)));
+  } finally {
+    if (ptr) exports.blood_free(ptr, cap);
+  }
+}
+
+async function runKv(env, command) {
+  const kv = env?.KV;
+  if (!kv) return { found: false, value: "", error: "missing_kv_binding" };
+  switch (command.op) {
+    case "kv_get": {
+      const value = await kv.get(command.key);
+      return { found: value !== null, value: value ?? "", error: "" };
+    }
+    case "kv_put":
+      await kv.put(command.key, command.value,
+        command.ttl_secs ? { expirationTtl: command.ttl_secs } : {});
+      break;
+    case "kv_delete":
+      await kv.delete(command.key);
+      break;
+    default:
+      throw new Error("unknown edge command");
+  }
+  return { found: false, value: "", error: "" };
+}
+
+function storageError(detail) {
+  return { kind: "Error", detail };
+}
+
+function d1Value({ kind, value }) {
+  if (kind === "Text" && typeof value === "string") return value;
+  if (kind === "Integer" && Number.isSafeInteger(value)) return value;
+  throw new TypeError("invalid D1 parameter");
+}
+
+async function runD1(env, { op, sql, params }) {
+  if (!env?.DB) return storageError("missing_d1_binding");
+  const prepared = env.DB.prepare(sql);
+  const statement = params.length ? prepared.bind(...params.map(d1Value)) : prepared;
+  if (op === "D1Execute") {
+    const result = await statement.run();
+    const count = result?.meta?.changes;
+    if (result?.success !== true || !Number.isSafeInteger(count) || count < 0) {
+      return storageError("d1_operation_failed");
+    }
+    return { kind: "D1Changes", count };
+  }
+  const result = await statement.all();
+  if (result?.success !== true || !Array.isArray(result.results)) {
+    return storageError("d1_operation_failed");
+  }
+  return result.results.length ? { kind: "D1Rows", rows: result.results } : { kind: "D1Missing" };
+}
+
+async function runR2(env, { op, key, bytes }) {
+  if (!env?.BUCKET) return storageError("missing_r2_binding");
+  if (op === "R2Put") {
+    if (bytes.length > MAX_R2_OBJECT_BYTES) return storageError("r2_object_too_large");
+    const object = await env.BUCKET.put(key, Uint8Array.from(bytes));
+    return object ? { kind: "R2Stored" } : storageError("r2_operation_failed");
+  }
+  if (op === "R2Delete") {
+    await env.BUCKET.delete(key);
+    return { kind: "R2Deleted" };
+  }
+  const object = await env.BUCKET.get(key);
+  if (object === null) return { kind: "R2Missing" };
+  if (!Number.isSafeInteger(object.size) || object.size < 0) return storageError("r2_operation_failed");
+  if (object.size > MAX_R2_OBJECT_BYTES) {
+    await object.body?.cancel();
+    return storageError("r2_object_too_large");
+  }
+  const data = await object.arrayBuffer();
+  if (!(data instanceof ArrayBuffer) || data.byteLength !== object.size) {
+    return storageError("r2_operation_failed");
+  }
+  return { kind: "R2Object", bytes: Array.from(new Uint8Array(data)) };
+}
+
+async function runCommand(env, step) {
+  if (step.op === "R2Get" || step.op === "R2Put" || step.op === "R2Delete") {
+    return runR2(env, step).catch(() => storageError("r2_operation_failed"));
+  }
+  if (step.op === "D1Query" || step.op === "D1Execute") {
+    return runD1(env, step).catch(() => storageError("d1_operation_failed"));
+  }
+  return runKv(env, step).catch(() => ({
+    found: false, value: "", error: "kv_operation_failed",
+  }));
+}
+
+async function dispatch(exports, wireReq, env) {
+  const handle = exports.edda_edge_begin &&
+    withInput(exports, wireReq, (ptr, len) => exports.edda_edge_begin(ptr, len, env?.KV ? 1 : 0));
+  if (!handle) {
+    return withInput(exports, wireReq, (ptr, len) =>
+      readStep(exports, (out, cap) => exports.edda_edge_fetch(ptr, len, out, cap),
+        exports.edda_edge_flush));
+  }
+
+  try {
+    let result = "";
+    while (true) {
+      const step = withInput(exports, result, (ptr, len) =>
+        readStep(exports, (out, cap) => exports.edda_edge_resume(handle, ptr, len, out, cap),
+          (out, cap) => exports.edda_edge_flush_step(handle, out, cap)));
+      if (!step.op) return step;
+      const reply = await runCommand(env, step);
+      result = JSON.stringify(reply);
+    }
+  } finally {
+    exports.edda_edge_close(handle);
+  }
+}
+
+export function createEddaWorker(mod) {
+  let exportsPromise = null;
+
+  function getExports() {
+    if (!exportsPromise) {
+      exportsPromise = instantiateWasm(mod)
+        .then((instance) => {
+          const exports = instance.exports;
+          if (typeof exports.__wasm_call_ctors === "function") {
+            exports.__wasm_call_ctors();
+          }
+          return exports;
+        })
+        .catch((err) => {
+          exportsPromise = null;
+          throw err;
+        });
+    }
+    return exportsPromise;
+  }
+
+  return {
+    async fetch(request, env, _ctx) {
+      const url = new URL(request.url);
+      try {
+        const access = checkAccess ? await checkAccess(request, env, url.pathname) : null;
+        if (access instanceof Response) return access;
+        if (
+          (request.method === "GET" || request.method === "HEAD") &&
+          env &&
+          env.ASSETS &&
+          typeof env.ASSETS.fetch === "function" &&
+          (checkAccess || isStaticAssetPath(url.pathname))
+        ) {
+          const assetResp = await env.ASSETS.fetch(request);
+          if (assetResp && assetResp.status !== 404) {
+            if (!access) return assetResp;
+            const privateAsset = new Response(assetResp.body, assetResp);
+            privateAsset.headers.set("cache-control", "private, no-store");
+            return privateAsset;
+          }
+        }
+
+        const bodyResult = await readBoundedBody(request, MAX_BODY_BYTES);
+        if (!bodyResult.ok) {
+          if (bodyResult.status === 413) {
+            return jsonErrorResponse(413, "payload_too_large", { max_bytes: MAX_BODY_BYTES });
+          }
+          return jsonErrorResponse(bodyResult.status, bodyResult.error);
+        }
+
+        const headersList = [];
+        request.headers.forEach((value, name) => {
+          const lower = name.toLowerCase();
+          if (lower.startsWith("x-edda-env-")) return;
+          if (checkAccess && (lower.startsWith("x-edda-") || lower.startsWith("cf-access-"))) return;
+          if (checkAccess && lower === "cookie") {
+            value = value.split(";").filter(c => !/^\s*CF_Authorization\s*=/i.test(c)).join(";").trim();
+            if (!value) return;
+          }
+          headersList.push({ name, value });
+        });
+        if (env && typeof env === "object") {
+          for (let i = 0; i < PUBLIC_ENV_KEYS.length; i += 1) {
+            const key = PUBLIC_ENV_KEYS[i];
+            if (Object.prototype.hasOwnProperty.call(env, key) && typeof env[key] === "string") {
+              headersList.push({ name: "x-edda-env-" + key.toLowerCase(), value: env[key] });
+            }
+          }
+        }
+
+        const wireReq = JSON.stringify({
+          method: request.method,
+          url: request.url,
+          path: url.pathname,
+          query: url.search.startsWith("?") ? url.search.slice(1) : url.search,
+          headers: headersList,
+          body: bodyResult.body,
+          ...(access ? { access } : {}),
+        });
+        const resp = await dispatch(await getExports(), wireReq, env);
+        const headers = new Headers();
+        if (Array.isArray(resp.headers)) {
+          for (let i = 0; i < resp.headers.length; i += 1) {
+            const pair = resp.headers[i];
+            if (pair && typeof pair.name === "string" && typeof pair.value === "string") {
+              headers.append(pair.name, pair.value);
+            }
+          }
+        }
+        if (access) headers.set("cache-control", "private, no-store");
+        const status = typeof resp.status === "number" ? resp.status : 200;
+        const noBody =
+          request.method === "HEAD" ||
+          status === 204 ||
+          status === 205 ||
+          status === 304 ||
+          (status >= 100 && status < 200);
+        return new Response(noBody ? null : (resp.body ?? ""), { status, headers });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error(JSON.stringify({ message: "edda_edge_worker_error", error: message, path: url.pathname }));
+        return jsonErrorResponse(500, "internal_edge_error");
+      }
+    },
+  };
+}
+
+export default createEddaWorker(wasmModule);
+"#)
+    move out
+}
+
+pub fn render_wrangler_toml(worker_name: str, compat_date: str) -> str {
+    render_wrangler_toml_for_directory(worker_name, compat_date, "dist")
+}
+
+/// Paths are relative to wrangler.toml, one directory above the output.
+pub fn render_wrangler_toml_for_directory(worker_name: str, compat_date: str, directory: str) -> str {
+    render_wrangler_toml_with_access(worker_name, compat_date, directory, false)
+}
+
+/// With Access, route even matching static assets through the Worker first.
+pub fn render_wrangler_toml_with_access(worker_name: str, compat_date: str, directory: str, access: bool) -> str {
+    let main_lit = std.json.encode("${directory}/worker.mjs")
+    let assets_lit = std.json.encode("./${directory}/static")
+    let name_lit = std.json.encode(worker_name)
+    let date_lit = std.json.encode(compat_date)
+    let out = "name = ${name_lit}\n"
+    out.push("main = ${main_lit}\n")
+    out.push("compatibility_date = ${date_lit}\n\n")
+    out.push("[assets]\n")
+    out.push("directory = ${assets_lit}\n")
+    out.push("binding = \"ASSETS\"\n")
+    if access {
+        out.push("run_worker_first = true\n")
+    }
+    out.push("not_found_handling = \"none\"\n\n")
+    out.push("[observability]\n")
+    out.push("enabled = true\n")
+    out.push("head_sampling_rate = 1.0\n\n")
+    out.push("[observability.traces]\n")
+    out.push("enabled = true\n")
+    out.push("head_sampling_rate = 1.0\n")
+    move out
+}

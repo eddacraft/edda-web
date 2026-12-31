@@ -1,0 +1,7 @@
+/target/
+/dist/
+/wrangler.toml
+/.blood-db/
+/.worktrees/
+/sites/*/dist/
+/sites/*/target/

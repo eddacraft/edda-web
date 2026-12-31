@@ -1,0 +1,16 @@
+/// Root CLI entry so `blood run` launches the edda-web build/dev/verify orchestrator.
+Package {
+    name: "edda_web_root"
+    version: "0.2.0-rc.1"
+    entry: "edda_web.main"
+    caps: [.Fs, .Net, .Process, .Env, .Stdio, .Clock, .Random, .Scheduler]
+    test_caps: [.Fs, .Net, .Process, .Env, .Stdio, .Clock, .Random, .Scheduler]
+    deps: [
+        Dep {
+            name: "edda_web"
+            source: .Path { path: "cli/edda_web" }
+            allow_ffi: true
+            caps: [.Fs, .Net, .Process, .Env, .Stdio, .Clock, .Random, .Scheduler]
+        }
+    ]
+}

@@ -1,0 +1,126 @@
+/// URL target splitting, RFC 3986 percent-decoding, and query string parsing.
+namespace edda_router
+
+priv fn hex_nibble(b: u8) -> Option<u8> {
+    if b >= '0' && b <= '9' {
+        return .Some(b - '0')
+    }
+    if b >= 'a' && b <= 'f' {
+        return .Some((b - 'a') + 10u8)
+    }
+    if b >= 'A' && b <= 'F' {
+        return .Some((b - 'A') + 10u8)
+    }
+    .None
+}
+
+priv fn decode_escaped(s: str, plus_as_space: bool) -> str {
+    let n = s.len()
+    if n == 0 {
+        return ""
+    }
+    let out = std.bytes.Bytes.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        let b = s.byte(i)
+        if plus_as_space && b == '+' {
+            out.push_byte(' ')
+            i += 1
+        } else if b == '%' && (i + 2) < n {
+            let hi = hex_nibble(s.byte(i + 1))
+            let lo = hex_nibble(s.byte(i + 2))
+            if hi is .Some(h) && lo is .Some(l) {
+                out.push_byte((h << 4u8) | l)
+                i += 3
+            } else {
+                out.push_byte(b)
+                i += 1
+            }
+        } else {
+            out.push_byte(b)
+            i += 1
+        }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Decodes `%XX` percent-encoded octets into a UTF-8 string, preserving literal `+`.
+pub fn percent_decode(s: str) -> str {
+    decode_escaped(s, false)
+}
+
+/// Splits a URL or HTTP request target into `(path, query)`, stripping `#fragment`
+/// and any `scheme://authority` prefix when a full URL is supplied.
+pub fn split_path_and_query(url_or_target: str) -> (str, str) {
+    let clean_end = url_or_target.find("#") catch { NotFound { .. } => url_or_target.len() }
+    let without_frag: view str = url_or_target[0..clean_end]
+    let (raw_path, query): (str, str) = match (try without_frag.find("?")).ok() {
+        .Some(q_idx) => (
+            without_frag[0..q_idx].clone(),
+            without_frag[(q_idx + 1)..without_frag.len()].clone(),
+        ),
+        .None => (without_frag[0..without_frag.len()].clone(), ""),
+    }
+    if (try raw_path.find("://")).ok() is .Some(scheme_idx) {
+        let first_slash_before_scheme = match (try raw_path.find("/")).ok() {
+            .Some(sl) => sl < scheme_idx,
+            .None => false,
+        }
+        if !first_slash_before_scheme {
+            let after_scheme = scheme_idx + 3
+            let path_part: str = match (try raw_path.find_from("/", after_scheme)).ok() {
+                .Some(path_idx) => raw_path[path_idx..raw_path.len()].clone(),
+                .None => "/",
+            }
+            return (move path_part, move query)
+        }
+    }
+    (move raw_path, move query)
+}
+
+/// Parses a URL query string (with or without a leading `?`) into decoded `(key, value)` pairs.
+pub fn parse_query(query: str) -> Vec<(str, str)> {
+    let trimmed: view str = if query.starts_with("?") {
+        query[1..query.len()]
+    } else {
+        query[0..query.len()]
+    }
+    if trimmed.is_empty() {
+        return []
+    }
+    let out: Vec<(str, str)> = []
+    let n = trimmed.len()
+    let start: u64 = 0
+    while start <= n {
+        let amp_idx = trimmed.find_from("&", start) catch { NotFound { .. } => n }
+        if amp_idx > start {
+            let pair_raw: view str = trimmed[start..amp_idx]
+            match (try pair_raw.find("=")).ok() {
+                .Some(eq_idx) => {
+                    let k_raw: view str = pair_raw[0..eq_idx]
+                    let v_raw: view str = pair_raw[(eq_idx + 1)..pair_raw.len()]
+                    out.push((decode_escaped(k_raw, true), decode_escaped(v_raw, true)))
+                },
+                .None => {
+                    out.push((decode_escaped(pair_raw, true), ""))
+                },
+            }
+        }
+        if amp_idx == n {
+            break
+        }
+        start = amp_idx + 1
+    }
+    move out
+}
+
+/// Looks up the first value associated with `key` in `pairs`.
+pub fn query_get(pairs: [(str, str)], key: str) -> Option<str> {
+    for i in 0..pairs.len() {
+        let (k, v) = pairs[i]
+        if k == key {
+            return .Some(v.clone())
+        }
+    }
+    .None
+}

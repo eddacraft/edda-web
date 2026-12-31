@@ -1,0 +1,11 @@
+/// Pure zero-capability typed route table, path matcher, and static/edge URL mapper.
+Package {
+    name: "edda_router"
+    version: "0.2.0-rc.1"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "edda_dom", caps: [] }
+    ]
+}

@@ -1,0 +1,23 @@
+/// Root workspace for edda-web: agent-delivery-first SSG, Edge WASM SSR, and Coalesced Islands in Blood.
+Workspace {
+    toolchain: "0.0.28"
+    members: [
+        "pkg/edda_dom",
+        "pkg/edda_router",
+        "pkg/edda_content",
+        "pkg/edda_island",
+        "pkg/edda_edge",
+        "pkg/edda_build",
+        "pkg/edda_verify",
+        "cli/edda_web",
+        "sites/eddacraft_islands",
+        "sites/eddacraft_public",
+        "tests/command_cohort",
+        "tests/storage_consumer",
+    ]
+    grants: [
+        Grant { source: .Blood, via: ["http", "schedule"], caps: [.Clock] }
+        Grant { source: .Blood, via: ["http", "tls"], caps: [.Fs] }
+        Grant { source: .Blood, via: ["http", "tls.io"], caps: [.Fs, .Net] }
+    ]
+}

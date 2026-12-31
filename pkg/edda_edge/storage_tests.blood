@@ -1,0 +1,43 @@
+namespace edda_edge
+
+priv fn lookup_step(mut req: StorageRequest<u64>, result: str) -> str fails { std.Malformed } {
+    let tiny: [u8; 8] = [0u8; 8]
+    let n = req.resume(result, mut tiny, { mut count, move reply =>
+        count += 1u64
+        match reply {
+            .Start => .D1Query {
+                sql: "SELECT name FROM users WHERE id = ? AND city = ?",
+                params: [.Integer(7i64), .Text("O'Neil")],
+            },
+            .D1Rows(rows) => .Respond(EdgeResponse.json(200u16, rows).with_header("steps", "${count}")),
+            .Error(detail) => .Respond(EdgeResponse.text(503u16, detail)),
+            _ => .Respond(EdgeResponse.not_found("unknown")),
+        }
+    })
+    assert n > 8u32
+    assert req.flush(mut tiny) == n
+    let full: Vec<u8> = Vec.filled(n.to_u64(), 0u8)
+    assert req.flush(mut full.items.slice_mut(0u64, full.len())) == n
+    std.text.from_utf8_slice(full.view_of())?
+}
+
+test "storage commands separate D1 parameters and flush without advancing the handler" {
+    let req = StorageRequest.new(0u64)
+    let command = lookup_step(mut req, "")?
+    assert command == r#"{"op":"D1Query","sql":"SELECT name FROM users WHERE id = ? AND city = ?","params":[{"kind":"Integer","value":7},{"kind":"Text","value":"O'Neil"}]}"#
+    let response = decode_response(lookup_step(mut req, r#"{"kind":"D1Rows","rows":[{"name":"Δ"}]}"#)?)?
+    assert response.status == 200u16
+    assert response.header("steps") == .Some("2")
+    assert response.body == r#"[{"name":"Δ"}]"#
+}
+
+test "storage rejects malformed replies and cannot restart a request from a host result" {
+    let invalid = ["", "bad json", r#"{"kind":"Start"}"#, r#"{"kind":"R2Object","bytes":[256]}"#]
+    for i in 0..invalid.len() {
+        let req = StorageRequest.new(0u64)
+        let _ = lookup_step(mut req, "")?
+        let response = decode_response(lookup_step(mut req, invalid[i])?)?
+        assert response.status == 503u16
+        assert response.body == "invalid_storage_result"
+    }
+}

@@ -1,0 +1,484 @@
+/// HTTP request/response builders, Tier 0/1/2 SSR bridge, and packed WASM Fetch ABI codec.
+namespace edda_edge
+
+@derive(Eq, Show, std.Json)
+pub struct HeaderPair {
+    pub name: str
+    pub value: str
+}
+
+/// From a verified Access assertion. Subject is the stable identifier.
+@derive(Eq, Show, std.Json)
+pub struct AccessIdentity {
+    pub subject: str
+    pub email: str
+}
+
+@derive(Eq, Show, std.Json)
+pub struct EdgeRequest {
+    pub method: str
+    pub url: str
+    pub path: str
+    pub query: str
+    pub headers: Vec<HeaderPair>
+    pub body: str
+    pub access: Option<AccessIdentity> = .None
+}
+
+@derive(Eq, Show, std.Json)
+pub struct EdgeResponse {
+    pub status: u16
+    pub headers: Vec<HeaderPair>
+    pub body: str
+}
+
+@derive(Eq, Show, std.Json)
+priv struct ErrorEnvelope {
+    pub error: str
+    pub detail: str
+}
+
+priv fn ascii_lower_byte(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' {
+        b + 32u8
+    } else {
+        b
+    }
+}
+
+priv fn ascii_eq_ignore_case(a: str, b: str) -> bool {
+    if a.len() != b.len() {
+        return false
+    }
+    for i in 0..a.len() {
+        if ascii_lower_byte(a.byte(i)) != ascii_lower_byte(b.byte(i)) {
+            return false
+        }
+    }
+    true
+}
+
+priv fn find_header_value(headers: [HeaderPair], name: str) -> Option<str> {
+    for i in 0..headers.len() {
+        if ascii_eq_ignore_case(headers[i].name, name) {
+            return .Some(headers[i].value.clone())
+        }
+    }
+    .None
+}
+
+priv fn upsert_header(mut headers: Vec<HeaderPair>, name: str, value: str) {
+    for i in 0..headers.len() {
+        if ascii_eq_ignore_case(headers[i].name, name) {
+            headers[i] = HeaderPair {
+                name: name.clone(),
+                value: value.clone(),
+            }
+            return
+        }
+    }
+    headers.push(HeaderPair {
+        name: name.clone(),
+        value: value.clone(),
+    })
+}
+
+priv fn strip_url_query(url: str) -> str {
+    let q_idx = url.find("?") catch {
+        NotFound { .. } => return url.clone(),
+    }
+    let base: view str = url[0..q_idx]
+    base.to_owned()
+}
+
+pub fn EdgeRequest.get(path: str) -> EdgeRequest {
+    EdgeRequest {
+        method: "GET",
+        url: "https://edge.local${path}",
+        path: path.clone(),
+        query: "",
+        headers: [],
+        body: "",
+    }
+}
+
+pub fn EdgeRequest.post_json(path: str, json_body: str) -> EdgeRequest {
+    EdgeRequest {
+        method: "POST",
+        url: "https://edge.local${path}",
+        path: path.clone(),
+        query: "",
+        headers: [HeaderPair { name: "content-type", value: "application/json; charset=utf-8" }],
+        body: json_body.clone(),
+    }
+}
+
+pub fn EdgeRequest.with_query(move req: EdgeRequest, query: str) -> EdgeRequest {
+    let base = strip_url_query(req.url)
+    let next_url = if query.is_empty() {
+        move base
+    } else if query.starts_with("?") {
+        "${base}${query}"
+    } else {
+        "${base}?${query}"
+    }
+    req.url = move next_url
+    req.query = query.clone()
+    move req
+}
+
+pub fn EdgeRequest.with_header(move req: EdgeRequest, name: str, value: str) -> EdgeRequest {
+    upsert_header(mut req.headers, name, value)
+    move req
+}
+
+pub fn EdgeRequest.header(req: EdgeRequest, name: str) -> Option<str> {
+    find_header_value(req.headers, name)
+}
+
+pub fn EdgeRequest.http_method(req: EdgeRequest) -> Option<edda_router.HttpMethod> {
+    if ascii_eq_ignore_case(req.method, "GET") {
+        .Some(.Get)
+    } else if ascii_eq_ignore_case(req.method, "POST") {
+        .Some(.Post)
+    } else if ascii_eq_ignore_case(req.method, "PUT") {
+        .Some(.Put)
+    } else if ascii_eq_ignore_case(req.method, "DELETE") {
+        .Some(.Delete)
+    } else if ascii_eq_ignore_case(req.method, "PATCH") {
+        .Some(.Patch)
+    } else if ascii_eq_ignore_case(req.method, "HEAD") {
+        .Some(.Head)
+    } else if ascii_eq_ignore_case(req.method, "OPTIONS") {
+        .Some(.Options)
+    } else {
+        .None
+    }
+}
+
+pub fn EdgeResponse.json(status: u16, body: str) -> EdgeResponse {
+    EdgeResponse {
+        status,
+        headers: [HeaderPair { name: "content-type", value: "application/json; charset=utf-8" }],
+        body: body.clone(),
+    }
+}
+
+pub fn EdgeResponse.html(status: u16, body: str) -> EdgeResponse {
+    EdgeResponse {
+        status,
+        headers: [HeaderPair { name: "content-type", value: "text/html; charset=utf-8" }],
+        body: body.clone(),
+    }
+}
+
+pub fn EdgeResponse.text(status: u16, body: str) -> EdgeResponse {
+    EdgeResponse {
+        status,
+        headers: [HeaderPair { name: "content-type", value: "text/plain; charset=utf-8" }],
+        body: body.clone(),
+    }
+}
+
+pub fn EdgeResponse.redirect(status: u16, location: str) -> EdgeResponse {
+    EdgeResponse {
+        status,
+        headers: [HeaderPair { name: "location", value: location.clone() }],
+        body: "",
+    }
+}
+
+pub fn EdgeResponse.not_found(detail: str) -> EdgeResponse {
+    let payload = std.json.encode(ErrorEnvelope {
+        error: "not_found",
+        detail: detail.clone(),
+    })
+    EdgeResponse.json(404u16, payload)
+}
+
+pub fn EdgeResponse.bad_request(detail: str) -> EdgeResponse {
+    let payload = std.json.encode(ErrorEnvelope {
+        error: "bad_request",
+        detail: detail.clone(),
+    })
+    EdgeResponse.json(400u16, payload)
+}
+
+pub fn EdgeResponse.method_not_allowed(allow: str) -> EdgeResponse {
+    let payload = std.json.encode(ErrorEnvelope {
+        error: "method_not_allowed",
+        detail: "allowed methods: ${allow}",
+    })
+    EdgeResponse.json(405u16, payload).with_header("allow", allow)
+}
+
+pub fn EdgeResponse.ssr_document(status: u16, doc: edda_dom.Document) -> EdgeResponse {
+    let rendered = edda_dom.render_document(doc)
+    EdgeResponse.html(status, rendered).with_security_headers()
+}
+
+pub fn EdgeResponse.with_header(move resp: EdgeResponse, name: str, value: str) -> EdgeResponse {
+    upsert_header(mut resp.headers, name, value)
+    move resp
+}
+
+pub fn EdgeResponse.with_cache_control(move resp: EdgeResponse, directive: str) -> EdgeResponse {
+    resp.with_header("cache-control", directive)
+}
+
+pub fn EdgeResponse.with_security_headers(move resp: EdgeResponse) -> EdgeResponse {
+    upsert_header(mut resp.headers, "x-content-type-options", "nosniff")
+    upsert_header(mut resp.headers, "referrer-policy", "strict-origin-when-cross-origin")
+    upsert_header(mut resp.headers, "x-frame-options", "DENY")
+    upsert_header(mut resp.headers, "cross-origin-opener-policy", "same-origin")
+    move resp
+}
+
+pub fn EdgeResponse.header(resp: EdgeResponse, name: str) -> Option<str> {
+    find_header_value(resp.headers, name)
+}
+
+pub fn encode_request(req: EdgeRequest) -> str {
+    std.json.encode(req)
+}
+
+pub fn decode_request(raw: str) -> EdgeRequest fails { std.json.Bad } {
+    std.json.decode<EdgeRequest>(raw)?
+}
+
+pub fn encode_response(resp: EdgeResponse) -> str {
+    std.json.encode(resp)
+}
+
+pub fn decode_response(raw: str) -> EdgeResponse fails { std.json.Bad } {
+    std.json.decode<EdgeResponse>(raw)?
+}
+
+pub fn write_abi_bytes(payload: str, mut out: [u8]) -> u32 {
+    let n = payload.len()
+    if out.len() < n {
+        return n.to_u32()
+    }
+    for i in 0..n {
+        out[i] = payload.byte(i)
+    }
+    n.to_u32()
+}
+
+@derive(Eq, Show)
+pub struct LastReplyCache {
+    priv payload: str
+}
+
+pub fn LastReplyCache.new() -> LastReplyCache {
+    LastReplyCache { payload: "" }
+}
+
+pub fn LastReplyCache.store_and_write(mut cache: LastReplyCache, payload: str, mut out: [u8]) -> u32 {
+    cache.payload = payload.clone()
+    write_abi_bytes(cache.payload, mut out)
+}
+
+pub fn LastReplyCache.flush(cache: LastReplyCache, mut out: [u8]) -> u32 {
+    write_abi_bytes(cache.payload, mut out)
+}
+
+pub fn LastReplyCache.clear(mut cache: LastReplyCache) {
+    cache.payload = ""
+}
+
+pub fn LastReplyCache.cached_len(cache: LastReplyCache) -> u32 {
+    cache.payload.len().to_u32()
+}
+
+priv fn ascii_lower_str(s: str) -> str {
+    let bytes: Vec<u8> = []
+    for i in 0..s.len() {
+        bytes.push(ascii_lower_byte(s.byte(i)))
+    }
+    std.text.from_utf8(bytes) ?? s.clone()
+}
+
+priv fn extract_request_env_pairs(headers: [HeaderPair]) -> Vec<(str, str)> {
+    let pairs: Vec<(str, str)> = []
+    let prefix = "x-edda-env-"
+    let prefix_len = prefix.len()
+    for i in 0..headers.len() {
+        let h_name = headers[i].name
+        if h_name.len() > prefix_len {
+            let head: view str = h_name[0..prefix_len]
+            if ascii_eq_ignore_case(head.to_owned(), prefix) {
+                let tail: view str = h_name[prefix_len..]
+                pairs.push((ascii_lower_str(tail.to_owned()), headers[i].value.clone()))
+            }
+        }
+    }
+    move pairs
+}
+
+priv fn new_request_overlay_store(req: EdgeRequest) -> Shared<Mutex<Map<str, str>>> {
+    new_seeded_store(extract_request_env_pairs(req.headers))
+}
+
+pub layer EdgeEnv.RequestOverlay(req: EdgeRequest): EdgeEnv needs { EdgeEnv } {
+    let pairs: Shared<Mutex<Map<str, str>>> = new_request_overlay_store(req)
+
+    fn var(key: str) -> Option<str> {
+        match EdgeEnv.var(key) {
+            .Some(v) => .Some(v),
+            .None => Shared.with_mutex(pairs, { m =>
+                let lowered = ascii_lower_str(key)
+                map_get_cloned(m, lowered)
+            }),
+        }
+    }
+}
+
+@inline
+priv fn dispatch_to_encoded(
+    req_bytes: [u8],
+    handler: (EdgeRequest) -> EdgeResponse,
+) -> str needs { EdgeKv, EdgeEnv } {
+    let raw = std.text.from_utf8_slice(req_bytes) catch {
+        std.Malformed { .. } => return encode_response(EdgeResponse.bad_request("invalid_utf8_request")),
+    }
+    let req = decode_request(raw) catch {
+        std.json.Bad { .. } => return encode_response(EdgeResponse.bad_request("malformed_request_json")),
+    }
+    if req.method.is_empty() || req.path.is_empty() {
+        return encode_response(EdgeResponse.bad_request("invalid_request_envelope"))
+    }
+    dispatch_request(req, handler)
+}
+
+@inline
+pub fn dispatch_request(
+    req: EdgeRequest,
+    handler: (EdgeRequest) -> EdgeResponse,
+) -> str needs { EdgeKv, EdgeEnv } {
+    let is_head = ascii_eq_ignore_case(req.method, "HEAD")
+    let resp = match EdgeKv.get("edda:maintenance_json") {
+        .Some(maint_body) => EdgeResponse.json(503u16, maint_body).with_cache_control("no-store"),
+        .None => handler(req),
+    }
+    if EdgeEnv.var("EDDA_DEFAULT_CACHE_CONTROL") is .Some(default_cc) && resp.header("cache-control").is_none() {
+        upsert_header(mut resp.headers, "cache-control", default_cc)
+    }
+    if is_head && !resp.body.is_empty() {
+        resp.body = ""
+    }
+    encode_response(resp)
+}
+
+@inline
+pub fn dispatch_raw(
+    req_bytes: [u8],
+    mut out: [u8],
+    handler: (EdgeRequest) -> EdgeResponse,
+) -> u32 needs { EdgeKv, EdgeEnv } {
+    let encoded = dispatch_to_encoded(req_bytes, handler)
+    write_abi_bytes(encoded, mut out)
+}
+
+@inline
+pub fn dispatch_raw_cached(
+    req_bytes: [u8],
+    mut out: [u8],
+    mut cache: LastReplyCache,
+    handler: (EdgeRequest) -> EdgeResponse,
+) -> u32 needs { EdgeKv, EdgeEnv } {
+    let encoded = dispatch_to_encoded(req_bytes, handler)
+    cache.store_and_write(encoded, mut out)
+}
+
+/// Request-scoped continuation for routes with a known read set. The handler
+/// runs once after those reads, then each staged write must complete in order.
+/// A failed operation ends the request. Earlier writes are not rolled back.
+pub struct KvRequest {
+    priv req: EdgeRequest
+    priv keys: Vec<str>
+    priv pairs: Vec<(str, str)>
+    priv writes: Vec<KvCommand>
+    priv next: u64
+    priv response: str
+    priv cache: LastReplyCache
+}
+
+@derive(Eq, Show, std.Json)
+priv struct KvResult {
+    pub error: str
+    pub found: bool
+    pub value: str
+}
+
+pub fn KvRequest.new(move req: EdgeRequest, move keys: Vec<str>) -> KvRequest {
+    KvRequest {
+        req: move req,
+        keys: move keys,
+        pairs: [],
+        writes: [],
+        next: 0u64,
+        response: "",
+        cache: LastReplyCache.new(),
+    }
+}
+
+@inline
+priv fn kv_step(
+    mut state: KvRequest,
+    result: [u8],
+    handler: (EdgeRequest, Vec<(str, str)>, Shared<Mutex<Vec<KvCommand>>>) -> str,
+) -> str fails { KvError } {
+    if state.next > 0u64 {
+        let raw = std.text.from_utf8_slice(result) catch {
+            std.Malformed { .. } => fail KvError { detail: "invalid_kv_result" },
+        }
+        let reply = std.json.decode<KvResult>(raw) catch {
+            std.json.Bad { .. } => fail KvError { detail: "invalid_kv_result" },
+        }
+        if !reply.error.is_empty() {
+            fail KvError { detail: reply.error }
+        }
+        if state.next <= state.keys.len() && reply.found {
+            state.pairs.push((state.keys[state.next - 1u64].clone(), reply.value))
+        }
+    }
+    if state.next < state.keys.len() {
+        let cmd = KvCommand { op: "kv_get", key: state.keys[state.next].clone() }
+        state.next += 1u64
+        return std.json.encode(cmd)
+    }
+    if state.next == state.keys.len() {
+        let pending = Shared.new_mutex<Vec<KvCommand>>([])
+        state.response = handler(state.req, state.pairs, pending)
+        state.writes = Shared.with_mutex(pending, { writes => writes.clone() })
+        Shared.release_mutex(move pending)
+    }
+    let index = state.next - state.keys.len()
+    if index < state.writes.len() {
+        state.next += 1u64
+        return std.json.encode(state.writes[index])
+    }
+    state.response.clone()
+}
+
+/// Start with empty input. Pass each host result to resume exactly once.
+/// On overflow, flush the cached step into a larger buffer. The site owns
+/// both the EdgeKv.Staged provider and the response for any KvError.
+@inline
+pub fn KvRequest.resume(
+    mut state: KvRequest,
+    result: [u8],
+    mut out: [u8],
+    handler: (EdgeRequest, Vec<(str, str)>, Shared<Mutex<Vec<KvCommand>>>) -> str,
+    on_error: (KvError) -> EdgeResponse,
+) -> u32 {
+    let reply = kv_step(mut state, result, handler) catch {
+        err => encode_response(on_error(err)),
+    }
+    state.cache.store_and_write(reply, mut out)
+}
+
+pub fn KvRequest.flush(state: KvRequest, mut out: [u8]) -> u32 {
+    state.cache.flush(mut out)
+}

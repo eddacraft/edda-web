@@ -1,0 +1,1049 @@
+/// Build orchestrator: SSG output, Brotli measurement, coalesced wasm32 island compilation, and Cloudflare bundle emission.
+namespace edda_build
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum BuildTarget {
+    Static
+    Cloudflare
+    Development
+}
+
+@derive(std.Json)
+pub struct BuildOptions {
+    pub out_dir: str
+    pub target: BuildTarget
+    pub worker_name: str
+    pub compat_date: str
+}
+
+pub fn BuildOptions.cloudflare(out_dir: str, worker_name: str) -> BuildOptions {
+    BuildOptions {
+        out_dir: out_dir.clone(),
+        target: .Cloudflare,
+        worker_name: worker_name.clone(),
+        compat_date: "2026-12-28",
+    }
+}
+
+pub fn BuildOptions.static_site(out_dir: str) -> BuildOptions {
+    BuildOptions {
+        out_dir: out_dir.clone(),
+        target: .Static,
+        worker_name: "edda-static",
+        compat_date: "2026-12-28",
+    }
+}
+
+/// The native server and verify command include dynamic routes but do not deploy a Worker.
+pub fn BuildOptions.development(out_dir: str) -> BuildOptions {
+    let options = BuildOptions.static_site(out_dir)
+    options.target = .Development
+    move options
+}
+
+pub struct BuildPageInput {
+    pub route: str
+    pub expected_tier: edda_dom.Tier
+    pub doc: edda_dom.Document
+    pub content_doc: Option<edda_content.ContentDoc>
+}
+
+pub fn BuildPageInput.new(
+    route: str,
+    expected_tier: edda_dom.Tier,
+    move doc: edda_dom.Document,
+    move content_doc: Option<edda_content.ContentDoc>,
+) -> BuildPageInput {
+    BuildPageInput {
+        route: route.clone(),
+        expected_tier,
+        doc: move doc,
+        content_doc: move content_doc,
+    }
+}
+
+pub struct BuildSiteInput {
+    pub route_table: edda_router.RouteTable
+    pub pages: Vec<BuildPageInput>
+    pub content_docs: Vec<edda_content.ContentDoc>
+    pub css_text: str
+    pub island_wasm_entry: str
+    pub edge_wasm_entry: str
+    pub access_paths: Vec<str> = []
+}
+
+@derive(Eq, Show, std.Json)
+pub struct AssetMeasurement {
+    pub url: str
+    pub disk_path: str
+    pub raw_bytes: u64
+    pub gzip_bytes: u64
+    pub brotli_bytes: u64
+    pub content_hash: str
+}
+
+@derive(Eq, Show, std.Json)
+pub struct PageBuildSummary {
+    pub route: str
+    pub tier: edda_dom.Tier
+    pub html_file: str
+    pub json_ld_url: str
+    pub cohort_wasm_url: str
+    pub islands: Vec<str>
+    pub html_raw_bytes: u64
+    pub html_gzip_bytes: u64
+    pub html_brotli_bytes: u64
+    pub js_brotli_bytes: u64
+    pub wasm_brotli_bytes: u64
+    pub content_hash: str
+}
+
+@derive(std.Json)
+pub struct BuildReceipt {
+    pub target: BuildTarget
+    pub out_dir: str
+    pub static_dir: str
+    pub css_url: str
+    pub worker_mjs_path: str
+    pub edge_wasm_path: str
+    pub edge_wasm_raw_bytes: u64
+    pub edge_wasm_brotli_bytes: u64
+    pub wrangler_toml_path: str
+    pub cohorts: Vec<edda_island.IslandCohort>
+    pub pages: Vec<PageBuildSummary>
+    pub assets: Vec<AssetMeasurement>
+    pub verification_input: edda_verify.SiteVerificationInput
+    pub requires_access: bool = false
+}
+
+@derive(Eq, Show)
+pub enum BuildError {
+    AccessPolicy { detail: str }
+    Io { path: str, detail: str }
+    MissingTool { tool: str, detail: str }
+    WasmCompileFailed { entry: str, stderr: str }
+    BrotliFailed { asset_url: str, detail: str }
+    VerificationFailed { violations: Vec<edda_verify.Violation> }
+}
+
+priv fn hex_nibble(n: u8) -> u8 {
+    let v = n & 0x0Fu8
+    if v < 10u8 { '0' + v } else { 'a' + (v - 10u8) }
+}
+
+priv fn bytes_prefix_hex(digest: [u8], byte_count: u64) -> str {
+    let limit = std.num.min(digest.len(), byte_count)
+    let out = std.bytes.Bytes.with_capacity(limit * 2u64)
+    for i in 0..limit {
+        let b = digest[i]
+        out.push_byte(hex_nibble(b >> 4u8))
+        out.push_byte(hex_nibble(b))
+    }
+    out.to_str() ?? "00000000"
+}
+
+pub fn blake3_hex8(bytes: [u8]) -> str {
+    let digest = std.hash.blake3(bytes)
+    bytes_prefix_hex(digest, 4u64)
+}
+
+pub fn blake3_content_hash(bytes: [u8]) -> str {
+    let digest = std.hash.blake3(bytes)
+    "blake3:${bytes_prefix_hex(digest, 16u64)}"
+}
+
+priv fn path_exists(p: str) -> bool needs { std.sys.Fs } {
+    if p.is_empty() {
+        return false
+    }
+    std.sys.Fs.exists(p) ?? false
+}
+
+priv fn find_in_path_env(bin_name: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    let path_var = std.sys.Env.var("PATH") ?? ""
+    if path_var.is_empty() {
+        return .None
+    }
+    let dirs = path_var.split(":")
+    for i in 0..dirs.len() {
+        let dir = dirs[i].trim()
+        if !dir.is_empty() {
+            let candidate = std.path.join(dir, bin_name)
+            if path_exists(candidate) {
+                return .Some(move candidate)
+            }
+        }
+    }
+    .None
+}
+
+pub fn discover_wasm_ld() -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if std.sys.Env.var("BLOOD_WASM_LD") is .Some(explicit) {
+        let trimmed = explicit.trim()
+        if !trimmed.is_empty() && path_exists(trimmed) {
+            return .Some(move trimmed)
+        }
+    }
+    if find_in_path_env("wasm-ld") is .Some(found) {
+        return .Some(move found)
+    }
+    let fallbacks: [str; 3] = [
+        "/home/linuxbrew/.linuxbrew/opt/lld@22/bin/wasm-ld",
+        "/opt/homebrew/opt/lld@22/bin/wasm-ld",
+        "/opt/homebrew/opt/lld/bin/wasm-ld",
+    ]
+    for i in 0..fallbacks.len() {
+        if path_exists(fallbacks[i]) {
+            return .Some(fallbacks[i].clone())
+        }
+    }
+    .None
+}
+
+pub fn discover_blood_bin() -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if std.sys.Env.var("BLOOD_BIN") is .Some(explicit) {
+        let trimmed = explicit.trim()
+        if !trimmed.is_empty() && path_exists(trimmed) {
+            return .Some(move trimmed)
+        }
+    }
+    if find_in_path_env("blood") is .Some(found) {
+        return .Some(move found)
+    }
+    if std.sys.Env.var("HOME") is .Some(home) {
+        let p1 = std.path.join(home, ".blood/bin/blood")
+        if path_exists(p1) {
+            return .Some(move p1)
+        }
+        let p2 = std.path.join(home, ".local/blood/blood")
+        if path_exists(p2) {
+            return .Some(move p2)
+        }
+    }
+    .None
+}
+
+pub fn discover_brotli_bin() -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if std.sys.Env.var("EDDA_BROTLI_BIN") is .Some(explicit) {
+        let trimmed = explicit.trim()
+        if !trimmed.is_empty() && path_exists(trimmed) {
+            return .Some(move trimmed)
+        }
+    }
+    if find_in_path_env("brotli") is .Some(found) {
+        return .Some(move found)
+    }
+    let fallbacks: [str; 4] = [
+        "/home/linuxbrew/.linuxbrew/bin/brotli",
+        "/opt/homebrew/bin/brotli",
+        "/usr/bin/brotli",
+        "/usr/local/bin/brotli",
+    ]
+    for i in 0..fallbacks.len() {
+        if path_exists(fallbacks[i]) {
+            return .Some(fallbacks[i].clone())
+        }
+    }
+    .None
+}
+
+priv fn make_dir_checked(dir: str) -> () needs { std.sys.Fs } fails { BuildError } {
+    std.sys.Fs.make_dir_all(dir) catch {
+        err => fail .Io { path: dir.clone(), detail: std.text.show(err) },
+    }
+}
+
+priv fn write_bytes_checked(disk_path: str, bytes: Vec<u8>) -> () needs { std.sys.Fs } fails { BuildError } {
+    if (try std.path.parent(disk_path)).ok() is .Some(parent_dir) {
+        if !parent_dir.is_empty() {
+            make_dir_checked(parent_dir)?
+        }
+    }
+    std.sys.Fs.write(disk_path, bytes) catch {
+        err => fail .Io { path: disk_path.clone(), detail: std.text.show(err) },
+    }
+}
+
+priv fn write_text_checked(disk_path: str, content: str) -> () needs { std.sys.Fs } fails { BuildError } {
+    write_bytes_checked(disk_path, std.bytes.of_str(content))?
+}
+
+priv fn build_env_with_wasm_ld(wasm_ld: str) -> Vec<str> needs { std.sys.Env } {
+    let raw_entries = std.sys.Env.vars_bytes()
+    let env_list: Vec<str> = Vec.with_capacity<str>(raw_entries.len() + 2u64)
+    for i in 0..raw_entries.len() {
+        let entry = raw_entries[i]
+        if (try entry.key.to_str()).ok() is .Some(k) {
+            if !k.is_empty() && k != "BLOOD_WASM_LD" && k != "BLOOD_DB" && !k.contains("=") {
+                if (try entry.value.to_str()).ok() is .Some(v) {
+                    env_list.push("${k}=${v}")
+                }
+            }
+        }
+    }
+    env_list.push("BLOOD_WASM_LD=${wasm_ld}")
+    move env_list
+}
+
+priv struct WasmToolchain {
+    blood_bin: str
+    wasm_ld: str
+    isolated_db_dir: str
+}
+
+priv struct AssetTarget {
+    url: str
+    disk_path: str
+}
+
+priv fn ensure_private_dir(dir_path: str) needs { std.sys.Fs } {
+    if !dir_path.is_empty() && !path_exists(dir_path) {
+        std.sys.Fs.create_dir_mode(dir_path, 448u32) ?? ()
+    }
+}
+
+priv fn compile_wasm_entry(
+    tc: WasmToolchain,
+    entry: str,
+    out_wasm_path: str,
+) -> () needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { BuildError } {
+    if entry.trim().is_empty() {
+        fail .WasmCompileFailed {
+            entry: "",
+            stderr: "empty wasm32-unknown entrypoint symbol",
+        }
+    }
+    if (try std.path.parent(out_wasm_path)).ok() is .Some(parent_dir) {
+        if !parent_dir.is_empty() {
+            make_dir_checked(parent_dir)?
+        }
+    }
+    if (try std.path.parent(tc.isolated_db_dir)).ok() is .Some(db_parent) {
+        if !db_parent.is_empty() {
+            if (try std.path.parent(db_parent)).ok() is .Some(db_grand) {
+                ensure_private_dir(db_grand)
+            }
+            ensure_private_dir(db_parent)
+        }
+    }
+
+    let cmd = std.sys.command(tc.blood_bin)
+    cmd.args = [
+        "--db",
+        tc.isolated_db_dir.clone(),
+        "build",
+        entry.clone(),
+        "-o",
+        out_wasm_path.clone(),
+        "--emit",
+        "cdylib",
+        "--target",
+        "wasm32-unknown",
+        "--opt",
+        "z",
+        "--lto",
+        "full",
+    ]
+    cmd.env = .Some(build_env_with_wasm_ld(tc.wasm_ld))
+
+    let out = std.sys.Process.run_status(cmd) catch {
+        err => fail .WasmCompileFailed {
+            entry: entry.clone(),
+            stderr: std.text.show(err),
+        },
+    }
+    if out.status != (std.sys.Exit.Code { code: 0u8 }) {
+        fail .WasmCompileFailed {
+            entry: entry.clone(),
+            stderr: if out.stderr.trim().is_empty() { out.stdout.clone() } else { out.stderr.clone() },
+        }
+    }
+}
+
+pub fn measure_disk_asset(
+    brotli_bin: str,
+    url: str,
+    disk_path: str,
+    raw: [u8],
+) -> AssetMeasurement needs { std.sys.Process } fails { BuildError } {
+    let raw_len = raw.len()
+    let gzip_vec = std.compress.gzip.compress_level(raw, 9u8)
+    let gzip_len = gzip_vec.len()
+
+    let cmd = std.sys.command(brotli_bin)
+    cmd.args = ["-q", "11", "-c", disk_path.clone()]
+    let br_out = std.sys.run_bytes(cmd, 0u64) catch {
+        err => fail .BrotliFailed {
+            asset_url: url.clone(),
+            detail: std.text.show(err),
+        },
+    }
+    if br_out.status != (std.sys.Exit.Code { code: 0u8 }) || br_out.truncated {
+        let stderr_txt = std.text.from_utf8_lossy(br_out.stderr)
+        fail .BrotliFailed {
+            asset_url: url.clone(),
+            detail: "brotli -q 11 failed: ${stderr_txt}",
+        }
+    }
+
+    let max_out = raw_len + 64u64
+    let roundtrip = brotli.decompress(br_out.stdout, max_out) catch {
+        err => fail .BrotliFailed {
+            asset_url: url.clone(),
+            detail: "brotli.decompress round-trip failed: ${std.text.show(err)}",
+        },
+    }
+    if !std.bytes.eq(roundtrip, raw) {
+        fail .BrotliFailed {
+            asset_url: url.clone(),
+            detail: "brotli.decompress round-trip byte mismatch (expected ${raw_len} B, got ${roundtrip.len()} B)",
+        }
+    }
+
+    AssetMeasurement {
+        url: url.clone(),
+        disk_path: disk_path.clone(),
+        raw_bytes: raw_len,
+        gzip_bytes: gzip_len,
+        brotli_bytes: br_out.stdout.len(),
+        content_hash: blake3_content_hash(raw),
+    }
+}
+
+priv fn write_and_measure_text(
+    brotli_bin: str,
+    target: AssetTarget,
+    content: str,
+) -> AssetMeasurement needs { std.sys.Fs, std.sys.Process } fails { BuildError } {
+    let raw = std.bytes.of_str(content)
+    write_bytes_checked(target.disk_path, raw)?
+    measure_disk_asset(brotli_bin, target.url, target.disk_path, raw)?
+}
+
+priv fn read_and_measure_file(
+    brotli_bin: str,
+    url: str,
+    disk_path: str,
+) -> AssetMeasurement needs { std.sys.Fs, std.sys.Process } fails { BuildError } {
+    let raw = std.sys.Fs.read(disk_path) catch {
+        err => fail .Io { path: disk_path.clone(), detail: std.text.show(err) },
+    }
+    measure_disk_asset(brotli_bin, url, disk_path, raw)?
+}
+
+priv fn render_cloudflare_headers_file(css_url: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("/*\n")
+    out.push_str("  X-Content-Type-Options: nosniff\n")
+    out.push_str("  Referrer-Policy: strict-origin-when-cross-origin\n")
+    out.push_str("  X-Frame-Options: DENY\n")
+    out.push_str("  Cross-Origin-Opener-Policy: same-origin\n\n")
+    out.push_str("${css_url}\n")
+    out.push_str("  Cache-Control: public, max-age=31536000, immutable\n\n")
+    // Cohort names identify the set of modules, not their compiled bytes.
+    out.push_str("/_edda/islands/*\n")
+    out.push_str("  Content-Type: application/wasm\n")
+    out.push_str("  Cache-Control: no-cache\n\n")
+    out.push_str("/_edda/dom.min.js\n  Cache-Control: no-cache\n\n")
+    out.push_str("/_edda/island.min.js\n  Cache-Control: no-cache\n\n")
+    out.push_str("/assets/site.css\n  Cache-Control: no-cache\n\n")
+    out.push_str("/llms.txt\n")
+    out.push_str("  Content-Type: text/plain; charset=utf-8\n")
+    out.push_str("  Cache-Control: public, max-age=300\n\n")
+    out.push_str("/llms-full.txt\n")
+    out.push_str("  Content-Type: text/plain; charset=utf-8\n")
+    out.push_str("  Cache-Control: public, max-age=300\n")
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn lookup_asset_brotli(assets: [AssetMeasurement], url: str) -> u64 {
+    for i in 0..assets.len() {
+        if assets[i].url == url {
+            return assets[i].brotli_bytes
+        }
+    }
+    0u64
+}
+
+priv fn clone_document_for_build(
+    page: BuildPageInput,
+    css_url: str,
+    json_ld_url: str,
+    cohort_wasm_url: str,
+) -> edda_dom.Document {
+    let src = page.doc
+    let directory = edda_dom.document_directory(page.route)
+    let head_links = src.head_links.clone()
+    for i in 0..head_links.len() {
+        head_links[i].href = edda_dom.site_url(directory, head_links[i].href)
+    }
+    let sheets: Vec<str> = []
+    for i in 0..src.stylesheets.len() {
+        let sh = src.stylesheets[i]
+        if sh != "/assets/site.css" || css_url.is_empty() {
+            sheets.push(edda_dom.site_url(directory, sh))
+        }
+    }
+    if !css_url.is_empty() && !sheets.contains(css_url) {
+        sheets.push(css_url.clone())
+    }
+    let resolved_cohort = if src.cohort_wasm_url.is_empty() {
+        cohort_wasm_url.clone()
+    } else {
+        src.cohort_wasm_url.clone()
+    }
+    edda_dom.Document {
+        lang: src.lang.clone(),
+        title: src.title.clone(),
+        description: src.description.clone(),
+        canonical_url: src.canonical_url.clone(),
+        stylesheets: move sheets,
+        inline_css: src.inline_css.clone(),
+        head_links: move head_links,
+        meta_tags: src.meta_tags.clone(),
+        json_ld_url: json_ld_url.clone(),
+        cohort_wasm_url: move resolved_cohort,
+        body_attrs: src.body_attrs.clone(),
+        body: clone_dom_node(src.body, directory),
+    }
+}
+
+priv fn clone_dom_node(node: edda_dom.Node, directory: str) -> edda_dom.Node {
+    match node {
+        .Text(s) => edda_dom.Node.Text(s.clone()),
+        .RawHtml(s) => edda_dom.Node.RawHtml(edda_dom.site_html(directory, s)),
+        .Fragment(children) => {
+            let out: Vec<edda_dom.Node> = Vec.with_capacity<edda_dom.Node>(children.len())
+            for i in 0..children.len() {
+                out.push(clone_dom_node(children[i], directory))
+            }
+            edda_dom.Node.Fragment(move out)
+        },
+        .Elem { tag, attrs, actions, children } => {
+            let out_children: Vec<edda_dom.Node> = Vec.with_capacity<edda_dom.Node>(children.len())
+            for i in 0..children.len() {
+                out_children.push(clone_dom_node(children[i], directory))
+            }
+            edda_dom.Node.Elem {
+                tag: tag.clone(),
+                attrs: edda_dom.site_attrs(directory, attrs),
+                actions: actions.clone(),
+                children: move out_children,
+            }
+        },
+        .IslandMount { module_name, island_id, props_json, trigger, ssr_fallback } => {
+            edda_dom.Node.IslandMount {
+                module_name: module_name.clone(),
+                island_id: island_id.clone(),
+                props_json: props_json.clone(),
+                trigger,
+                ssr_fallback: Box.new(clone_dom_node(ssr_fallback.view(), directory)),
+            }
+        },
+    }
+}
+
+priv fn trim_leading_slash(p: str) -> str {
+    if p.starts_with("/") {
+        p[1u64..p.len()].clone()
+    } else {
+        p.clone()
+    }
+}
+
+priv fn route_mode_str(m: edda_router.RouteMode) -> str {
+    match m {
+        .Static => "Static",
+        .EdgeSsr => "EdgeSsr",
+        .EdgeApi => "EdgeApi",
+    }
+}
+
+priv fn is_static_route_public(rt: edda_router.RouteTable, route_path: str) -> bool {
+    for i in 0..rt.routes.len() {
+        let r = rt.routes[i]
+        if r.method == .Get && r.pattern == route_path {
+            return r.public_index
+        }
+    }
+    route_path != "/404.html"
+}
+
+priv struct PageOutput {
+    html_file: str
+    html: AssetTarget
+    json_ld: AssetTarget
+}
+
+// Use the same paths for collision detection and emission. Reserve only the
+// files this target will generate, leaving neighbouring files available.
+priv fn framework_path(mut reserved: Set<str>, dir: str, name: str) -> str {
+    let path = std.path.join(dir, name)
+    let _ = reserved.insert(std.path.normalize(path))
+    move path
+}
+
+priv fn framework_asset(mut reserved: Set<str>, dir: str, url: str) -> AssetTarget {
+    AssetTarget {
+        url: url.clone(),
+        disk_path: framework_path(mut reserved, dir, trim_leading_slash(url)),
+    }
+}
+
+// Both kinds of file share the static directory. Check their disk paths together,
+// preserving the original URLs and manifest paths for the writer.
+priv fn plan_page_outputs(
+    pages: [BuildPageInput],
+    static_dir: str,
+    reserved: Set<str>,
+) -> Vec<PageOutput> fails { BuildError } {
+    let outputs = Vec.with_capacity<PageOutput>(pages.len())
+    let owners: Map<str, u64> = Map.new()
+    for i in 0..pages.len() {
+        let page = pages[i]
+        if page.content_doc is .Some(article) {
+            if article.meta.draft {
+                fail .VerificationFailed { violations: [edda_verify.Violation {
+                    kind: "draft_page",
+                    route: page.route.clone(),
+                    detail: "Omit draft articles from the page list before building",
+                }] }
+            }
+        }
+        let html_file = edda_router.route_to_static_path(page.route)
+        let html_disk = std.path.join(static_dir, html_file)
+        let json_ld_url = if page.doc.json_ld_url.is_empty() {
+            edda_router.route_to_jsonld_url(page.route)
+        } else {
+            page.doc.json_ld_url.clone()
+        }
+        let ld_disk = std.path.join(static_dir, trim_leading_slash(json_ld_url))
+        let paths = [std.path.normalize(html_disk), std.path.normalize(ld_disk)]
+        for j in 0..paths.len() {
+            let path = paths[j]
+            if reserved.contains(path) {
+                fail .VerificationFailed { violations: [edda_verify.Violation {
+                    kind: "output_collision",
+                    route: page.route.clone(),
+                    detail: "Route '${page.route}' conflicts with framework output '${path}'",
+                }] }
+            }
+            if owners.lookup(path) is .Some(previous) {
+                fail .VerificationFailed { violations: [edda_verify.Violation {
+                    kind: "output_collision",
+                    route: page.route.clone(),
+                    detail: "Routes '${pages[previous].route}' and '${page.route}' both write '${path}'",
+                }] }
+            }
+            owners.insert(path.clone(), i)
+        }
+        outputs.push(PageOutput {
+            html_file: move html_file,
+            html: AssetTarget { url: page.route.clone(), disk_path: move html_disk },
+            json_ld: AssetTarget { url: move json_ld_url, disk_path: move ld_disk },
+        })
+    }
+    move outputs
+}
+
+pub fn build_site(
+    site: BuildSiteInput,
+    options: BuildOptions,
+) -> BuildReceipt needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock } fails { BuildError } {
+    let protected = !site.access_paths.is_empty()
+    if protected && options.target == .Static {
+        fail .AccessPolicy { detail: "Access-protected routes require a Cloudflare Worker" }
+    }
+    for i in 0..site.access_paths.len() {
+        let path = site.access_paths[i]
+        if !edda_edge.valid_access_path(path) {
+            fail .AccessPolicy { detail: "invalid Access path '${path}', expected / or literal /path/segments" }
+        }
+    }
+    let norm_out = std.path.normalize(options.out_dir)
+    let static_dir = match options.target {
+        .Cloudflare => std.path.join(norm_out, "static"),
+        .Static => norm_out.clone(),
+        .Development => norm_out.clone(),
+    }
+    let reserved: Set<str> = Set.new()
+    let css_hash8 = blake3_hex8(std.bytes.of_str(site.css_text))
+    let css_url = "/assets/site.${css_hash8}.css"
+    let css = framework_asset(mut reserved, static_dir, css_url)
+    let css_alias: Option<AssetTarget> = if options.target == .Static {
+        .None
+    } else {
+        .Some(framework_asset(mut reserved, static_dir, "/assets/site.css"))
+    }
+    let dom_js_target = framework_asset(mut reserved, static_dir, "/_edda/dom.min.js")
+    let island_js_target = framework_asset(mut reserved, static_dir, "/_edda/island.min.js")
+    let llms_target = framework_asset(mut reserved, static_dir, "/llms.txt")
+    let llms_full_target = framework_asset(mut reserved, static_dir, "/llms-full.txt")
+    let sitemap_target = framework_asset(mut reserved, static_dir, "/sitemap.xml")
+    let robots_target = framework_asset(mut reserved, static_dir, "/robots.txt")
+    let openapi_target = framework_asset(mut reserved, static_dir, "/_edda/openapi.json")
+    let headers_target = framework_asset(mut reserved, static_dir, "/_headers")
+    let routes_target = framework_asset(mut reserved, static_dir, "/_edda/routes.json")
+
+    let route_islands: Vec<(str, Vec<edda_dom.IslandRef>)> = Vec.with_capacity<(str, Vec<edda_dom.IslandRef>)>(site.pages.len())
+    for i in 0..site.pages.len() {
+        let refs = edda_dom.collect_islands(site.pages[i].doc.body)
+        route_islands.push((site.pages[i].route.clone(), move refs))
+    }
+    let cohorts = edda_island.plan_cohorts(route_islands)
+    let modules: Vec<AssetTarget> = Vec.with_capacity<AssetTarget>(cohorts.len())
+    for i in 0..cohorts.len() {
+        modules.push(framework_asset(mut reserved, static_dir, cohorts[i].wasm_url))
+    }
+
+    let worker_mjs_path = ""
+    let edge_wasm_path = ""
+    let wrangler_toml_path = ""
+    if options.target == .Cloudflare {
+        let raw_parent = std.path.parent(norm_out) catch { NotFound { .. } => "." }
+        let wrangler_dir = if raw_parent.is_empty() { "." } else { move raw_parent }
+        worker_mjs_path = framework_path(mut reserved, norm_out, "worker.mjs")
+        edge_wasm_path = framework_path(mut reserved, norm_out, "edda_app.wasm")
+        wrangler_toml_path = framework_path(mut reserved, wrangler_dir, "wrangler.toml")
+    }
+
+    let outputs = plan_page_outputs(site.pages, static_dir, reserved)?
+    let brotli_bin = discover_brotli_bin() ?? fail .MissingTool {
+        tool: "brotli",
+        detail: "brotli CLI not found on PATH or /home/linuxbrew/.linuxbrew/bin/brotli",
+    }
+    make_dir_checked(norm_out)?
+    make_dir_checked(static_dir)?
+    make_dir_checked(std.path.join(static_dir, "assets"))?
+    make_dir_checked(std.path.join(static_dir, "_edda/ld"))?
+
+    // 1. Static pages use the content hash. SSR can use the stable alias.
+    let assets: Vec<AssetMeasurement> = []
+    assets.push(write_and_measure_text(brotli_bin, css, site.css_text)?)
+    if css_alias is .Some(alias) {
+        assets.push(write_and_measure_text(brotli_bin, alias, site.css_text)?)
+    }
+
+    // 2. Compile the planned island cohorts.
+    let needs_wasm_compiler = !cohorts.is_empty() || options.target == .Cloudflare
+    let pid = std.sys.Process.pid()
+    let wall_ms = std.sys.Clock.now()
+    let ts_ns = std.perf.now_ns()
+    let out_tag = blake3_hex8(std.bytes.of_str(norm_out))
+    let isolated_db_dir = "target/.edda-wasm-db/run-${pid}-${out_tag}-${wall_ms}-${ts_ns}"
+    defer {
+        if path_exists(isolated_db_dir) {
+            std.sys.Fs.remove_tree(isolated_db_dir) ?? ()
+        }
+    }
+
+    let blood_bin_opt: Option<str> = if needs_wasm_compiler { .Some(discover_blood_bin() ?? fail .MissingTool {
+        tool: "blood",
+        detail: "blood compiler not found on PATH or ~/.blood/bin/blood",
+    }) } else { .None }
+
+    let wasm_ld_opt: Option<str> = if needs_wasm_compiler { .Some(discover_wasm_ld() ?? fail .MissingTool {
+        tool: "wasm-ld",
+        detail: "LLVM wasm-ld not found via $$BLOOD_WASM_LD, PATH, or /home/linuxbrew/.linuxbrew/opt/lld@22/bin/wasm-ld",
+    }) } else { .None }
+
+    if !cohorts.is_empty() {
+        let tc = WasmToolchain {
+            blood_bin: blood_bin_opt.clone() ?? "blood",
+            wasm_ld: wasm_ld_opt.clone() ?? "wasm-ld",
+            isolated_db_dir: isolated_db_dir.clone(),
+        }
+        make_dir_checked(std.path.join(static_dir, "_edda/islands"))?
+        for i in 0..modules.len() {
+            let asset = modules[i]
+            // A Worker does not implement the island ABI. Surface the actual
+            // entry error instead of silently shipping the server module.
+            compile_wasm_entry(tc, site.island_wasm_entry.trim(), asset.disk_path)?
+            let wasm_measured = read_and_measure_file(brotli_bin, asset.url, asset.disk_path)?
+            assets.push(move wasm_measured)
+        }
+    }
+
+    // 3. Emit embedded Tier 1 & Tier 2 minified JS runtimes
+    let dom_js_measured = write_and_measure_text(brotli_bin, dom_js_target, edda_dom.tier1_dom_min_js())?
+    let dom_js_brotli = dom_js_measured.brotli_bytes
+    assets.push(move dom_js_measured)
+
+    let island_js_measured = write_and_measure_text(brotli_bin, island_js_target, edda_dom.tier2_island_min_js())?
+    let island_js_brotli = island_js_measured.brotli_bytes
+    assets.push(move island_js_measured)
+
+    // 4. Render every static page and its Schema.org JSON-LD 1.1 document
+    let page_summaries: Vec<PageBuildSummary> = Vec.with_capacity<PageBuildSummary>(site.pages.len())
+    let verified_pages: Vec<edda_verify.VerifiedPage> = Vec.with_capacity<edda_verify.VerifiedPage>(site.pages.len())
+    let manifest_routes: Vec<edda_content.RouteManifestEntry> = []
+    let extra_llms_routes: Vec<(str, str, str)> = []
+    let sitemap_entries: Vec<(str, str)> = []
+
+    for i in 0..site.content_docs.len() {
+        let cdoc = site.content_docs[i]
+        if !cdoc.meta.draft {
+            sitemap_entries.push((cdoc.meta.path.clone(), cdoc.meta.date.clone()))
+        }
+    }
+
+    for i in 0..site.pages.len() {
+        let page = site.pages[i]
+        let output = outputs[i]
+        let assigned_cohort = edda_island.cohort_for_route(cohorts, page.route) ?? ""
+        let doc = clone_document_for_build(page, css_url, output.json_ld.url, assigned_cohort)
+        let actual_tier = edda_dom.compute_tier(doc.body)
+        let island_refs = edda_dom.collect_islands(doc.body)
+        let island_names: Vec<str> = Vec.with_capacity<str>(island_refs.len())
+        for k in 0..island_refs.len() {
+            island_names.push(island_refs[k].module_name.clone())
+        }
+
+        // Emit JSON-LD asset for this page
+        let fm = match page.content_doc {
+            .Some(cdoc) => cdoc.meta.clone(),
+            .None => edda_content.Frontmatter {
+                title: doc.title.clone(),
+                description: doc.description.clone(),
+                path: page.route.clone(),
+                date: options.compat_date.clone(),
+                section: "pages",
+                schema_type: if page.route == "/" { "WebSite" } else { "WebPage" },
+                draft: false,
+                tags: [],
+            },
+        }
+        let ld_json = edda_content.emit_json_ld(site.route_table.origin, fm)
+        assets.push(write_and_measure_text(brotli_bin, output.json_ld, ld_json)?)
+
+        // Render HTML5 document
+        let (links, ids) = edda_dom.collect_links_and_ids(doc)
+        let rendered_html = edda_dom.render_document(doc)
+        let html_measured = write_and_measure_text(brotli_bin, output.html, rendered_html)?
+
+        if page.content_doc is .Some(cdoc) {
+            for h in 0..cdoc.headings.len() {
+                let hid = cdoc.headings[h].id
+                if !hid.is_empty() && !ids.contains(hid) {
+                    ids.push(hid.clone())
+                }
+            }
+        }
+
+        let page_js_br = match actual_tier {
+            .Tier0 => 0u64,
+            .Tier1 => dom_js_brotli,
+            .Tier2 => island_js_brotli,
+        }
+        let page_wasm_br = if actual_tier == .Tier2 && !doc.cohort_wasm_url.is_empty() {
+            lookup_asset_brotli(assets, doc.cohort_wasm_url)
+        } else {
+            0u64
+        }
+
+        manifest_routes.push(edda_content.RouteManifestEntry {
+            path: page.route.clone(),
+            mode: "Static",
+            tier: edda_dom.Tier.label(actual_tier),
+            title: doc.title.clone(),
+            description: doc.description.clone(),
+            html_file: output.html_file.clone(),
+            json_ld_url: doc.json_ld_url.clone(),
+            cohort_wasm_url: if actual_tier == .Tier2 { doc.cohort_wasm_url.clone() } else { "" },
+            islands: island_names.clone(),
+            html_bytes: html_measured.raw_bytes,
+            js_brotli_bytes: page_js_br,
+            wasm_brotli_bytes: page_wasm_br,
+            content_hash: html_measured.content_hash.clone(),
+        })
+
+        page_summaries.push(PageBuildSummary {
+            route: page.route.clone(),
+            tier: actual_tier,
+            html_file: output.html_file.clone(),
+            json_ld_url: doc.json_ld_url.clone(),
+            cohort_wasm_url: if actual_tier == .Tier2 { doc.cohort_wasm_url.clone() } else { "" },
+            islands: move island_names,
+            html_raw_bytes: html_measured.raw_bytes,
+            html_gzip_bytes: html_measured.gzip_bytes,
+            html_brotli_bytes: html_measured.brotli_bytes,
+            js_brotli_bytes: page_js_br,
+            wasm_brotli_bytes: page_wasm_br,
+            content_hash: html_measured.content_hash.clone(),
+        })
+
+        verified_pages.push(edda_verify.VerifiedPage {
+            route: page.route.clone(),
+            expected_tier: page.expected_tier,
+            actual_tier,
+            html: move rendered_html,
+            internal_links: move links,
+            anchor_ids: move ids,
+            cohort_wasm_url: if actual_tier == .Tier2 { doc.cohort_wasm_url.clone() } else { "" },
+            island_count: island_refs.len(),
+        })
+
+        let is_public = is_static_route_public(site.route_table, page.route)
+        if is_public {
+            extra_llms_routes.push((page.route.clone(), doc.title.clone(), doc.description.clone()))
+            let page_date = match page.content_doc {
+                .Some(cdoc) => cdoc.meta.date.clone(),
+                .None => options.compat_date.clone(),
+            }
+            sitemap_entries.push((page.route.clone(), move page_date))
+        }
+    }
+
+    // Add dynamic Edge SSR / Edge API routes to routes.json manifest and public surfaces
+    let dyn_specs: Vec<edda_router.RouteSpec> = if options.target == .Static {
+        []
+    } else {
+        site.route_table.dynamic_routes()
+    }
+    let dynamic_patterns: Vec<str> = Vec.with_capacity<str>(dyn_specs.len())
+    for i in 0..dyn_specs.len() {
+        let ds = dyn_specs[i]
+        // A link navigates with GET. POST-only endpoints still belong in OpenAPI.
+        if ds.method == .Get {
+            dynamic_patterns.push(ds.pattern.clone())
+        }
+        if ds.method == .Get && ds.public_index && !ds.pattern.contains("{") {
+            extra_llms_routes.push((ds.pattern.clone(), ds.id.clone(), ds.summary.clone()))
+            sitemap_entries.push((ds.pattern.clone(), options.compat_date.clone()))
+        }
+        let dyn_js_br = match ds.expected_tier {
+            .Tier0 => 0u64,
+            .Tier1 => dom_js_brotli,
+            .Tier2 => island_js_brotli,
+        }
+        manifest_routes.push(edda_content.RouteManifestEntry {
+            path: ds.pattern.clone(),
+            mode: route_mode_str(ds.mode),
+            tier: edda_dom.Tier.label(ds.expected_tier),
+            title: ds.id.clone(),
+            description: ds.summary.clone(),
+            html_file: "",
+            json_ld_url: "",
+            cohort_wasm_url: "",
+            islands: [],
+            html_bytes: 0u64,
+            js_brotli_bytes: dyn_js_br,
+            wasm_brotli_bytes: 0u64,
+            content_hash: "",
+        })
+    }
+
+    // 5. Emit all Agent Delivery machine surfaces
+    let llms_txt = edda_content.emit_llms_txt(
+        site.route_table.site_name,
+        site.route_table.site_tagline,
+        site.route_table.origin,
+        site.content_docs,
+        extra_llms_routes,
+    )
+    assets.push(write_and_measure_text(brotli_bin, llms_target, llms_txt)?)
+
+    let llms_full_txt = edda_content.emit_llms_full_txt(
+        site.route_table.site_name,
+        site.route_table.site_tagline,
+        site.route_table.origin,
+        site.content_docs,
+    )
+    assets.push(write_and_measure_text(brotli_bin, llms_full_target, llms_full_txt)?)
+
+    let sitemap_xml = edda_content.emit_sitemap_xml(site.route_table.origin, sitemap_entries)
+    assets.push(write_and_measure_text(brotli_bin, sitemap_target, sitemap_xml)?)
+
+    let robots_txt = edda_content.emit_robots_txt(site.route_table.origin)
+    assets.push(write_and_measure_text(brotli_bin, robots_target, robots_txt)?)
+
+    let no_api = edda_router.RouteTable.new(site.route_table.origin, site.route_table.site_name, site.route_table.site_tagline)
+    let openapi_json = edda_content.emit_openapi_json(
+        site.route_table.site_name,
+        edda_content.FRAMEWORK_VERSION,
+        site.route_table.origin,
+        if options.target == .Static { no_api } else { site.route_table },
+    )
+    assets.push(write_and_measure_text(brotli_bin, openapi_target, openapi_json)?)
+
+    let cf_headers = render_cloudflare_headers_file(css_url)
+    assets.push(write_and_measure_text(brotli_bin, headers_target, cf_headers)?)
+
+    let routes_manifest = edda_content.RoutesManifest {
+        framework: "edda-web",
+        version: edda_content.FRAMEWORK_VERSION,
+        site_name: site.route_table.site_name.clone(),
+        origin: site.route_table.origin.clone(),
+        routes: move manifest_routes,
+    }
+    let routes_json = edda_content.emit_routes_json(routes_manifest)
+    assets.push(write_and_measure_text(brotli_bin, routes_target, routes_json)?)
+
+    // 6. Cloudflare Workers Edge WASM + ES module shim + wrangler.toml
+    let edge_wasm_raw: u64 = 0u64
+    let edge_wasm_br: u64 = 0u64
+
+    if options.target == .Cloudflare {
+        let tc = WasmToolchain {
+            blood_bin: blood_bin_opt ?? "blood",
+            wasm_ld: wasm_ld_opt ?? "wasm-ld",
+            isolated_db_dir: isolated_db_dir.clone(),
+        }
+        compile_wasm_entry(
+            tc,
+            site.edge_wasm_entry,
+            edge_wasm_path,
+        )?
+        let edge_measured = read_and_measure_file(brotli_bin, "/_worker/edda_app.wasm", edge_wasm_path)?
+        edge_wasm_raw = edge_measured.raw_bytes
+        edge_wasm_br = edge_measured.brotli_bytes
+
+        let worker = edda_edge.WorkerConfig.new("./edda_app.wasm").with_access_paths(site.access_paths)
+        write_text_checked(worker_mjs_path, edda_edge.render_worker_mjs_with(worker))?
+
+        write_text_checked(
+            wrangler_toml_path,
+            edda_edge.render_wrangler_toml_with_access(
+                options.worker_name, options.compat_date, std.path.file_name(norm_out) ?? ".", protected,
+            ),
+        )?
+    }
+
+    // 7. Mandatory post-build verification gate
+    let verified_assets: Vec<edda_verify.VerifiedAsset> = Vec.with_capacity<edda_verify.VerifiedAsset>(assets.len())
+    for i in 0..assets.len() {
+        verified_assets.push(edda_verify.VerifiedAsset {
+            url: assets[i].url.clone(),
+            raw_bytes: assets[i].raw_bytes,
+            brotli_bytes: assets[i].brotli_bytes,
+        })
+    }
+
+    let verification_input = edda_verify.SiteVerificationInput {
+        pages: move verified_pages,
+        dynamic_routes: move dynamic_patterns,
+        assets: move verified_assets,
+    }
+
+    let violations = edda_verify.check_full_build(verification_input, edda_verify.BudgetConfig.default())
+    if !violations.is_empty() {
+        fail .VerificationFailed { violations: move violations }
+    }
+
+    BuildReceipt {
+        target: options.target,
+        out_dir: move norm_out,
+        static_dir: move static_dir,
+        css_url: move css_url,
+        worker_mjs_path: move worker_mjs_path,
+        edge_wasm_path: move edge_wasm_path,
+        edge_wasm_raw_bytes: edge_wasm_raw,
+        edge_wasm_brotli_bytes: edge_wasm_br,
+        wrangler_toml_path: move wrangler_toml_path,
+        requires_access: protected,
+        cohorts: move cohorts,
+        pages: move page_summaries,
+        assets: move assets,
+        verification_input: move verification_input,
+    }
+}

@@ -1,0 +1,335 @@
+namespace edda_content
+
+priv fn sample_frontmatter() -> Frontmatter {
+    Frontmatter {
+        title: "Decision Integrity Architecture",
+        description: "Deterministic agent delivery and formal capability boundaries in Blood for zero-JS static pages.",
+        path: "/docs/architecture",
+        date: "2026-12-28",
+        section: "architecture",
+        schema_type: "TechArticle",
+        draft: false,
+        tags: ["blood", "agents", "wasm"],
+    }
+}
+
+test "parse valid markdown frontmatter with lf and crlf and gfm extensions" {
+    let src = "+++\ntitle = \"Architecture\"\ndescription = \"Deterministic agent delivery and formal capability boundaries in Blood.\"\npath = \"/docs/architecture\"\ndate = \"2026-12-28\"\nsection = \"architecture\"\ntags = [\"blood\", \"wasm\", \"ssg\"]\n+++\n\n# Overview\n\nHello **Blood** ~~legacy~~.\n\n- [x] Zero capabilities\n\n| Tier | Budget |\n| --- | --- |\n| Tier0 | 0 B |"
+    let doc = parse_markdown_doc(src)?
+    assert doc.meta.title == "Architecture"
+    assert doc.meta.tags == ["blood", "wasm", "ssg"]
+    assert doc.html_body.contains("<strong>Blood</strong>")
+    assert doc.html_body.contains("<del>legacy</del>")
+    assert doc.html_body.contains("<table>")
+
+    let crlf_src = "+++\r\ntitle = \"CRLF Doc\"\r\ndescription = \"Deterministic CRLF frontmatter parsing with strict refinement validation.\"\r\npath = \"/docs/crlf\"\r\ndate = \"2024-02-29\"\r\ntags = [\"crlf\"]\r\n+++\r\n\r\n# Windows Line Endings\r\n\r\nBody paragraph.\r\n"
+    let crlf_doc = parse_markdown_doc(crlf_src)?
+    assert crlf_doc.meta.title == "CRLF Doc"
+    assert crlf_doc.meta.date == "2024-02-29"
+    assert crlf_doc.meta.tags == ["crlf"]
+    assert crlf_doc.headings.len() == 1
+    assert crlf_doc.headings[0].id == "windows-line-endings"
+}
+
+test "frontmatter refinement rejects description bounds invalid dates and bad paths" {
+    // 49 chars (< 50) rejected
+    let too_short = Frontmatter {
+        description: "1234567890123456789012345678901234567890123456789",
+        ..sample_frontmatter()
+    }
+    assert (try validate_frontmatter(too_short)) == .Err(.DescriptionOutOfBounds { len: 49 })
+
+    // Exact 50 chars accepted
+    let exact_50 = Frontmatter {
+        description: "12345678901234567890123456789012345678901234567890",
+        ..sample_frontmatter()
+    }
+    validate_frontmatter(exact_50)?
+
+    // Exact 160 Unicode scalar values with multi-byte em-dashes (>160 UTF-8 bytes) accepted
+    let unicode_160 = "Edda—deterministic pre-write Decision Integrity for AI coding agents—enforcing capability-clean static HTML, edge WASM SSR, and strict Brotli byte budgets now!."
+    assert std.text.char_count(unicode_160) == 160
+    assert unicode_160.len() > 160
+    validate_frontmatter(Frontmatter { description: unicode_160.clone(), ..sample_frontmatter() })?
+
+    // 161 chars (> 160) rejected
+    let too_long = "${unicode_160}X"
+    assert (try validate_frontmatter(Frontmatter { description: too_long, ..sample_frontmatter() }))
+        == .Err(.DescriptionOutOfBounds { len: 161 })
+
+    // Empty trimmed title rejected
+    assert (try validate_frontmatter(Frontmatter { title: "   ", ..sample_frontmatter() }))
+        == .Err(.EmptyTitle)
+
+    // Path traversal, missing leading slash, query, fragment, whitespace rejected
+    assert (try validate_frontmatter(Frontmatter { path: "docs/arch", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "docs/arch" })
+    assert (try validate_frontmatter(Frontmatter { path: "/docs/../secret", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "/docs/../secret" })
+    assert (try validate_frontmatter(Frontmatter { path: "/docs/arch?x=1", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "/docs/arch?x=1" })
+    assert (try validate_frontmatter(Frontmatter { path: "/docs/arch#sec", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "/docs/arch#sec" })
+    assert (try validate_frontmatter(Frontmatter { path: "/docs/my page", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "/docs/my page" })
+
+    // Calendar & leap-year ISO-8601 date validation
+    validate_frontmatter(Frontmatter { date: "2024-02-29", ..sample_frontmatter() })?
+    validate_frontmatter(Frontmatter { date: "2000-02-29", ..sample_frontmatter() })?
+    assert (try validate_frontmatter(Frontmatter { date: "2026-02-29", ..sample_frontmatter() }))
+        == .Err(.InvalidIsoDate { date: "2026-02-29" })
+    assert (try validate_frontmatter(Frontmatter { date: "2100-02-29", ..sample_frontmatter() }))
+        == .Err(.InvalidIsoDate { date: "2100-02-29" })
+    assert (try validate_frontmatter(Frontmatter { date: "2026-04-31", ..sample_frontmatter() }))
+        == .Err(.InvalidIsoDate { date: "2026-04-31" })
+    assert (try validate_frontmatter(Frontmatter { date: "2026-13-01", ..sample_frontmatter() }))
+        == .Err(.InvalidIsoDate { date: "2026-13-01" })
+    assert (try validate_frontmatter(Frontmatter { date: "1999-12-31", ..sample_frontmatter() }))
+        == .Err(.InvalidIsoDate { date: "1999-12-31" })
+
+    // Missing frontmatter and invalid TOML / non-string tags rejected
+    assert (try parse_markdown_doc("# No fences")) == .Err(.MissingFrontmatter)
+    assert (try parse_markdown_doc("+++\ntitle = \"Unclosed\"")).is_err()
+    let bad_tags = "+++\ntitle = \"Bad Tags\"\ndescription = \"Deterministic agent delivery and formal capability boundaries in Blood.\"\npath = \"/docs/bad\"\ndate = \"2026-12-28\"\ntags = [123]\n+++\n\n# Bad"
+    assert (try parse_markdown_doc(bad_tags)).is_err()
+}
+
+test "extracted heading ids literally match md.to_html generated heading ids" {
+    let src = "+++\ntitle = \"Headings\"\ndescription = \"Verify extracted HeadingEntry IDs match pkg/md deduplicated slug attributes.\"\npath = \"/docs/headings\"\ndate = \"2026-12-28\"\n+++\n\n# Overview\n\n## Decision **Integrity** & `Caps`\n\n```markdown\n# Ignored Fenced Code Heading\n```\n\n## Overview\n\n### Overview 1\n\n#### Overview\n"
+    let doc = parse_markdown_doc(src)?
+    assert doc.headings.len() == 5
+    assert doc.headings[0] == HeadingEntry { level: 1u8, id: "overview", title: "Overview" }
+    assert doc.headings[1] == HeadingEntry {
+        level: 2u8,
+        id: "decision-integrity-caps",
+        title: "Decision Integrity & Caps",
+    }
+    assert doc.headings[2] == HeadingEntry { level: 2u8, id: "overview-1", title: "Overview" }
+    assert doc.headings[3] == HeadingEntry { level: 3u8, id: "overview-1-1", title: "Overview 1" }
+    assert doc.headings[4] == HeadingEntry { level: 4u8, id: "overview-2", title: "Overview" }
+
+    for i in 0..doc.headings.len() {
+        let h = doc.headings[i]
+        assert doc.html_body.contains("id=\"${h.id}\"")
+    }
+    assert !doc.html_body.contains("ignored-fenced-code-heading")
+}
+
+test "emit_json_ld produces valid schema.org json-ld 1.1" {
+    let fm = Frontmatter {
+        title: "Anvil \"Pre-Write\" Gate",
+        ..sample_frontmatter()
+    }
+    let ld_raw = emit_json_ld("https://eddacraft.ai/", fm)
+    let parsed = std.json.Value.parse(ld_raw)?
+    assert parsed.is_object()
+    let .Some(ctx) = parsed.get_view("@context") else {
+        assert false
+        return
+    }
+    assert ctx.as_str() == .Some("https://schema.org")
+    let .Some(ty) = parsed.get_view("@type") else {
+        assert false
+        return
+    }
+    assert ty.as_str() == .Some("TechArticle")
+    let .Some(url) = parsed.get_view("url") else {
+        assert false
+        return
+    }
+    assert url.as_str() == .Some("https://eddacraft.ai/docs/architecture")
+    let .Some(name) = parsed.get_view("name") else {
+        assert false
+        return
+    }
+    assert name.as_str() == .Some("Anvil \"Pre-Write\" Gate")
+    let .Some(kw) = parsed.get_view("keywords") else {
+        assert false
+        return
+    }
+    assert kw.is_array()
+    assert kw.len() == 3
+}
+
+test "emit_llms_txt and emit_llms_full_txt follow llmstxt spec and skip drafts" {
+    let doc1 = parse_markdown_doc(
+        "+++\ntitle = \"Quickstart\"\ndescription = \"Install edda-web and ship a zero-JS static site to Cloudflare Workers.\"\npath = \"/docs/quickstart\"\ndate = \"2026-12-28\"\nsection = \"docs\"\ntags = [\"cli\", \"cloudflare\"]\n+++\n\n# Quickstart\n\nRun `edda-web build`.",
+    )?
+    let doc2 = parse_markdown_doc(
+        "+++\ntitle = \"System Model\"\ndescription = \"Capability-free DOM, typed router, and coalesced WASM island cohorts.\"\npath = \"/docs/model\"\ndate = \"2026-12-28\"\nsection = \"architecture\"\ntags = [\"wasm\"]\n+++\n\n# System Model\n\nFormal tiers.",
+    )?
+    let draft_doc = parse_markdown_doc(
+        "+++\ntitle = \"Secret Draft\"\ndescription = \"Unpublished draft document that must never leak into public LLM surfaces.\"\npath = \"/docs/draft\"\ndate = \"2026-12-28\"\ndraft = true\n+++\n\n# Secret",
+    )?
+
+    let docs = [doc1, doc2, draft_doc]
+    let extras = [
+        ("/docs/quickstart", "Duplicate Quickstart", "Should be skipped"),
+        ("/playground", "Anvil Policy Playground", "Interactive Tier 2 policy evaluator."),
+    ]
+
+    let llms = emit_llms_txt("EddaCraft", "Make autonomy possible.", "https://eddacraft.ai/", docs, extras)
+    assert llms.starts_with("# EddaCraft\n\n> Make autonomy possible.\n")
+    assert llms.contains("## Docs\n\n- [Quickstart](https://eddacraft.ai/docs/quickstart):")
+    assert llms.contains("## Architecture\n\n- [System Model](https://eddacraft.ai/docs/model):")
+    assert llms.contains("## Pages & Interactive Surfaces\n\n- [Anvil Policy Playground](https://eddacraft.ai/playground):")
+    assert !llms.contains("Duplicate Quickstart")
+    assert !llms.contains("Secret Draft")
+
+    let full = emit_llms_full_txt("EddaCraft", "Make autonomy possible.", "https://eddacraft.ai/", docs)
+    assert full.contains("## Table of Contents")
+    assert full.contains("\n---\n")
+    assert full.contains("- URL: https://eddacraft.ai/docs/quickstart")
+    assert full.contains("- Tags: cli, cloudflare")
+    assert full.contains("Run `edda-web build`.")
+    assert !full.contains("Secret Draft")
+}
+
+test "emit_sitemap_xml robots_txt routes_json and openapi_json" {
+    let sitemap = emit_sitemap_xml(
+        "https://eddacraft.ai/",
+        [
+            ("/", "2026-12-28"),
+            ("/", "2026-12-20"),
+            ("/docs/a&b<c>", "2026-12-28"),
+        ],
+    )
+    assert sitemap.contains("<loc>https://eddacraft.ai/</loc><lastmod>2026-12-28</lastmod>")
+    assert !sitemap.contains("2026-12-20")
+    assert sitemap.contains("<loc>https://eddacraft.ai/docs/a&amp;b&lt;c&gt;</loc>")
+
+    let robots = emit_robots_txt("https://eddacraft.ai/")
+    assert robots == "User-agent: *\nAllow: /\n\nSitemap: https://eddacraft.ai/sitemap.xml\n"
+
+    let manifest = RoutesManifest {
+        framework: "edda-web",
+        version: "0.1.0",
+        site_name: "EddaCraft",
+        origin: "https://eddacraft.ai",
+        routes: [
+            RouteManifestEntry {
+                path: "/",
+                mode: "Static",
+                tier: "Tier0",
+                title: "Home",
+                description: "Landing page",
+                html_file: "index.html",
+                json_ld_url: "/_edda/ld/index.jsonld",
+                cohort_wasm_url: "",
+                islands: [],
+                html_bytes: 1024,
+                js_brotli_bytes: 0,
+                wasm_brotli_bytes: 0,
+                content_hash: "blake3:abc123",
+            },
+        ],
+    }
+    let routes_raw = emit_routes_json(manifest)
+    assert routes_raw.contains("\n  ")
+    let decoded_manifest = std.json.decode<RoutesManifest>(routes_raw)?
+    assert decoded_manifest == manifest
+
+    let rt = edda_router.RouteTable.new("https://eddacraft.ai", "EddaCraft", "Decision Integrity")
+    rt.add(edda_router.RouteSpec {
+        id: "home",
+        method: .Get,
+        pattern: "/",
+        mode: .Static,
+        expected_tier: .Tier0,
+        summary: "Static home",
+        public_index: true,
+    })?
+    rt.add(edda_router.RouteSpec {
+        id: "api_health",
+        method: .Get,
+        pattern: "/api/health",
+        mode: .EdgeApi,
+        expected_tier: .Tier0,
+        summary: "Edge health probe",
+        public_index: false,
+    })?
+    rt.add(edda_router.RouteSpec {
+        id: "api_get_policy",
+        method: .Get,
+        pattern: "/api/policies/{pack_id}",
+        mode: .EdgeApi,
+        expected_tier: .Tier0,
+        summary: "Fetch policy pack",
+        public_index: false,
+    })?
+    rt.add(edda_router.RouteSpec {
+        id: "api_eval",
+        method: .Post,
+        pattern: "/api/policies/{pack_id}",
+        mode: .EdgeApi,
+        expected_tier: .Tier0,
+        summary: "Evaluate policy pack",
+        public_index: false,
+    })?
+    rt.add(edda_router.RouteSpec {
+        id: "ssr_preview",
+        method: .Get,
+        pattern: "/preview/{*doc_path}",
+        mode: .EdgeSsr,
+        expected_tier: .Tier1,
+        summary: "Live SSR preview",
+        public_index: false,
+    })?
+
+    let oa_raw = emit_openapi_json("EddaCraft", "0.1.0", "https://eddacraft.ai/", rt)
+    let oa = std.json.Value.parse(oa_raw)?
+    let .Some(ver) = oa.get_view("openapi") else {
+        assert false
+        return
+    }
+    assert ver.as_str() == .Some("3.1.0")
+    let .Some(paths) = oa.get_view("paths") else {
+        assert false
+        return
+    }
+    assert paths.is_object()
+    assert paths.get_view("/").is_none()
+    assert paths.get_view("/api/health").is_some()
+    let .Some(pol_item) = paths.get_view("/api/policies/{pack_id}") else {
+        assert false
+        return
+    }
+    assert pol_item.get_view("get").is_some()
+    assert pol_item.get_view("post").is_some()
+    assert paths.get_view("/preview/{doc_path}").is_some()
+}
+
+test "portable articles preserve source, headings and mapped Markdown sibling links" {
+    let article = "# Handbook\r\n\r\n## first steps\r\n\r\n[Guide](guide.md#first-steps) and [Home](index.md).\r\n\r\n~~~\n[Guide](guide.md)\n~~~\n\n[Section](#first-steps) [Remote](https://example.org/guide.md)"
+    let doc = parse_portable_doc(article, PortablePage {
+        path: "/book", description: sample_frontmatter().description, date: "2026-12-30",
+    },
+        [("guide.md", "/book/guide"), ("index.md", "/book")])?
+    assert doc.meta.title == "Handbook"
+    assert doc.meta.path == "/book"
+    assert doc.raw_markdown.contains("[Guide](guide.md#first-steps)")
+    assert doc.headings[1].id == "first-steps"
+    assert doc.html_body.contains("id=\"first-steps\"")
+    assert doc.html_body.contains("href=\"/book/guide#first-steps\"")
+    assert doc.html_body.contains("href=\"/book\"")
+    assert doc.html_body.contains("[Guide](guide.md)")
+    assert doc.html_body.contains("href=\"#first-steps\"")
+    assert doc.html_body.contains("href=\"https://example.org/guide.md\"")
+}
+
+test "portable articles reject frontmatter, missing headings and ambiguous or unknown routes" {
+    let page = PortablePage { path: "/", description: sample_frontmatter().description, date: "2026-12-30" }
+    for body in ["---\ndraft: true\n---\n# Draft", "+++\ndraft = true\n+++\n# Draft", "## Not a title",
+                 "# One\n\n# Two", "# One\n\n# !!!", "# One\n\n[Missing](other.md)", "# One\n\n[Bad](../outside.md)"] {
+        assert (try parse_portable_doc(body, page, [])).is_err()
+    }
+    assert (try parse_portable_doc("# A", page, [("a.md","/"), ("a.md","/b")])).is_err()
+    assert (try parse_portable_doc("# A", page, [("a.md","//outside")])).is_err()
+    assert (try parse_portable_doc("# A", PortablePage { description: "brief", ..page.clone() }, [])).is_err()
+    assert (try parse_portable_doc("# A", PortablePage { date: "2026-02-29", ..page.clone() }, [])).is_err()
+}
+
+test "a malformed draft flag cannot silently publish an article" {
+    let src = "+++\ntitle = \"Example\"\ndescription = \"An article with all the required fields for the publication check.\"\npath = \"/article\"\ndate = \"2026-12-30\"\ndraft = \"true\"\n+++\n\n# Draft"
+    assert (try parse_markdown_doc(src)).is_err()
+}

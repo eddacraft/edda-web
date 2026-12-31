@@ -1,0 +1,325 @@
+/// Agent-delivery-first content parser (TOML frontmatter + GFM Markdown) and machine surface emitters.
+namespace edda_content
+
+@derive(Eq, Show, std.Json)
+pub struct Frontmatter {
+    pub title: str
+    pub description: str
+    pub path: str
+    pub date: str
+    pub section: str
+    pub schema_type: str
+    pub draft: bool
+    pub tags: Vec<str>
+}
+
+@derive(Eq, Show)
+pub enum ContentError {
+    MissingFrontmatter
+    InvalidPortableArticle { detail: str }
+    TomlParse { detail: str }
+    EmptyTitle
+    InvalidCanonicalPath { path: str }
+    DescriptionOutOfBounds { len: u64 }
+    InvalidIsoDate { date: str }
+}
+
+@derive(Eq, Show, std.Json)
+pub struct HeadingEntry {
+    pub level: u8
+    pub id: str
+    pub title: str
+}
+
+@derive(Eq, Show)
+pub struct ContentDoc {
+    pub meta: Frontmatter
+    pub raw_markdown: str
+    pub html_body: str
+    pub headings: Vec<HeadingEntry>
+}
+
+@derive(Eq, Show, std.Json)
+pub struct RouteManifestEntry {
+    pub path: str
+    pub mode: str
+    pub tier: str
+    pub title: str
+    pub description: str
+    pub html_file: str
+    pub json_ld_url: str
+    pub cohort_wasm_url: str
+    pub islands: Vec<str>
+    pub html_bytes: u64
+    pub js_brotli_bytes: u64
+    pub wasm_brotli_bytes: u64
+    pub content_hash: str
+}
+
+@derive(Eq, Show, std.Json)
+pub struct RoutesManifest {
+    pub framework: str
+    pub version: str
+    pub site_name: str
+    pub origin: str
+    pub routes: Vec<RouteManifestEntry>
+}
+
+priv fn is_leap_year(year: u64) -> bool {
+    (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+}
+
+priv fn days_in_month(year: u64, month: u64) -> u64 {
+    if month == 2 {
+        return if is_leap_year(year) { 29 } else { 28 }
+    }
+    if month == 4 || month == 6 || month == 9 || month == 11 {
+        return 30
+    }
+    31
+}
+
+priv fn parse_ascii_digits(s: str, from: u64, to: u64) -> Option<u64> {
+    let acc: u64 = 0
+    for i in from..to {
+        let b = s.byte(i)
+        if b < '0' || b > '9' {
+            return .None
+        }
+        acc = (acc * 10) + (b - '0').to_u64()
+    }
+    .Some(acc)
+}
+
+priv fn is_valid_iso_date(date: str) -> bool {
+    if date.len() != 10 || date.byte(4) != '-' || date.byte(7) != '-' {
+        return false
+    }
+    let .Some(year) = parse_ascii_digits(date, 0, 4) else { return false }
+    let .Some(month) = parse_ascii_digits(date, 5, 7) else { return false }
+    let .Some(day) = parse_ascii_digits(date, 8, 10) else { return false }
+    if year < 2000 || year > 2100 {
+        return false
+    }
+    if month < 1 || month > 12 {
+        return false
+    }
+    let max_day = days_in_month(year, month)
+    day >= 1 && day <= max_day
+}
+
+priv fn is_valid_canonical_path(path: str) -> bool {
+    if path.is_empty() || !path.starts_with("/") {
+        return false
+    }
+    if path.contains("?") || path.contains("#") || path.contains("..") {
+        return false
+    }
+    for c in path.chars() {
+        if std.text.is_whitespace(c) {
+            return false
+        }
+    }
+    true
+}
+
+pub fn validate_frontmatter(fm: Frontmatter) -> () fails { ContentError } {
+    if fm.title.trim().is_empty() {
+        fail .EmptyTitle
+    }
+    if !is_valid_canonical_path(fm.path) {
+        fail .InvalidCanonicalPath { path: fm.path.clone() }
+    }
+    let dlen = std.text.char_count(fm.description.trim())
+    if dlen < 50 || dlen > 160 {
+        fail .DescriptionOutOfBounds { len: dlen }
+    }
+    if !is_valid_iso_date(fm.date) {
+        fail .InvalidIsoDate { date: fm.date.clone() }
+    }
+}
+
+priv fn split_frontmatter_fences(raw: str) -> (str, str) fails { ContentError } {
+    let open_len: u64 = if raw.starts_with("+++\n") {
+        4
+    } else if raw.starts_with("+++\r\n") {
+        5
+    } else {
+        fail .MissingFrontmatter
+    }
+    let rest: view str = raw[open_len..raw.len()]
+    let n = rest.len()
+    let line_start: u64 = 0
+    while line_start <= n {
+        let nl_idx = rest.find_from("\n", line_start) catch { NotFound { .. } => n }
+        let line_end = if nl_idx > line_start && rest.byte(nl_idx - 1) == '\r' {
+            nl_idx - 1
+        } else {
+            nl_idx
+        }
+        let line_view: view str = rest[line_start..line_end]
+        if line_view == "+++" {
+            let toml_src = rest[0..line_start].clone()
+            let body_start = if nl_idx < n { nl_idx + 1 } else { n }
+            let raw_body = rest[body_start..n].clone()
+            let normalized_body = raw_body.replace("\r\n", "\n").trim().clone()
+            return (move toml_src, move normalized_body)
+        }
+        if nl_idx == n {
+            break
+        }
+        line_start = nl_idx + 1
+    }
+    fail .MissingFrontmatter
+}
+
+priv fn extract_toml_tags(tbl: toml.Value) -> Vec<str> fails { ContentError } {
+    let out: Vec<str> = []
+    if tbl.get("tags") is .Some(raw_tags) {
+        if raw_tags is .Array { items } {
+            for i in 0..items.len() {
+                if items[i] is .Str { v } {
+                    out.push(v.clone())
+                } else {
+                    fail .TomlParse { detail: "frontmatter 'tags' items must be strings" }
+                }
+            }
+        } else {
+            fail .TomlParse { detail: "frontmatter 'tags' must be an array of strings" }
+        }
+    }
+    move out
+}
+
+priv fn raw_heading_slug(s: [u8]) -> str {
+    let out = std.bytes.Bytes.new()
+    let dash = false
+    for i in 0..s.len() {
+        let b = s[i]
+        if b >= 'A' && b <= 'Z' {
+            out.push_byte(b + 32u8)
+            dash = false
+        } else if (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_' {
+            out.push_byte(b)
+            dash = false
+        } else if (b == ' ' || b == '-' || b == '\t' || b == '\n') && out.len() > 0 && !dash {
+            out.push_byte('-')
+            dash = true
+        }
+    }
+    let cur_len = out.len()
+    if cur_len > 0 && out.view_of()[cur_len - 1] == '-' {
+        out.truncate(cur_len - 1)
+    }
+    out.to_str() ?? ""
+}
+
+priv fn is_generated_slug(seen: Map<str, u64>, slug: str) -> bool {
+    let i = slug.len()
+    while i > 0 && slug.byte(i - 1) != '-' {
+        i -= 1
+    }
+    if i == 0 {
+        return false
+    }
+    let suffix_start = i
+    if suffix_start == slug.len() || slug.byte(suffix_start) < '1' || slug.byte(suffix_start) > '9' {
+        return false
+    }
+    let .Some(n) = parse_ascii_digits(slug, suffix_start, slug.len()) else { return false }
+    let parent: str = slug[0..(suffix_start - 1)]
+    if seen.lookup(parent) is .Some(next) {
+        return n < next
+    }
+    false
+}
+
+priv fn unique_heading_slug(move base: str, mut seen: Map<str, u64>) -> str {
+    let n: u64 = 1
+    if seen.lookup(base) is .Some(next) {
+        n = next
+    } else if !is_generated_slug(seen, base) {
+        seen.insert(base.clone(), 1)
+        return move base
+    }
+    loop {
+        let candidate = "${base}-${n}"
+        if seen.lookup(candidate) is .None {
+            seen.insert(move base, n + 1)
+            return candidate
+        }
+        n += 1
+    }
+}
+
+priv fn extract_heading_plain_title(mut inlines: md.Inlines, raw_bytes: [u8]) -> str {
+    let out = std.bytes.Bytes.new()
+    inlines.parse(raw_bytes, { inl =>
+        match inl {
+            .Text { text } => out.push_bytes(text),
+            .Code { text } => out.push_bytes(text),
+            .Autolink { text, .. } => out.push_bytes(text),
+            .Break { .. } => out.push_byte(' '),
+            _ => {},
+        }
+    })
+    std.text.from_utf8_lossy(out.view_of()).trim()
+}
+
+priv fn extract_headings(markdown_body: str) -> (Vec<HeadingEntry>, u64) {
+    let titles = 0u64
+    let headings: Vec<HeadingEntry> = []
+    let seen_slugs: Map<str, u64> = Map.new()
+    md.parse_events(markdown_body, .Document, { batch, mut inlines =>
+        for i in 0..batch.events.len() {
+            if batch.events[i] is .Heading { level, text } {
+                if level == 1 { titles += 1 }
+                let raw_bytes = text.slice(batch.text)
+                let base_slug = raw_heading_slug(raw_bytes)
+                let title = extract_heading_plain_title(mut inlines, raw_bytes)
+                if !base_slug.is_empty() {
+                    let unique_id = unique_heading_slug(move base_slug, mut seen_slugs)
+                    headings.push(HeadingEntry {
+                        level: level.to_u8(),
+                        id: move unique_id,
+                        title: move title,
+                    })
+                }
+            }
+        }
+    })
+    (move headings, titles)
+}
+
+pub fn parse_markdown_doc(raw: str) -> ContentDoc fails { ContentError } {
+    let (toml_src, markdown_body) = split_frontmatter_fences(raw)?
+    let tbl = toml.parse(toml_src) catch { e => fail .TomlParse { detail: e.msg } }
+    let date_val = tbl.get_str("date") ?? (if tbl.get_datetime("date") is .Some((dt_raw, _)) {
+        dt_raw
+    } else {
+        ""
+    })
+    let tags = extract_toml_tags(tbl)?
+    if tbl.get("draft") is .Some(_) && tbl.get_bool("draft") is .None {
+        fail .TomlParse { detail: "frontmatter 'draft' must be a boolean" }
+    }
+    let fm = Frontmatter {
+        title: tbl.get_str("title") ?? "",
+        description: tbl.get_str("description") ?? "",
+        path: tbl.get_str("path") ?? "",
+        date: move date_val,
+        section: tbl.get_str("section") ?? "docs",
+        schema_type: tbl.get_str("schema_type") ?? "TechArticle",
+        draft: tbl.get_bool("draft") ?? false,
+        tags: move tags,
+    }
+    validate_frontmatter(fm)?
+    let rendered = md.to_html(markdown_body)
+    let (headings, _) = extract_headings(markdown_body)
+    ContentDoc {
+        meta: move fm,
+        raw_markdown: move markdown_body,
+        html_body: move rendered,
+        headings: move headings,
+    }
+}

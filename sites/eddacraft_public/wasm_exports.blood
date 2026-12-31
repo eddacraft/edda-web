@@ -1,0 +1,202 @@
+/// Cloudflare Worker Fetch ABI (`edda_edge_*`) and native test delegates to `eddacraft_islands`.
+namespace eddacraft_public
+
+priv fn edda_island_open(module_bytes: [u8], props_bytes: [u8]) -> u64 {
+    eddacraft_islands.open_island(module_bytes, props_bytes)
+}
+
+priv fn edda_island_hydrate(handle: u64, mut out: [u8]) -> u32 {
+    eddacraft_islands.hydrate_island(handle, mut out)
+}
+
+priv fn edda_island_event(handle: u64, slot: u32, payload: [u8], mut out: [u8]) -> u32 {
+    eddacraft_islands.event_island(handle, slot, payload, mut out)
+}
+
+priv fn edda_island_flush(handle: u64, mut out: [u8]) -> u32 {
+    eddacraft_islands.flush_island(handle, mut out)
+}
+
+priv fn edda_island_close(handle: u64) -> u32 {
+    eddacraft_islands.close_island(handle)
+}
+
+priv fn island_root(flag: u32) -> u32 {
+    eddacraft_islands.run_island_root_probe(flag)
+}
+
+priv struct EdgeRuntimeState {
+    priv kv_pairs: Vec<(str, str)>
+    priv reply_cache: edda_edge.LastReplyCache
+}
+
+priv fn alloc_odd_edge_state_handle() -> u64 {
+    let evens: Vec<u64> = []
+    let chosen: u64 = 0u64
+    for _ in 0..8 {
+        let h = std.hot.box_new_shared<EdgeRuntimeState>(EdgeRuntimeState {
+            kv_pairs: [],
+            reply_cache: edda_edge.LastReplyCache.new(),
+        })
+        if h == 0u64 {
+            break
+        }
+        if (h & 1u64) == 1u64 {
+            chosen = h
+            break
+        }
+        evens.push(h)
+    }
+    for i in 0..evens.len() {
+        let _ = std.hot.try_box_drop<EdgeRuntimeState>(evens[i])
+    }
+    chosen
+}
+
+priv fn ensure_edge_runtime_handle() -> u64 {
+    let candidate = alloc_odd_edge_state_handle()
+    if candidate == 0u64 {
+        return 0u64
+    }
+    let latched = std.sync.latch_process_seed(candidate)
+    if latched != candidate {
+        let _ = std.hot.try_box_drop<EdgeRuntimeState>(candidate)
+    }
+    latched
+}
+
+priv fn snapshot_edge_kv() -> Vec<(str, str)> needs { edda_edge.EdgeKv } {
+    let tracked_keys: [str; 5] = [
+        "eval:count",
+        "eval:last_decision",
+        "eval:last_rule",
+        "health:override",
+        "edda:maintenance_json",
+    ]
+    let out: Vec<(str, str)> = []
+    for i in 0..tracked_keys.len() {
+        let k = tracked_keys[i]
+        if edda_edge.EdgeKv.get(k) is .Some(v) {
+            out.push((k.clone(), move v))
+        }
+    }
+    move out
+}
+
+priv fn reset_edge_runtime_state() {
+    let handle = ensure_edge_runtime_handle()
+    if std.hot.try_box_take<EdgeRuntimeState>(handle) is .Some(state) {
+        state.kv_pairs = []
+        state.reply_cache.clear()
+        let _ = std.hot.try_box_put<EdgeRuntimeState>(handle, move state)
+    }
+}
+
+@export("edda_edge_fetch")
+pub fn edda_edge_fetch(req_bytes: [u8], mut out: [u8]) -> u32 {
+    let handle = ensure_edge_runtime_handle()
+    if std.hot.try_box_take<EdgeRuntimeState>(handle) is .Some(state) {
+        let seeded_pairs = state.kv_pairs.clone()
+        return provide { edda_edge.EdgeKv.Seeded(seeded_pairs), edda_edge.EdgeEnv.Empty } {
+            let n = edda_edge.dispatch_raw_cached(
+                req_bytes,
+                mut out,
+                mut state.reply_cache,
+                { req =>
+                    provide { edda_edge.EdgeEnv.RequestOverlay(req) } {
+                        handle_edge(req)
+                    }
+                },
+            )
+            state.kv_pairs = snapshot_edge_kv()
+            let _ = std.hot.try_box_put<EdgeRuntimeState>(handle, move state)
+            n
+        }
+    }
+    provide { edda_edge.EdgeKv.Memory, edda_edge.EdgeEnv.Empty } {
+        edda_edge.dispatch_raw(req_bytes, mut out, { req =>
+            provide { edda_edge.EdgeEnv.RequestOverlay(req) } {
+                handle_edge(req)
+            }
+        })
+    }
+}
+
+@export("edda_edge_flush")
+pub fn edda_edge_flush(mut out: [u8]) -> u32 {
+    let handle = ensure_edge_runtime_handle()
+    let .Some(state) = std.hot.try_box_take<EdgeRuntimeState>(handle) else { return 0u32 }
+    let n = state.reply_cache.flush(mut out)
+    let _ = std.hot.try_box_put<EdgeRuntimeState>(handle, move state)
+    n
+}
+
+@export("edda_wasm_root")
+pub fn wasm_root(flag: u32) -> u32 {
+    if flag == 0x4544_4441u32 {
+        let req: [u8; 2] = ['{', '}']
+        let out: [u8; 256] = [0u8; 256]
+        let _ = edda_edge_fetch(req, mut out)
+        let _ = edda_edge_flush(mut out)
+    }
+    0x4544_4441u32
+}
+
+/// Zero selects the existing synchronous dispatcher for routes without a KV
+/// read set. Only the evaluation API requires a KV binding. Health and status
+/// use KV when bound and retain their standalone defaults otherwise.
+@export("edda_edge_begin")
+pub fn edda_edge_begin(req_bytes: [u8], kv_bound: u32) -> u64 {
+    let raw = std.text.from_utf8_slice(req_bytes) catch {
+        std.Malformed { .. } => return 0u64,
+    }
+    let req = edda_edge.decode_request(raw) catch {
+        std.json.Bad { .. } => return 0u64,
+    }
+    let reading = req.method == "GET" || req.method == "HEAD"
+    let keys: Vec<str> = ["edda:maintenance_json", "health:override"]
+    if reading && (req.path == "/api/evaluate/stats" || (req.path == "/status" && kv_bound != 0u32)) {
+        keys.push("eval:count")
+        keys.push("eval:last_decision")
+        keys.push("eval:last_rule")
+    } else if req.path == "/api/evaluate" && req.method == "POST" {
+        keys.push("eval:count")
+    } else if !reading || req.path != "/api/health" || kv_bound == 0u32 {
+        return 0u64
+    }
+    let handle = std.hot.box_new<edda_edge.KvRequest>(edda_edge.KvRequest.new(move req, move keys))
+    // An allocation failure must never downgrade a persistent write to local KV.
+    assert handle != 0u64
+    handle
+}
+
+@export("edda_edge_resume")
+pub fn edda_edge_resume(handle: u64, result: [u8], mut out: [u8]) -> u32 {
+    let .Some(state) = std.hot.try_box_take<edda_edge.KvRequest>(handle) else { return 0u32 }
+    let n = state.resume(result, mut out, { req, pairs, pending =>
+        provide { edda_edge.EdgeKv.Staged(pairs, pending), edda_edge.EdgeEnv.Empty } {
+            provide { edda_edge.EdgeEnv.RequestOverlay(req) } {
+                edda_edge.dispatch_request(req, { request => handle_edge(request) })
+            }
+        }
+    }, { err =>
+        let detail = std.json.encode(err.detail)
+        edda_edge.EdgeResponse.json(503u16, "{\"error\":\"kv_unavailable\",\"detail\":${detail}}")
+            .with_cache_control("no-store")
+    })
+    let _ = std.hot.try_box_put<edda_edge.KvRequest>(handle, move state)
+    n
+}
+
+@export("edda_edge_flush_step")
+pub fn edda_edge_flush_step(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(state) = std.hot.try_box_take<edda_edge.KvRequest>(handle) else { return 0u32 }
+    let n = state.flush(mut out)
+    let _ = std.hot.try_box_put<edda_edge.KvRequest>(handle, move state)
+    n
+}
+
+@export("edda_edge_close")
+pub fn edda_edge_close(handle: u64) -> u32 {
+    if std.hot.try_box_drop<edda_edge.KvRequest>(handle) { 1u32 } else { 0u32 }
+}

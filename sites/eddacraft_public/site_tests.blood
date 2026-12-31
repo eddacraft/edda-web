@@ -1,0 +1,641 @@
+/// Comprehensive verification tests for eddacraft public showcase (`sites/eddacraft_public`).
+namespace eddacraft_public
+
+priv fn find_static_page(bundle: SiteBundle, route: str) -> Option<view BuiltStaticPage> {
+    for i in 0..bundle.static_pages.len() {
+        if bundle.static_pages[i].route == route {
+            return bundle.static_pages.get_view(i)
+        }
+    }
+    .None
+}
+
+priv fn count_occurrences(haystack: str, needle: str) -> u64 {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return 0u64
+    }
+    let count: u64 = 0u64
+    let pos: u64 = 0u64
+    while pos <= (haystack.len() - needle.len()) {
+        let idx = haystack.find_from(needle, pos) catch {
+            NotFound { .. } => break,
+        }
+        count += 1u64
+        pos = idx + needle.len()
+    }
+    count
+}
+
+priv fn has_clear_children(ops: [edda_island.DecodedOp]) -> bool {
+    for i in 0..ops.len() {
+        if ops[i] is .ClearChildren { .. } {
+            return true
+        }
+    }
+    false
+}
+
+priv fn count_adopt_ssr(ops: [edda_island.DecodedOp]) -> u32 {
+    let n: u32 = 0u32
+    for i in 0..ops.len() {
+        if ops[i] is .AdoptSsr { .. } {
+            n += 1u32
+        }
+    }
+    n
+}
+
+priv fn has_set_text_containing(ops: [edda_island.DecodedOp], needle: str) -> bool {
+    for i in 0..ops.len() {
+        if ops[i] is .SetText { text, .. } {
+            if text.contains(needle) {
+                return true
+            }
+        }
+    }
+    false
+}
+
+test "nordic terminal css tokens, zero border-radius, zero gradients, and scoped classes" {
+    let bundle = build_site_bundle()
+    assert bundle.css_text.contains("--void: #0D0D0F;")
+    assert bundle.css_text.contains("--structure: #2A2A2E;")
+    assert bundle.css_text.contains("--text: #EBEBEB;")
+    assert bundle.css_text.contains("--edda: #1F6F5C;")
+    assert bundle.css_text.contains("--anvil: #C2410C;")
+    assert bundle.css_text.contains("--surface: #141417;")
+    assert bundle.css_text.contains("--muted: #8A8A93;")
+    assert bundle.css_text.contains("--warn: #D08C38;")
+    assert bundle.css_text.contains("--block: #CF5E5E;")
+    assert bundle.css_text.contains("JetBrains Mono")
+    assert bundle.css_text.contains("Geist Sans")
+    assert bundle.css_text.contains("border-radius: 0px;")
+    assert !bundle.css_text.contains("linear-gradient")
+    assert !bundle.css_text.contains("radial-gradient")
+    assert bundle.css_text.contains(".ed_")
+}
+
+test "all 6 tier 0 routes emit zero script tags and render required sections and markdown content" {
+    let bundle = build_site_bundle()
+    assert bundle.static_pages.len() == 8u64
+    assert bundle.content_docs.len() == 3u64
+
+    // Direct parse validation on all 3 TOML-frontmatter GFM Markdown sources
+    let arch_cdoc = edda_content.parse_markdown_doc(architecture_markdown())?
+    let packs_cdoc = edda_content.parse_markdown_doc(policy_packs_markdown())?
+    let edda_cdoc = edda_content.parse_markdown_doc(edda_web_markdown())?
+    assert arch_cdoc.meta.path == "/docs/architecture"
+    assert packs_cdoc.meta.path == "/docs/policy-packs"
+    assert edda_cdoc.meta.path == "/docs/edda-web"
+
+    let tier0_routes: [str; 6] = [
+        "/",
+        "/docs",
+        "/docs/architecture",
+        "/docs/policy-packs",
+        "/docs/edda-web",
+        "/404.html",
+    ]
+    for i in 0..tier0_routes.len() {
+        let route = tier0_routes[i]
+        let .Some(page) = find_static_page(bundle, route) else {
+            assert false
+            return
+        }
+        assert edda_dom.compute_tier(page.doc.body) == .Tier0
+        let html = edda_dom.render_document(page.doc)
+        assert !html.contains("<script")
+        assert html.contains("class=\"skip-link\" href=\"#main-content\"")
+        assert html.contains("id=\"main-content\"")
+        assert html.contains("eddacraft // edda-web")
+        assert html.contains("TIER 0 · 0 B JS / 0 B WASM")
+    }
+
+    // 1. Flagship landing page `/`
+    let .Some(home) = find_static_page(bundle, "/") else {
+        assert false
+        return
+    }
+    let home_html = edda_dom.render_document(home.doc)
+    assert home_html.contains("Build the web in Blood.")
+    assert home_html.contains("Start with HTML. Add small browser actions, interactive islands or a Worker when your site needs them.")
+    assert home_html.contains("Build HTML with edda_dom")
+    assert home_html.contains("Add browser actions")
+    assert home_html.contains("Share a WASM module")
+    assert home_html.contains("Serve a Worker route")
+    assert home_html.contains("Client runtime")
+    assert home_html.contains("29,740 B")
+    let version = edda_content.FRAMEWORK_VERSION
+    assert home_html.contains("edda-web v${version}")
+    assert home_html.contains("href=\"/docs#control-points\"")
+    assert home_html.contains("href=\"/docs/edda-web\"")
+    assert home_html.contains("href=\"/cli\"")
+    assert home_html.contains("href=\"/playground\"")
+
+    // 2. Docs overview `/docs`
+    let .Some(docs) = find_static_page(bundle, "/docs") else {
+        assert false
+        return
+    }
+    let docs_html = edda_dom.render_document(docs.doc)
+    assert docs_html.contains("<title>edda-web guides</title>")
+    assert docs_html.contains("id=\"control-points\"")
+    assert docs_html.contains("id=\"agent-surfaces\"")
+    assert docs_html.contains("id=\"payload-tiers\"")
+
+    // 3. `/docs/architecture` headings, GFM tables, and fenced code blocks
+    let .Some(arch) = find_static_page(bundle, "/docs/architecture") else {
+        assert false
+        return
+    }
+    let arch_html = edda_dom.render_document(arch.doc)
+    assert arch_html.contains("id=\"overview\"")
+    assert arch_html.contains("id=\"pre-write-validation-gate\"")
+    assert arch_html.contains("id=\"gatt-006-attestation\"")
+    assert arch_html.contains("id=\"capability-isolation\"")
+    assert arch_html.contains("<table>")
+    assert arch_html.contains("<pre><code")
+
+    // 4. `/docs/policy-packs`
+    let .Some(packs) = find_static_page(bundle, "/docs/policy-packs") else {
+        assert false
+        return
+    }
+    let packs_html = edda_dom.render_document(packs.doc)
+    assert packs_html.contains("crypto-human-signoff")
+    assert packs_html.contains("secret-detection")
+    assert packs_html.contains("import-boundaries")
+    assert packs_html.contains("appeal-to-authority")
+
+    // 5. `/docs/edda-web`
+    let .Some(edda_guide) = find_static_page(bundle, "/docs/edda-web") else {
+        assert false
+        return
+    }
+    let edda_html = edda_dom.render_document(edda_guide.doc)
+    assert edda_html.contains("caps: []")
+    assert edda_html.contains("Tier0")
+    assert edda_html.contains("plan_cohorts")
+    assert edda_html.contains("edda_edge_fetch")
+}
+
+test "tier 1 cli route emits only dom.min.js and wires tabs, copy selectors, and toggle drawer" {
+    let bundle = build_site_bundle()
+    let .Some(cli_page) = find_static_page(bundle, "/cli") else {
+        assert false
+        return
+    }
+    assert edda_dom.compute_tier(cli_page.doc.body) == .Tier1
+    let html = edda_dom.render_document(cli_page.doc)
+
+    assert count_occurrences(html, "<script") == 1u64
+    assert html.contains("<script type=\"module\" src=\"/_edda/dom.min.js\"></script>")
+    assert !html.contains("/_edda/island.min.js")
+    assert !html.contains("application/wasm")
+
+    assert html.contains("blood build eddacraft_islands.island_root")
+    // 3 SwitchTab buttons + 3 matching panels
+    assert html.contains("data-edda-tab=\"setup\"")
+    assert html.contains("data-edda-tab-idx=\"0\"")
+    assert html.contains("data-edda-tab-idx=\"1\"")
+    assert html.contains("data-edda-tab-idx=\"2\"")
+    assert html.contains("data-edda-panel=\"setup\"")
+    assert html.contains("data-edda-panel-idx=\"0\"")
+    assert html.contains("data-edda-panel-idx=\"1\"")
+    assert html.contains("data-edda-panel-idx=\"2\"")
+
+    // 3 CopyText actions + target `<pre id="...">` blocks
+    assert html.contains("data-edda-copy=\"#cmd-starter\"")
+    assert html.contains("id=\"cmd-starter\"")
+    assert html.contains("data-edda-copy=\"#cmd-edda-build\"")
+    assert html.contains("id=\"cmd-edda-build\"")
+    assert html.contains("data-edda-copy=\"#cmd-wrangler\"")
+    assert html.contains("id=\"cmd-wrangler\"")
+
+    // Collapsible troubleshooting drawer
+    assert html.contains("data-edda-toggle=\"faq-wasm-ld\"")
+    assert html.contains("data-edda-attr=\"hidden\"")
+    assert html.contains("id=\"faq-wasm-ld\"")
+}
+
+test "tier 2 playground coalesces 2 islands into 1 cohort and passes full edop v1 lifecycle" {
+    let bundle = build_site_bundle()
+    let .Some(play_page) = find_static_page(bundle, "/playground") else {
+        assert false
+        return
+    }
+    assert edda_dom.compute_tier(play_page.doc.body) == .Tier2
+
+    let islands = edda_dom.collect_islands(play_page.doc.body)
+    assert islands.len() == 2u64
+    assert islands[0u64].module_name == "anvil_policy_eval"
+    assert islands[0u64].island_id == "island_policy_eval"
+    assert islands[0u64].trigger == .Load
+    assert islands[1u64].module_name == "anvil_receipt_inspector"
+    assert islands[1u64].island_id == "island_receipt_inspector"
+    assert islands[1u64].trigger == .Visible
+
+    // Plan cohorts across all 8 static routes -> exactly 1 coalesced `.wasm` cohort!
+    let route_islands: Vec<(str, Vec<edda_dom.IslandRef>)> = []
+    for i in 0..bundle.static_pages.len() {
+        let p = bundle.static_pages[i]
+        route_islands.push((p.route.clone(), edda_dom.collect_islands(p.doc.body)))
+    }
+    let cohorts = edda_island.plan_cohorts(route_islands)
+    assert cohorts.len() == 1u64
+    assert cohorts[0u64].module_names == ["anvil_policy_eval", "anvil_receipt_inspector"]
+    assert cohorts[0u64].routes == ["/playground"]
+    assert play_page.doc.cohort_wasm_url == cohorts[0u64].wasm_url
+
+    let play_html = edda_dom.render_document(play_page.doc)
+    assert play_html.contains("data-edda-island=\"anvil_policy_eval\"")
+    assert play_html.contains("data-edda-island=\"anvil_receipt_inspector\"")
+    assert play_html.contains("id=\"__edda_props_island_policy_eval\"")
+    assert play_html.contains("id=\"__edda_props_island_receipt_inspector\"")
+    assert play_html.contains("src=\"/_edda/island.min.js\"")
+    assert play_html.contains(cohorts[0u64].wasm_url)
+
+    // Full WASM ABI lifecycle across BOTH coalesced islands simultaneously
+    assert edda_island_open("nonexistent_island", "{}") == 0u64
+    let h_policy = edda_island_open("anvil_policy_eval", "{}")
+    let h_receipt = edda_island_open("anvil_receipt_inspector", "{}")
+    assert h_policy != 0u64
+    assert h_receipt != 0u64
+    assert h_policy != h_receipt
+
+    let out: Vec<u8> = Vec.filled(4096u64, 0u8)
+
+    // Hydrate both islands -> `OP_ADOPT_SSR`, zero `OP_CLEAR_CHILDREN`
+    let nh_pol = edda_island_hydrate(h_policy, mut out.items.slice_mut(0u64, out.len()))
+    assert nh_pol > 9u32
+    let pol_hyd_ops = edda_island.decode_ops(out.view_of()[0u64..nh_pol.to_u64()])?
+    assert !has_clear_children(pol_hyd_ops)
+    assert count_adopt_ssr(pol_hyd_ops) > 10u32
+
+    let nh_rcp = edda_island_hydrate(h_receipt, mut out.items.slice_mut(0u64, out.len()))
+    assert nh_rcp > 9u32
+    let rcp_hyd_ops = edda_island.decode_ops(out.view_of()[0u64..nh_rcp.to_u64()])?
+    assert !has_clear_children(rcp_hyd_ops)
+    assert count_adopt_ssr(rcp_hyd_ops) > 8u32
+
+    // Island 1 slots:
+    // 0..3 = preset buttons (0, 1, 2, 3), 4 = path input, 5 = snippet textarea,
+    // 6 = crypto checkbox, 7 = secrets checkbox, 8 = caps checkbox, 9 = RunEval button.
+    // Click Preset 1 (Hardcoded AWS Key -> slot 1) -> `secret-detection` BLOCK
+    let ne_p1 = edda_island_event(h_policy, 1u32, "", mut out.items.slice_mut(0u64, out.len()))
+    let ops_p1 = edda_island.decode_ops(out.view_of()[0u64..ne_p1.to_u64()])?
+    assert has_set_text_containing(ops_p1, "secret-detection")
+
+    // Click Preset 2 (Pure Zero-Cap DOM View -> slot 2) -> `ALLOW` + `clean-prewrite`
+    let ne_p2 = edda_island_event(h_policy, 2u32, "", mut out.items.slice_mut(0u64, out.len()))
+    let ops_p2 = edda_island.decode_ops(out.view_of()[0u64..ne_p2.to_u64()])?
+    assert has_set_text_containing(ops_p2, "DECISION: ALLOW")
+    assert has_set_text_containing(ops_p2, "clean-prewrite")
+
+    // Click Preset 3 (Cross-Boundary Import -> slot 3) with tiny 6-byte buffer -> verify overflow & `edda_island_flush`
+    let tiny: [u8; 6] = [0u8; 6]
+    let needed_p3 = edda_island_event(h_policy, 3u32, "", mut tiny)
+    assert needed_p3 > 6u32
+    let flushed_p3 = edda_island_flush(h_policy, mut out.items.slice_mut(0u64, needed_p3.to_u64()))
+    assert flushed_p3 == needed_p3
+    let ops_p3 = edda_island.decode_ops(out.view_of()[0u64..flushed_p3.to_u64()])?
+    assert has_set_text_containing(ops_p3, "DECISION: BLOCK")
+    assert has_set_text_containing(ops_p3, "zero-cap-boundary")
+
+    // Toggle `zero-cap-boundary` checkbox off (slot 8) -> downgrades BLOCK to WARN!
+    let ne_chk = edda_island_event(h_policy, 8u32, "", mut out.items.slice_mut(0u64, out.len()))
+    let ops_chk = edda_island.decode_ops(out.view_of()[0u64..ne_chk.to_u64()])?
+    assert has_set_text_containing(ops_chk, "DECISION: WARN")
+
+    // Edit path (slot 4) and snippet (slot 5) via `on_input`, then click `RunEval` (slot 9)
+    let ne_path = edda_island_event(h_policy, 4u32, "sites/eddacraft_public/theme.blood", mut out.items.slice_mut(0u64, out.len()))
+    let _ = edda_island.decode_ops(out.view_of()[0u64..ne_path.to_u64()])?
+    let ne_snip = edda_island_event(h_policy, 5u32, "pub fn ok_view() -> str { \"nordic\" }", mut out.items.slice_mut(0u64, out.len()))
+    let ops_snip = edda_island.decode_ops(out.view_of()[0u64..ne_snip.to_u64()])?
+    assert has_set_text_containing(ops_snip, "DECISION: ALLOW")
+    let ne_run = edda_island_event(h_policy, 9u32, "", mut out.items.slice_mut(0u64, out.len()))
+    let ops_run = edda_island.decode_ops(out.view_of()[0u64..ne_run.to_u64()])?
+    assert has_set_text_containing(ops_run, "Validate Pre-Write Gate (Runs: 8)")
+
+    // Island 2 slots: 0..2 = mode buttons (0, 1, 2), 3 = include_source_egress checkbox.
+    let (_, d0) = build_gatt006_envelope(0u32, false)
+    let (_, d1) = build_gatt006_envelope(1u32, false)
+    let (_, d2) = build_gatt006_envelope(2u32, false)
+    let (_, d2_src) = build_gatt006_envelope(2u32, true)
+    assert d0 != d1 && d1 != d2 && d2 != d2_src
+
+    // Switch to Mode 1 (`Bounded Prefix (node_budget)` -> slot 1)
+    let ne_r1 = edda_island_event(h_receipt, 1u32, "", mut out.items.slice_mut(0u64, out.len()))
+    let ops_r1 = edda_island.decode_ops(out.view_of()[0u64..ne_r1.to_u64()])?
+    assert has_set_text_containing(ops_r1, "node_budget")
+
+    // Switch to Mode 2 (`Paged Cursor (next_cursor)` -> slot 2)
+    let ne_r2 = edda_island_event(h_receipt, 2u32, "", mut out.items.slice_mut(0u64, out.len()))
+    let ops_r2 = edda_island.decode_ops(out.view_of()[0u64..ne_r2.to_u64()])?
+    assert has_set_text_containing(ops_r2, "gatt6_cur_0050_eddacraft")
+    assert has_set_text_containing(ops_r2, "RECEIPT: ${d2}")
+
+    // Toggle `include_source_egress` (slot 3) -> switches egress to `identity_plus_source`
+    let ne_re = edda_island_event(h_receipt, 3u32, "", mut out.items.slice_mut(0u64, out.len()))
+    let ops_re = edda_island.decode_ops(out.view_of()[0u64..ne_re.to_u64()])?
+    assert has_set_text_containing(ops_re, "identity_plus_source")
+    assert has_set_text_containing(ops_re, "RECEIPT: ${d2_src}")
+
+    assert edda_island_close(h_policy) == 1u32
+    assert edda_island_close(h_receipt) == 1u32
+    assert edda_island_close(h_policy) == 0u32
+    assert island_root(0u32) == 0x4544_4F50u32
+    assert island_root(0x4544_4F50u32) == 0x4544_4F50u32
+}
+
+test "check_site, internal link and anchor graph, unique ids, and machine surfaces pass cleanly" {
+    let bundle = build_site_bundle()
+
+    let verified_pages: Vec<edda_verify.VerifiedPage> = []
+    let page_id_map: Map<str, Vec<str>> = Map.new()
+    let known_routes: Set<str> = Set.new()
+
+    for i in 0..bundle.route_table.routes.len() {
+        let r = bundle.route_table.routes[i]
+        let _ = known_routes.insert(r.pattern.clone())
+    }
+
+    let route_islands: Vec<(str, Vec<edda_dom.IslandRef>)> = []
+    for i in 0..bundle.static_pages.len() {
+        let p = bundle.static_pages[i]
+        route_islands.push((p.route.clone(), edda_dom.collect_islands(p.doc.body)))
+    }
+    let cohorts = edda_island.plan_cohorts(route_islands)
+    assert cohorts.len() == 1u64
+    let cohort_wasm = cohorts[0u64].wasm_url.clone()
+
+    for i in 0..bundle.static_pages.len() {
+        let p = bundle.static_pages[i]
+        let html = edda_dom.render_document(p.doc)
+        let actual_tier = edda_dom.compute_tier(p.doc.body)
+        let (links, ids) = edda_dom.collect_links_and_ids(p.doc)
+        let islands = edda_dom.collect_islands(p.doc.body)
+
+        // Verify zero duplicate `id` attributes within each document
+        let seen_ids: Set<str> = Set.new()
+        for k in 0..ids.len() {
+            assert seen_ids.insert(ids[k].clone())
+        }
+
+        let expected_tier = if p.route == "/cli" {
+            edda_dom.Tier.Tier1
+        } else if p.route == "/playground" {
+            edda_dom.Tier.Tier2
+        } else {
+            edda_dom.Tier.Tier0
+        }
+        assert actual_tier == expected_tier
+
+        page_id_map.insert(p.route.clone(), ids.clone())
+        verified_pages.push(edda_verify.VerifiedPage {
+            route: p.route.clone(),
+            expected_tier,
+            actual_tier,
+            html: move html,
+            internal_links: move links,
+            anchor_ids: move ids,
+            cohort_wasm_url: p.doc.cohort_wasm_url.clone(),
+            island_count: islands.len(),
+        })
+    }
+
+    let llms_txt = edda_content.emit_llms_txt(
+        bundle.route_table.site_name,
+        bundle.route_table.site_tagline,
+        bundle.route_table.origin,
+        bundle.content_docs,
+        [
+            ("/", "eddacraft Overview", "Build the web in Blood."),
+            ("/cli", "Build and deploy edda-web", "Interactive Tier 1 site setup."),
+            ("/playground", "anvil Policy Playground", "Interactive Tier 2 WASM policy evaluator and GATT-006 inspector."),
+        ],
+    )
+    let llms_full_txt = edda_content.emit_llms_full_txt(
+        bundle.route_table.site_name,
+        bundle.route_table.site_tagline,
+        bundle.route_table.origin,
+        bundle.content_docs,
+    )
+    let sitemap_xml = edda_content.emit_sitemap_xml(
+        bundle.route_table.origin,
+        [
+            ("/", "2026-12-28"),
+            ("/docs", "2026-12-28"),
+            ("/docs/architecture", "2026-12-28"),
+            ("/docs/policy-packs", "2026-12-28"),
+            ("/docs/edda-web", "2026-12-28"),
+            ("/cli", "2026-12-28"),
+            ("/playground", "2026-12-28"),
+        ],
+    )
+    let openapi_json = edda_content.emit_openapi_json(
+        bundle.route_table.site_name,
+        edda_content.FRAMEWORK_VERSION,
+        bundle.route_table.origin,
+        bundle.route_table,
+    )
+    assert llms_txt.contains("/docs/architecture")
+    assert llms_full_txt.contains("GATT-006")
+    assert sitemap_xml.contains("https://eddacraft.ai/playground")
+    assert openapi_json.contains("/api/evaluate")
+
+    let dom_js = edda_dom.tier1_dom_min_js()
+    let island_js = edda_dom.tier2_island_min_js()
+
+    let assets: Vec<edda_verify.VerifiedAsset> = [
+        edda_verify.VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: dom_js.len(), brotli_bytes: 717u64 },
+        edda_verify.VerifiedAsset { url: "/_edda/island.min.js", raw_bytes: island_js.len(), brotli_bytes: 2253u64 },
+        edda_verify.VerifiedAsset { url: cohort_wasm, raw_bytes: 24000u64, brotli_bytes: 9500u64 },
+        edda_verify.VerifiedAsset { url: "/llms.txt", raw_bytes: llms_txt.len(), brotli_bytes: 400u64 },
+        edda_verify.VerifiedAsset { url: "/llms-full.txt", raw_bytes: llms_full_txt.len(), brotli_bytes: 1800u64 },
+        edda_verify.VerifiedAsset { url: "/sitemap.xml", raw_bytes: sitemap_xml.len(), brotli_bytes: 250u64 },
+        edda_verify.VerifiedAsset { url: "/_edda/routes.json", raw_bytes: 1200u64, brotli_bytes: 380u64 },
+        edda_verify.VerifiedAsset { url: "/assets/site.css", raw_bytes: bundle.css_text.len(), brotli_bytes: 1400u64 },
+    ]
+    for i in 0..bundle.static_pages.len() {
+        let ld_url = edda_router.route_to_jsonld_url(bundle.static_pages[i].route)
+        assets.push(edda_verify.VerifiedAsset {
+            url: ld_url,
+            raw_bytes: 420u64,
+            brotli_bytes: 210u64,
+        })
+    }
+
+    let known_assets: Set<str> = Set.new()
+    for i in 0..assets.len() {
+        let _ = known_assets.insert(assets[i].url.clone())
+    }
+
+    // Verify every internal link and `#anchor` on every static page resolves cleanly!
+    for i in 0..verified_pages.len() {
+        let vp = verified_pages[i]
+        for j in 0..vp.internal_links.len() {
+            let href = vp.internal_links[j]
+            if href.starts_with("#") {
+                let frag = href[1u64..href.len()].clone()
+                assert vp.anchor_ids.contains(frag)
+            } else if href.starts_with("/") {
+                let hash_pos = href.find("#") catch { NotFound { .. } => href.len() }
+                let target_path = href[0u64..hash_pos].clone()
+                assert known_routes.contains(target_path) || known_assets.contains(target_path)
+                if hash_pos < href.len() {
+                    let frag = href[(hash_pos + 1u64)..href.len()].clone()
+                    let .Some(target_ids) = page_id_map.get_view(target_path) else {
+                        assert false
+                        return
+                    }
+                    assert target_ids.contains(frag)
+                }
+            }
+        }
+    }
+
+    let dynamic_specs = bundle.route_table.dynamic_routes()
+    let dyn_paths: Vec<str> = []
+    for i in 0..dynamic_specs.len() {
+        if !dyn_paths.contains(dynamic_specs[i].pattern) {
+            dyn_paths.push(dynamic_specs[i].pattern.clone())
+        }
+    }
+
+    let violations = edda_verify.check_site(
+        edda_verify.SiteVerificationInput {
+            pages: move verified_pages,
+            dynamic_routes: move dyn_paths,
+            assets: move assets,
+        },
+        edda_verify.BudgetConfig.default(),
+    )
+    assert violations.is_empty()
+}
+
+test "edge handle_edge and edda_edge_fetch loopback persist kv evaluations and render tier 0 status ssr" {
+    provide {
+        edda_edge.EdgeKv.Memory,
+        edda_edge.EdgeEnv.FromPairs([("EDDA_REGION", "sin")]),
+    } {
+        // 1. Health endpoint reflects EdgeEnv region
+        let h_resp = handle_edge(edda_edge.EdgeRequest.get("/api/health"))
+        assert h_resp.status == 200u16
+        let h_decoded = std.json.decode<HealthApiResponse>(h_resp.body)?
+        assert h_decoded.status == "ok"
+        assert h_decoded.r#region == "sin"
+        assert h_resp.body.contains("\"region\":\"sin\"")
+
+        // 2. Malformed JSON on POST /api/evaluate returns 400 Bad Request
+        let bad_resp = handle_edge(edda_edge.EdgeRequest.post_json("/api/evaluate", "{broken_json"))
+        assert bad_resp.status == 400u16
+        assert bad_resp.body.contains("bad_request")
+
+        // 3. POST /api/evaluate blocks JWT bypass and persists into EdgeKv
+        let eval1_req = std.json.encode(EvaluateApiRequest {
+            path: "src/auth/jwt.blood",
+            snippet: "let alg = \"none\"",
+        })
+        let eval1_resp = handle_edge(edda_edge.EdgeRequest.post_json("/api/evaluate", eval1_req))
+        assert eval1_resp.status == 200u16
+        let eval1 = std.json.decode<EvaluateApiResponse>(eval1_resp.body)?
+        assert eval1.decision == "BLOCK"
+        assert eval1.safe_default == "do-not-write"
+        assert eval1.rule_id == "crypto-human-signoff"
+        assert eval1.eval_count == 1u64
+
+        // 4. POST /api/evaluate allows pure zero-cap view and increments count to 2
+        let eval2_req = std.json.encode(EvaluateApiRequest {
+            path: "sites/eddacraft_public/pages.blood",
+            snippet: "edda_dom.text(\"clean\")",
+        })
+        let eval2_resp = handle_edge(edda_edge.EdgeRequest.post_json("/api/evaluate", eval2_req))
+        assert eval2_resp.status == 200u16
+        let eval2 = std.json.decode<EvaluateApiResponse>(eval2_resp.body)?
+        assert eval2.decision == "ALLOW"
+        assert eval2.safe_default == "write"
+        assert eval2.rule_id == "clean-prewrite"
+        assert eval2.eval_count == 2u64
+
+        // 5. GET /api/evaluate/stats reflects mutated EdgeKv state
+        let stats_resp = handle_edge(edda_edge.EdgeRequest.get("/api/evaluate/stats"))
+        assert stats_resp.status == 200u16
+        let stats = std.json.decode<EvaluateStatsResponse>(stats_resp.body)?
+        assert stats.eval_count == 2u64
+        assert stats.last_decision == "ALLOW"
+        assert stats.last_rule == "clean-prewrite"
+        assert stats.r#region == "sin"
+
+        // 6. GET /status renders dynamic Tier 0 Edge WASM SSR HTML with 0 `<script>` tags
+        let ssr_resp = handle_edge(edda_edge.EdgeRequest.get("/status"))
+        assert ssr_resp.status == 200u16
+        assert ssr_resp.header("content-type") == .Some("text/html; charset=utf-8")
+        assert ssr_resp.header("x-content-type-options") == .Some("nosniff")
+        assert !ssr_resp.body.contains("<script")
+        assert ssr_resp.body.contains("Edge Telemetry &amp; Pre-Write Decision Ledger")
+        assert ssr_resp.body.contains("<td>sin</td>")
+        assert ssr_resp.body.contains("<td>2</td>")
+        assert ssr_resp.body.contains("<td>ALLOW</td>")
+        assert ssr_resp.body.contains("<td>clean-prewrite</td>")
+
+        // 7. 405 Method Not Allowed and 404 JSON/HTML handling
+        let mna_health = handle_edge(edda_edge.EdgeRequest.post_json("/api/health", "{}"))
+        assert mna_health.status == 405u16
+        assert mna_health.header("allow") == .Some("GET, HEAD")
+
+        let mna_eval = handle_edge(edda_edge.EdgeRequest.get("/api/evaluate"))
+        assert mna_eval.status == 405u16
+        assert mna_eval.header("allow") == .Some("POST")
+
+        let nf_api = handle_edge(edda_edge.EdgeRequest.get("/api/nonexistent"))
+        assert nf_api.status == 404u16
+        assert nf_api.body.contains("api_route_not_found")
+
+        let nf_html = handle_edge(edda_edge.EdgeRequest.get("/nonexistent-page"))
+        assert nf_html.status == 404u16
+        assert nf_html.header("content-type") == .Some("text/html; charset=utf-8")
+        assert !nf_html.body.contains("<script")
+    }
+
+    // 8. Raw WASM Fetch ABI (`edda_edge_fetch` + `edda_edge_flush`) stateful KV & buffer-resize test
+    reset_edge_runtime_state()
+    let post_body = std.json.encode(EvaluateApiRequest {
+        path: "pkg/deploy/aws.blood",
+        snippet: "const AWS_SECRET_KEY = \"credential_literal\"",
+    })
+    let raw_post_wire = edda_edge.encode_request(
+        edda_edge.EdgeRequest.post_json("/api/evaluate", post_body)
+            .with_header("x-edda-env-edda_region", "sin"),
+    )
+    let small_buf: [u8; 12] = [0u8; 12]
+    let needed = edda_edge_fetch(raw_post_wire, mut small_buf)
+    assert needed > 12u32
+
+    let full_buf: Vec<u8> = Vec.filled(needed.to_u64(), 0u8)
+    let flushed = edda_edge_flush(mut full_buf.items.slice_mut(0u64, full_buf.len()))
+    assert flushed == needed
+    let post_wire_reply = std.text.from_utf8_slice(full_buf.view_of())?
+    let post_edge_resp = edda_edge.decode_response(post_wire_reply)?
+    assert post_edge_resp.status == 200u16
+    let post_parsed = std.json.decode<EvaluateApiResponse>(post_edge_resp.body)?
+    assert post_parsed.decision == "BLOCK"
+    assert post_parsed.rule_id == "secret-detection"
+    assert post_parsed.eval_count == 1u64
+
+    // Subsequent `edda_edge_fetch` GET /api/evaluate/stats sees persisted `eval_count == 1` (flush did not double-increment!)
+    let stats_wire = edda_edge.encode_request(
+        edda_edge.EdgeRequest.get("/api/evaluate/stats")
+            .with_header("x-edda-env-edda_region", "sin"),
+    )
+    let stats_buf: Vec<u8> = Vec.filled(2048u64, 0u8)
+    let n_stats = edda_edge_fetch(stats_wire, mut stats_buf.items.slice_mut(0u64, stats_buf.len()))
+    let stats_wire_reply = std.text.from_utf8_slice(stats_buf.view_of()[0u64..n_stats.to_u64()])?
+    let stats_edge_resp = edda_edge.decode_response(stats_wire_reply)?
+    assert stats_edge_resp.status == 200u16
+    let stats_parsed = std.json.decode<EvaluateStatsResponse>(stats_edge_resp.body)?
+    assert stats_parsed.eval_count == 1u64
+    assert stats_parsed.last_decision == "BLOCK"
+    assert stats_parsed.r#region == "sin"
+    assert wasm_root(0u32) == 0x4544_4441u32
+}

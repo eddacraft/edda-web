@@ -1,0 +1,61 @@
+/// Trusted native adapter. The site itself has no host capabilities.
+namespace __SITE___runner
+
+priv fn bundle() -> edda_build.BuildSiteInput {
+    edda_build.BuildSiteInput {
+        route_table: __PACKAGE__.routes(),
+        pages: [edda_build.BuildPageInput.new("/", .Tier0, __PACKAGE__.home_document(), .None)],
+        content_docs: [],
+        css_text: "body{font-family:system-ui;margin:3rem}",
+        island_wasm_entry: "",
+        edge_wasm_entry: "__PACKAGE__.wasm_root",
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() == 1u64 && args[0] == "fetch" {
+            let raw = std.sys.Stdio.read_all_bytes(8_388_608u64) catch {
+                _ => {
+                    std.sys.Stdio.eprintln("cannot read the site request")
+                    return 1u8
+                },
+            }
+            let req = edda_edge.decode_request(std.text.from_utf8_lossy(raw.view_of())) catch {
+                _ => {
+                    std.sys.Stdio.eprintln("invalid site request")
+                    return 1u8
+                },
+            }
+            let resp = __PACKAGE__.handle_edge(req)
+            std.sys.Stdio.write_out(edda_edge.encode_response(resp)) catch {
+                _ => {
+                    std.sys.Stdio.eprintln("cannot write the site response")
+                    return 1u8
+                },
+            }
+            return 0u8
+        }
+        if args.len() != 2u64 || args[0] != "build" {
+            std.sys.Stdio.eprintln("expected build <options-json>")
+            return 1u8
+        }
+        let opts = std.json.decode<edda_build.BuildOptions>(args[1]) catch {
+            _ => {
+                std.sys.Stdio.eprintln("invalid build options")
+                return 1u8
+            },
+        }
+        let receipt = edda_build.build_site(bundle(), opts) catch {
+            err => {
+                std.sys.Stdio.eprintln(std.text.show(err))
+                return 1u8
+            },
+        }
+        if (try std.sys.Stdio.write_out(std.json.encode(receipt))).is_err() {
+            return 1u8
+        }
+        0u8
+    }
+}

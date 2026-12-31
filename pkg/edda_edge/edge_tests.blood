@@ -1,0 +1,402 @@
+namespace edda_edge
+
+priv fn sample_edge_handler(req: EdgeRequest) -> EdgeResponse needs { EdgeKv, EdgeEnv } {
+    let region_tag = EdgeEnv.var("EDDA_REGION") ?? "global"
+    if req.path == "/api/health" && (req.method == "GET" || req.method == "HEAD") {
+        let state = EdgeKv.get("health:override") ?? "ok"
+        return EdgeResponse.json(
+            200u16,
+            "{\"status\":\"${state}\",\"region\":\"${region_tag}\"}",
+        ).with_cache_control("no-store")
+    }
+    if req.path == "/api/counter" && req.method == "POST" {
+        let prev_raw = EdgeKv.get("counter:hits") ?? "0"
+        let prev = std.num.parse_u64(prev_raw) ?? 0u64
+        let next = prev + 1u64
+        let next_str = ""
+        std.text.push_u64(mut next_str, next)
+        let put_res = try { EdgeKv.put("counter:hits", next_str, 300u64)? } catch {
+            KvError { detail } => return EdgeResponse.json(503u16, "{\"error\":\"${detail}\"}"),
+        }
+        let _ = put_res
+        return EdgeResponse.json(
+            200u16,
+            "{\"hits\":${next_str},\"body_echo\":${std.json.encode(req.body)}}",
+        )
+    }
+    EdgeResponse.not_found("route_not_found")
+}
+
+priv fn assert_valid_toml_structure(raw: str) {
+    let lines = raw.lines()
+    let seen_sections: Vec<str> = []
+    for i in 0..lines.len() {
+        let line = lines[i].trim()
+        if line.is_empty() || line.starts_with("#") {
+            // blank or comment line
+        } else if line.starts_with("[") {
+            assert line.ends_with("]")
+            assert !seen_sections.contains(line)
+            seen_sections.push(line.clone())
+        } else {
+            let eq_pos = line.find("=") catch {
+                NotFound { .. } => 0u64,
+            }
+            assert eq_pos > 0u64
+            let key = {
+                let key_part: view str = line[0..eq_pos]
+                key_part.trim()
+            }
+            let val = {
+                let val_part: view str = line[(eq_pos + 1u64)..]
+                val_part.trim()
+            }
+            assert !key.is_empty()
+            assert !val.is_empty()
+            if val.starts_with("\"") {
+                assert val.ends_with("\"") && val.len() >= 2u64
+            }
+        }
+    }
+}
+
+test "in-memory EdgeKv loopback works without sockets" {
+    provide { EdgeKv.Memory, EdgeEnv.Empty } {
+        EdgeKv.put("policy:root", "allow", 60u64)?
+        assert EdgeKv.get("policy:root") == .Some("allow")
+        assert EdgeKv.delete("policy:root")
+        assert EdgeKv.get("policy:root") == .None
+        assert !EdgeKv.delete("policy:root")
+    }
+}
+
+test "EdgeKv.Seeded pre-populates keys and supports updates and deletes" {
+    provide {
+        EdgeKv.Seeded([("policy:default", "deny"), ("policy:tier0", "allow")]),
+        EdgeEnv.Empty,
+    } {
+        assert EdgeKv.get("policy:default") == .Some("deny")
+        assert EdgeKv.get("policy:tier0") == .Some("allow")
+        assert EdgeKv.get("policy:missing") == .None
+        EdgeKv.put("policy:default", "audit", 120u64)?
+        assert EdgeKv.get("policy:default") == .Some("audit")
+        assert EdgeKv.delete("policy:tier0")
+        assert EdgeKv.get("policy:tier0") == .None
+    }
+}
+
+test "EdgeKv.ReadOnly serves seeded reads and fails put with read_only_kv" {
+    provide { EdgeKv.ReadOnly([("pack:version", "2026.12")]) } {
+        assert EdgeKv.get("pack:version") == .Some("2026.12")
+        assert !EdgeKv.delete("pack:version")
+        assert EdgeKv.get("pack:version") == .Some("2026.12")
+
+        let err_detail = try {
+            EdgeKv.put("pack:version", "mutated", 60u64)?
+            "unexpected_ok"
+        } catch {
+            KvError { detail } => detail,
+        }
+        assert err_detail == "read_only_kv"
+        assert EdgeKv.get("pack:version") == .Some("2026.12")
+    }
+}
+
+test "EdgeEnv.FromPairs and EdgeClock.Fixed provide deterministic bindings" {
+    provide {
+        EdgeEnv.FromPairs([("EDDA_REGION", "eu-north"), ("PUBLIC_ORIGIN", "https://eddacraft.ai")]),
+        EdgeClock.Fixed(1_798_492_800u64),
+    } {
+        assert EdgeEnv.var("EDDA_REGION") == .Some("eu-north")
+        assert EdgeEnv.var("PUBLIC_ORIGIN") == .Some("https://eddacraft.ai")
+        assert EdgeEnv.var("UNSET_VAR") == .None
+        assert EdgeClock.now_epoch_secs() == 1_798_492_800u64
+        assert EdgeClock.now_epoch_secs() == DEFAULT_FIXED_EPOCH_SECS
+    }
+
+    provide { EdgeClock.Default } {
+        assert EdgeClock.now_epoch_secs() == 1_798_492_800u64
+    }
+}
+
+test "EdgeRequest and EdgeResponse builders handle case-insensitive headers and methods" {
+    let req = EdgeRequest.post_json("/api/evaluate", "{\"rule\":\"strict\"}")
+        .with_query("mode=dry_run&v=1")
+        .with_header("X-Request-Id", "req-42")
+        .with_header("x-request-id", "req-43")
+
+    assert req.method == "POST"
+    assert req.query == "mode=dry_run&v=1"
+    assert req.url == "https://edge.local/api/evaluate?mode=dry_run&v=1"
+    assert req.header("CONTENT-TYPE") == .Some("application/json; charset=utf-8")
+    assert req.header("X-REQUEST-ID") == .Some("req-43")
+    assert req.header("missing") == .None
+    assert req.http_method() == .Some(edda_router.HttpMethod.Post)
+
+    let methods = [
+        ("GET", Option.Some(edda_router.HttpMethod.Get)),
+        ("POST", Option.Some(edda_router.HttpMethod.Post)),
+        ("PUT", Option.Some(edda_router.HttpMethod.Put)),
+        ("DELETE", Option.Some(edda_router.HttpMethod.Delete)),
+        ("PATCH", Option.Some(edda_router.HttpMethod.Patch)),
+        ("HEAD", Option.Some(edda_router.HttpMethod.Head)),
+        ("OPTIONS", Option.Some(edda_router.HttpMethod.Options)),
+        ("TRACE", Option.None),
+    ]
+    for i in 0..methods.len() {
+        let probe = EdgeRequest {
+            method: methods[i].0.clone(),
+            url: "https://edge.local/",
+            path: "/",
+            query: "",
+            headers: [],
+            body: "",
+        }
+        assert probe.http_method() == methods[i].1
+    }
+
+    let txt = EdgeResponse.text(200u16, "pong").with_cache_control("public, max-age=60")
+    assert txt.header("Content-Type") == .Some("text/plain; charset=utf-8")
+    assert txt.header("CACHE-CONTROL") == .Some("public, max-age=60")
+
+    let redir = EdgeResponse.redirect(308u16, "https://eddacraft.ai/docs")
+    assert redir.status == 308u16
+    assert redir.header("Location") == .Some("https://eddacraft.ai/docs")
+    assert redir.body == ""
+
+    let nf = EdgeResponse.not_found("missing_page")
+    assert nf.status == 404u16
+    assert nf.body.contains("\"not_found\"")
+
+    let br = EdgeResponse.bad_request("bad \"quote\"")
+    assert br.status == 400u16
+    assert br.body.contains("\"bad_request\"")
+
+    let mna = EdgeResponse.method_not_allowed("GET, HEAD")
+    assert mna.status == 405u16
+    assert mna.header("Allow") == .Some("GET, HEAD")
+}
+
+test "EdgeResponse.ssr_document renders Tier 0 HTML with strict security headers" {
+    let body = edda_dom.Node.Elem {
+        tag: "main",
+        attrs: [],
+        actions: [],
+        children: [edda_dom.Node.Text("EddaCraft Edge Tier 0 SSR")],
+    }
+    let doc = edda_dom.Document.new(
+        "EddaCraft Edge",
+        "Zero-JS Tier 0 SSR document.",
+        "https://eddacraft.ai/edge",
+        move body,
+    )
+    assert edda_dom.compute_tier(doc.body) == edda_dom.Tier.Tier0
+
+    let resp = EdgeResponse.ssr_document(200u16, doc)
+    assert resp.status == 200u16
+    assert resp.header("Content-Type") == .Some("text/html; charset=utf-8")
+    assert resp.header("X-Content-Type-Options") == .Some("nosniff")
+    assert resp.header("Referrer-Policy") == .Some("strict-origin-when-cross-origin")
+    assert resp.header("X-Frame-Options") == .Some("DENY")
+    assert resp.header("Cross-Origin-Opener-Policy") == .Some("same-origin")
+    assert resp.body.starts_with("<!DOCTYPE html>")
+    assert resp.body.contains("<title>EddaCraft Edge</title>")
+    assert resp.body.contains("<main>EddaCraft Edge Tier 0 SSR</main>")
+    assert !resp.body.contains("<script")
+}
+
+test "dispatch_raw handles GET, HEAD body stripping, and malformed UTF-8 or JSON 400 recovery" {
+    provide {
+        EdgeKv.Seeded([("health:override", "green")]),
+        EdgeEnv.FromPairs([("EDDA_REGION", "ams")]),
+    } {
+        let out: Vec<u8> = Vec.filled(2048u64, 0u8)
+
+        // 1. Valid GET
+        let get_wire = encode_request(EdgeRequest.get("/api/health"))
+        let n_get = dispatch_raw(get_wire, mut out.items.slice_mut(0u64, out.len()), { req =>
+            sample_edge_handler(req)
+        })
+        let get_reply_raw = std.text.from_utf8_slice(out.view_of()[0..n_get.to_u64()])?
+        let get_resp = decode_response(get_reply_raw)?
+        assert get_resp.status == 200u16
+        assert get_resp.header("cache-control") == .Some("no-store")
+        assert get_resp.body == "{\"status\":\"green\",\"region\":\"ams\"}"
+
+        // 2. HEAD strips response body while preserving status and headers
+        let head_req = EdgeRequest {
+            method: "HEAD",
+            url: "https://edge.local/api/health",
+            path: "/api/health",
+            query: "",
+            headers: [],
+            body: "",
+        }
+        let head_wire = encode_request(head_req)
+        let n_head = dispatch_raw(head_wire, mut out.items.slice_mut(0u64, out.len()), { req =>
+            sample_edge_handler(req)
+        })
+        let head_reply_raw = std.text.from_utf8_slice(out.view_of()[0..n_head.to_u64()])?
+        let head_resp = decode_response(head_reply_raw)?
+        assert head_resp.status == 200u16
+        assert head_resp.header("cache-control") == .Some("no-store")
+        assert head_resp.header("content-type") == .Some("application/json; charset=utf-8")
+        assert head_resp.body == ""
+
+        // 3. Malformed JSON recovers with 400 Bad Request instead of trapping
+        let bad_json = "{not valid json"
+        let n_bad = dispatch_raw(bad_json, mut out.items.slice_mut(0u64, out.len()), { req =>
+            sample_edge_handler(req)
+        })
+        let bad_reply_raw = std.text.from_utf8_slice(out.view_of()[0..n_bad.to_u64()])?
+        let bad_resp = decode_response(bad_reply_raw)?
+        assert bad_resp.status == 400u16
+        assert bad_resp.body.contains("malformed_request_json")
+
+        // 4. Invalid UTF-8 bytes recover with 400 Bad Request instead of trapping
+        let invalid_utf8: [u8; 3] = [0xFFu8, 0xFEu8, 0xFDu8]
+        let n_utf8 = dispatch_raw(invalid_utf8, mut out.items.slice_mut(0u64, out.len()), { req =>
+            sample_edge_handler(req)
+        })
+        let utf8_reply_raw = std.text.from_utf8_slice(out.view_of()[0..n_utf8.to_u64()])?
+        let utf8_resp = decode_response(utf8_reply_raw)?
+        assert utf8_resp.status == 400u16
+        assert utf8_resp.body.contains("invalid_utf8_request")
+    }
+}
+
+test "dispatch_raw_cached and LastReplyCache.flush resize output without double-running POST mutations" {
+    provide { EdgeKv.Memory, EdgeEnv.Empty } {
+        let cache = LastReplyCache.new()
+        let post_wire = encode_request(EdgeRequest.post_json("/api/counter", "{\"op\":\"inc\"}"))
+
+        // Initial buffer intentionally too small (8 bytes)
+        let tiny_out: [u8; 8] = [0u8; 8]
+        let needed = dispatch_raw_cached(
+            post_wire,
+            mut tiny_out,
+            mut cache,
+            { req => sample_edge_handler(req) },
+        )
+        assert needed > 8u32
+        assert cache.cached_len() == needed
+        // Mutation ran exactly once during the initial dispatch
+        assert EdgeKv.get("counter:hits") == .Some("1")
+
+        // Host allocates exact `needed` buffer and flushes cache without re-invoking handler
+        let grown_out: Vec<u8> = Vec.filled(needed.to_u64(), 0u8)
+        let flushed = cache.flush(mut grown_out.items.slice_mut(0u64, grown_out.len()))
+        assert flushed == needed
+        assert EdgeKv.get("counter:hits") == .Some("1")
+
+        let reply_str = std.text.from_utf8_slice(grown_out.view_of())?
+        let resp = decode_response(reply_str)?
+        assert resp.status == 200u16
+        assert resp.body.contains("\"hits\":1")
+    }
+}
+
+test "EdgeEnv.RequestOverlay and dispatch_raw env/maintenance hooks work end-to-end" {
+    provide {
+        EdgeKv.Memory,
+        EdgeEnv.FromPairs([("EDDA_DEFAULT_CACHE_CONTROL", "private, max-age=0")]),
+    } {
+        let out: Vec<u8> = Vec.filled(1024u64, 0u8)
+        let req = EdgeRequest.get("/api/missing").with_header("x-edda-env-edda_region", "fra")
+        let wire = encode_request(req)
+        let n = dispatch_raw(wire, mut out.items.slice_mut(0u64, out.len()), { r =>
+            provide { EdgeEnv.RequestOverlay(r) } {
+                sample_edge_handler(r)
+            }
+        })
+        let raw_reply = std.text.from_utf8_slice(out.view_of()[0..n.to_u64()])?
+        let resp = decode_response(raw_reply)?
+        assert resp.status == 404u16
+        assert resp.header("cache-control") == .Some("private, max-age=0")
+
+        let health_req = EdgeRequest.get("/api/health").with_header("x-edda-env-edda_region", "fra")
+        let n_health = dispatch_raw(
+            encode_request(health_req),
+            mut out.items.slice_mut(0u64, out.len()),
+            { r =>
+                provide { EdgeEnv.RequestOverlay(r) } {
+                    sample_edge_handler(r)
+                }
+            },
+        )
+        let health_raw = std.text.from_utf8_slice(out.view_of()[0..n_health.to_u64()])?
+        let health_resp = decode_response(health_raw)?
+        assert health_resp.status == 200u16
+        assert health_resp.body == "{\"status\":\"ok\",\"region\":\"fra\"}"
+        assert health_resp.header("cache-control") == .Some("no-store")
+    }
+}
+
+test "render_worker_mjs and render_wrangler_toml satisfy Cloudflare Workers production checks" {
+    let mjs = render_worker_mjs("./edda_edge.wasm")
+    assert mjs.contains("import wasmModule from \"./edda_edge.wasm\";")
+    assert mjs.contains("export function createEddaWorker(mod)")
+    assert mjs.contains("export default createEddaWorker(wasmModule);")
+    assert mjs.contains("env.ASSETS")
+    assert mjs.contains("__wasm_call_ctors")
+    assert mjs.contains("MAX_BODY_BYTES = 1048576")
+    assert mjs.contains("413")
+    assert mjs.contains("blood_alloc")
+    assert mjs.contains("blood_free")
+    assert mjs.contains("edda_edge_fetch")
+    assert mjs.contains("edda_edge_flush")
+    assert mjs.contains("finally")
+    assert !mjs.contains("passThroughOnException")
+
+    let custom_cfg = WorkerConfig.new("./custom.wasm")
+        .with_max_body_bytes(262_144u64)
+        .with_static_prefixes(["/_edda/", "/static/"])
+        .with_public_env_keys(["EDDA_REGION"])
+    let custom_mjs = render_worker_mjs_with(custom_cfg)
+    assert custom_mjs.contains("import wasmModule from \"./custom.wasm\";")
+    assert custom_mjs.contains("MAX_BODY_BYTES = 262144;")
+    assert custom_mjs.contains("\"/_edda/\"")
+    assert custom_mjs.contains("\"/static/\"")
+    assert custom_mjs.contains("\"EDDA_REGION\"")
+
+    let toml = render_wrangler_toml("eddacraft-web", "2026-12-28")
+    assert_valid_toml_structure(toml)
+    assert toml.contains("name = \"eddacraft-web\"")
+    assert toml.contains("main = \"dist/worker.mjs\"")
+    assert toml.contains("compatibility_date = \"2026-12-28\"")
+    assert toml.contains("[assets]")
+    assert toml.contains("directory = \"./dist/static\"")
+    assert toml.contains("binding = \"ASSETS\"")
+    assert toml.contains("not_found_handling = \"none\"")
+    assert toml.contains("[observability]")
+    assert toml.contains("[observability.traces]")
+    assert toml.contains("enabled = true")
+    assert toml.contains("head_sampling_rate = 1.0")
+}
+
+priv fn counter_step(mut request: KvRequest, result: str) -> str fails { std.Malformed } {
+    let tiny: [u8; 8] = [0u8; 8]
+    let needed = request.resume(result, mut tiny, { req, pairs, pending =>
+        provide { EdgeKv.Staged(pairs, pending), EdgeEnv.Empty } {
+            dispatch_request(req, { r => sample_edge_handler(r) })
+        }
+    }, { err => EdgeResponse.text(503u16, err.detail) })
+    assert needed > 8u32
+    assert request.flush(mut tiny) == needed
+    let grown: Vec<u8> = Vec.filled(needed.to_u64(), 0u8)
+    assert request.flush(mut grown.items.slice_mut(0u64, grown.len())) == needed
+    std.text.from_utf8_slice(grown.view_of())?
+}
+
+test "EDGE-RESUME@1 counter yields one successful write across repeated command and response flushes" {
+    let req = KvRequest.new(EdgeRequest.post_json("/api/counter", "test"), ["counter:hits"])
+    let read = std.json.decode<KvCommand>(counter_step(mut req, "")?)?
+    assert read == KvCommand { op: "kv_get", key: "counter:hits" }
+    let found = std.json.encode(KvResult { found: true, value: "40", error: "" })
+    let write = std.json.decode<KvCommand>(counter_step(mut req, found)?)?
+    assert write == KvCommand { op: "kv_put", key: "counter:hits", value: "41", ttl_secs: 300u64 }
+    let saved = std.json.encode(KvResult { found: false, value: "", error: "" })
+    let reply = decode_response(counter_step(mut req, saved)?)?
+    assert reply.status == 200u16
+    assert reply.body == "{\"hits\":41,\"body_echo\":\"test\"}"
+}

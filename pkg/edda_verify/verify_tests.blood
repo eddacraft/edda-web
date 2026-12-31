@@ -1,0 +1,355 @@
+namespace edda_verify
+
+priv fn has_violation_kind(vs: [Violation], kind: str) -> bool {
+    for i in 0..vs.len() {
+        if vs[i].kind == kind {
+            return true
+        }
+    }
+    false
+}
+
+priv fn valid_agent_assets() -> Vec<VerifiedAsset> {
+    [
+        VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: 2241u64, brotli_bytes: 717u64 },
+        VerifiedAsset { url: "/_edda/island.min.js", raw_bytes: 6502u64, brotli_bytes: 2253u64 },
+        VerifiedAsset { url: "/_edda/islands/policy_eval.wasm", raw_bytes: 113011u64, brotli_bytes: 41445u64 },
+        VerifiedAsset { url: "/assets/site.a1b2c3d4.css", raw_bytes: 512u64, brotli_bytes: 210u64 },
+        VerifiedAsset { url: "/llms.txt", raw_bytes: 320u64, brotli_bytes: 180u64 },
+        VerifiedAsset { url: "/llms-full.txt", raw_bytes: 1400u64, brotli_bytes: 520u64 },
+        VerifiedAsset { url: "/sitemap.xml", raw_bytes: 290u64, brotli_bytes: 140u64 },
+        VerifiedAsset { url: "/robots.txt", raw_bytes: 64u64, brotli_bytes: 48u64 },
+        VerifiedAsset { url: "/_edda/routes.json", raw_bytes: 640u64, brotli_bytes: 240u64 },
+    ]
+}
+
+test "tier0 script leak caught by check_site" {
+    let bad = VerifiedPage {
+        route: "/",
+        expected_tier: .Tier0,
+        actual_tier: .Tier0,
+        html: "<html><body><script src=\"x.js\"></script></body></html>",
+        internal_links: [],
+        anchor_ids: [],
+        cohort_wasm_url: "",
+        island_count: 0u64,
+    }
+    let res = check_site(SiteVerificationInput { pages: [move bad], dynamic_routes: [], assets: [] }, BudgetConfig.default())
+    assert res.len() == 1u64
+    assert res[0u64].kind == "tier0_script_leak"
+}
+
+test "tier mismatch, tier1 runtime, tier2 cohort, and html budget violations are reported" {
+    let p_mismatch = VerifiedPage {
+        route: "/mismatch",
+        expected_tier: .Tier0,
+        actual_tier: .Tier1,
+        html: "<!DOCTYPE html><html><body><p>no script yet</p></body></html>",
+        internal_links: [],
+        anchor_ids: [],
+        cohort_wasm_url: "",
+        island_count: 0u64,
+    }
+    let p_tier1_bad_two_scripts = VerifiedPage {
+        route: "/tier1-bad",
+        expected_tier: .Tier1,
+        actual_tier: .Tier1,
+        html: "<html><body><script type=\"module\" src=\"/_edda/dom.min.js\"></script><script>alert(1)</script></body></html>",
+        internal_links: [],
+        anchor_ids: [],
+        cohort_wasm_url: "",
+        island_count: 0u64,
+    }
+    let p_tier1_wasm_ref = VerifiedPage {
+        route: "/tier1-wasm",
+        expected_tier: .Tier1,
+        actual_tier: .Tier1,
+        html: "<html><head><link rel=\"preload\" href=\"/_edda/islands/x.wasm\"></head><body><script type=\"module\" src=\"/_edda/dom.min.js\"></script></body></html>",
+        internal_links: [],
+        anchor_ids: [],
+        cohort_wasm_url: "",
+        island_count: 0u64,
+    }
+    let p_tier2_bad = VerifiedPage {
+        route: "/tier2-bad",
+        expected_tier: .Tier2,
+        actual_tier: .Tier2,
+        html: "<html><body><div>missing island runtime</div></body></html>",
+        internal_links: [],
+        anchor_ids: [],
+        cohort_wasm_url: "",
+        island_count: 0u64,
+    }
+    let tight_budget = BudgetConfig {
+        max_tier1_js_brotli: 3072u64,
+        max_tier2_js_brotli: 4096u64,
+        max_tier2_wasm_brotli: 65536u64,
+        max_html_raw: 32u64,
+    }
+    let res = check_site(
+        SiteVerificationInput {
+            pages: [move p_mismatch, move p_tier1_bad_two_scripts, move p_tier1_wasm_ref, move p_tier2_bad],
+            dynamic_routes: [],
+            assets: [],
+        },
+        tight_budget,
+    )
+    assert has_violation_kind(res, "tier_mismatch")
+    assert has_violation_kind(res, "tier1_runtime_violation")
+    assert has_violation_kind(res, "tier2_cohort_violation")
+    assert has_violation_kind(res, "html_budget_exceeded")
+}
+
+test "link graph checks internal links, trailing slashes, dynamic routes, anchors, and unsafe schemes" {
+    let home = VerifiedPage {
+        route: "/",
+        expected_tier: .Tier0,
+        actual_tier: .Tier0,
+        html: "<!DOCTYPE html><html><body><h1 id=\"top\">Home</h1></body></html>",
+        internal_links: [
+            "#top",
+            "/docs/",
+            "/docs#install",
+            "/assets/site.a1b2c3d4.css",
+            "/blog/2026/decision-integrity",
+            "https://github.com/eddacraft",
+            "mailto:hello@eddacraft.ai",
+            "tel:+15551234567",
+        ],
+        anchor_ids: ["top"],
+        cohort_wasm_url: "",
+        island_count: 0u64,
+    }
+    let docs = VerifiedPage {
+        route: "/docs",
+        expected_tier: .Tier1,
+        actual_tier: .Tier1,
+        html: "<!DOCTYPE html><html><body><h1 id=\"install\">Install</h1><p>Outputs <code>edda_app.wasm</code></p><script type=\"module\" src=\"/_edda/dom.min.js\"></script></body></html>",
+        internal_links: ["/", "/#top", "/playground#eval-box"],
+        anchor_ids: ["install"],
+        cohort_wasm_url: "",
+        island_count: 0u64,
+    }
+    let playground = VerifiedPage {
+        route: "/playground",
+        expected_tier: .Tier2,
+        actual_tier: .Tier2,
+        html: "<!DOCTYPE html><html><body><div id=\"eval-box\" data-edda-island=\"policy_eval\"></div><script type=\"module\" src=\"/_edda/island.min.js\" data-edda-wasm=\"/_edda/islands/policy_eval.wasm\"></script></body></html>",
+        internal_links: ["/", "/docs#install"],
+        anchor_ids: ["eval-box"],
+        cohort_wasm_url: "/_edda/islands/policy_eval.wasm",
+        island_count: 1u64,
+    }
+    let ok_input = SiteVerificationInput {
+        pages: [move home, move docs, move playground],
+        dynamic_routes: ["/blog/{year}/{slug}", "/api/health"],
+        assets: valid_agent_assets(),
+    }
+    let full_vs = check_full_build(ok_input, BudgetConfig.default())
+    assert full_vs.is_empty()
+
+    let proof = explore_site_navigation(ok_input, BudgetConfig.default())
+    assert proof.proved
+    assert proof.states == 3u64
+    assert proof.edges == 5u64
+    assert prove_site_navigation(ok_input, BudgetConfig.default())
+
+    // Now plant unsafe scheme, broken same-page anchor, broken internal link, and broken cross-page anchor.
+    let broken_page = VerifiedPage {
+        route: "/broken",
+        expected_tier: .Tier0,
+        actual_tier: .Tier0,
+        html: "<!DOCTYPE html><html><body></body></html>",
+        internal_links: [
+            "javascript:alert(1)",
+            "vbscript:msgbox(1)",
+            "#missing-self",
+            "/nonexistent-page",
+            "/target#missing-cross",
+        ],
+        anchor_ids: [],
+        cohort_wasm_url: "",
+        island_count: 0u64,
+    }
+    let target_page = VerifiedPage {
+        route: "/target",
+        expected_tier: .Tier0,
+        actual_tier: .Tier0,
+        html: "<!DOCTYPE html><html><body><h2 id=\"present\">Present</h2></body></html>",
+        internal_links: [],
+        anchor_ids: ["present"],
+        cohort_wasm_url: "",
+        island_count: 0u64,
+    }
+    let bad_input = SiteVerificationInput {
+        pages: [move broken_page, move target_page],
+        dynamic_routes: [],
+        assets: [],
+    }
+    let bad_vs = check_site(bad_input, BudgetConfig.default())
+    assert has_violation_kind(bad_vs, "unsafe_link_scheme")
+    assert has_violation_kind(bad_vs, "broken_anchor")
+    assert has_violation_kind(bad_vs, "broken_internal_link")
+    assert has_violation_kind(bad_vs, "broken_cross_page_anchor")
+    assert !prove_site_navigation(bad_input, BudgetConfig.default())
+}
+
+test "brotli asset budgets enforce strict < 3072 B for Tier 1 JS and <= caps for Tier 2" {
+    let exact_3072_assets: Vec<VerifiedAsset> = [
+        VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: 5000u64, brotli_bytes: 3072u64 },
+        VerifiedAsset { url: "/_edda/island.min.js", raw_bytes: 9000u64, brotli_bytes: 4097u64 },
+        VerifiedAsset { url: "/_edda/islands/huge.wasm", raw_bytes: 200000u64, brotli_bytes: 65537u64 },
+    ]
+    let vs = check_site(
+        SiteVerificationInput { pages: [], dynamic_routes: [], assets: move exact_3072_assets },
+        BudgetConfig.default(),
+    )
+    assert has_violation_kind(vs, "tier1_brotli_budget_exceeded")
+    assert has_violation_kind(vs, "tier2_js_brotli_budget_exceeded")
+    assert has_violation_kind(vs, "tier2_wasm_brotli_budget_exceeded")
+
+    // Zero-byte brotli measurement is also rejected.
+    let zero_assets: Vec<VerifiedAsset> = [
+        VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: 2241u64, brotli_bytes: 0u64 },
+    ]
+    let zvs = check_site(
+        SiteVerificationInput { pages: [], dynamic_routes: [], assets: move zero_assets },
+        BudgetConfig.default(),
+    )
+    assert zvs.len() == 1u64 && zvs[0u64].kind == "tier1_brotli_budget_exceeded"
+}
+
+test "check_agent_surfaces detects missing or empty machine surfaces" {
+    let partial: Vec<VerifiedAsset> = [
+        VerifiedAsset { url: "/llms.txt", raw_bytes: 100u64, brotli_bytes: 60u64 },
+        VerifiedAsset { url: "/llms-full.txt", raw_bytes: 0u64, brotli_bytes: 0u64 },
+    ]
+    let vs = check_agent_surfaces(SiteVerificationInput {
+        pages: [],
+        dynamic_routes: [],
+        assets: move partial,
+    })
+    // Missing: /llms-full.txt (0 bytes), /sitemap.xml, /robots.txt, /_edda/routes.json -> 4 violations
+    assert vs.len() == 4u64
+    assert has_violation_kind(vs, "missing_agent_surface")
+}
+
+test "verify.property fuzzes random multi-page graphs and matches model checker navigation proof" {
+    verify.property(verify.TrialOptions {
+        name: "site_nav_graph_pbt",
+        seed: 0xEDDA_2026u64,
+        trials: 120u64,
+        shrink_replays: 128u64,
+    }) { mut t =>
+        let n = t.uint_span(1u64, 5u64)
+        let inject_bug = t.bool()
+        let pages: Vec<VerifiedPage> = Vec.with_capacity<VerifiedPage>(n)
+        for i in 0..n {
+            let route = if i == 0u64 { "/" } else { "/p${i}" }
+            let next_idx = (i + 1u64) % n
+            let next_route = if next_idx == 0u64 { "/" } else { "/p${next_idx}/" }
+            let links: Vec<str> = [next_route, "#sec0"]
+            if inject_bug && i == (n - 1u64) {
+                links.push("/missing-target-${i}")
+            }
+            pages.push(VerifiedPage {
+                route: move route,
+                expected_tier: .Tier0,
+                actual_tier: .Tier0,
+                html: "<!DOCTYPE html><html><body><section id=\"sec0\">ok</section></body></html>",
+                internal_links: move links,
+                anchor_ids: ["sec0"],
+                cohort_wasm_url: "",
+                island_count: 0u64,
+            })
+        }
+        let inp = SiteVerificationInput {
+            pages: move pages,
+            dynamic_routes: [],
+            assets: [
+                VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: 2241u64, brotli_bytes: 717u64 },
+            ],
+        }
+        let vs = check_site(inp, BudgetConfig.default())
+        let nav = explore_site_navigation(inp, BudgetConfig.default())
+        if inject_bug {
+            !vs.is_empty() && !nav.proved
+        } else {
+            vs.is_empty() && nav.proved && nav.states == n
+        }
+    }
+}
+
+test "verify.property fuzzes Brotli budget boundaries across random byte counts" {
+    let budget = BudgetConfig.default()
+    verify.property(verify.TrialOptions {
+        name: "brotli_budget_pbt",
+        seed: 0xB807_1100u64,
+        trials: 150u64,
+        shrink_replays: 128u64,
+    }) { mut t =>
+        let dom_br = t.uint_span(0u64, 6000u64)
+        let isl_br = t.uint_span(0u64, 8000u64)
+        let wasm_br = t.uint_span(0u64, 100000u64)
+        let vs = check_site(
+            SiteVerificationInput {
+                pages: [],
+                dynamic_routes: [],
+                assets: [
+                    VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: 3000u64, brotli_bytes: dom_br },
+                    VerifiedAsset { url: "/_edda/island.min.js", raw_bytes: 7000u64, brotli_bytes: isl_br },
+                    VerifiedAsset { url: "/_edda/islands/c.wasm", raw_bytes: 120000u64, brotli_bytes: wasm_br },
+                ],
+            },
+            budget,
+        )
+        let dom_ok = dom_br > 0u64 && dom_br < budget.max_tier1_js_brotli
+        let isl_ok = isl_br > 0u64 && isl_br <= budget.max_tier2_js_brotli
+        let wasm_ok = wasm_br > 0u64 && wasm_br <= budget.max_tier2_wasm_brotli
+        let expected_violations = (if dom_ok { 0u64 } else { 1u64 })
+            + (if isl_ok { 0u64 } else { 1u64 })
+            + (if wasm_ok { 0u64 } else { 1u64 })
+        vs.len() == expected_violations
+    }
+}
+
+test "navigation resolves relative links from the document directory before matching anchors" {
+    let page = VerifiedPage {
+        route: "/docs/architecture",
+        expected_tier: .Tier0, actual_tier: .Tier0, html: "<html></html>",
+        internal_links: ["cli", "./architecture#intro", "../cli?ref=docs#install", "/nested/../cli", "../../cli"],
+        anchor_ids: ["intro"], cohort_wasm_url: "", island_count: 0u64,
+    }
+    let cli = VerifiedPage {
+        route: "/cli",
+        expected_tier: .Tier0, actual_tier: .Tier0, html: "<html></html>",
+        internal_links: [], anchor_ids: ["install"], cohort_wasm_url: "", island_count: 0u64,
+    }
+    let input = SiteVerificationInput { pages: [move page, move cli], dynamic_routes: [], assets: [] }
+    let errors = check_site(input, BudgetConfig.default())
+    assert errors.len() == 1u64
+    assert errors[0].kind == "broken_internal_link"
+    assert errors[0].detail.contains("/docs/cli")
+    input.pages[0].internal_links = ["../cli#missing"]
+    assert has_violation_kind(check_site(input, BudgetConfig.default()), "broken_cross_page_anchor")
+}
+
+test "directory indexes and percent encoded fragments refer to real emitted targets" {
+    let home = VerifiedPage {
+        route: "/", expected_tier: .Tier0, actual_tier: .Tier0, html: "<html></html>",
+        internal_links: ["#%74op", "?mode=x#%74op", "/index.html#top", "docs/index.html?ref=x#%74op", "docs#caf%C3%A9", "docs#%61"],
+        anchor_ids: ["top"], cohort_wasm_url: "", island_count: 0u64,
+    }
+    let docs = VerifiedPage {
+        route: "/docs", expected_tier: .Tier0, actual_tier: .Tier0, html: "<html></html>",
+        internal_links: [], anchor_ids: ["top", "café", "%61"], cohort_wasm_url: "", island_count: 0u64,
+    }
+    let input = SiteVerificationInput { pages: [move home, move docs], dynamic_routes: [], assets: [] }
+    assert check_site(input, BudgetConfig.default()).is_empty()
+    input.pages[0].internal_links = ["/missing/index.html", "/docs/index.html#%62ad", "/docs#%2574op"]
+    let errors = check_site(input, BudgetConfig.default())
+    assert errors.len() == 3u64
+    assert errors[0].kind == "broken_internal_link"
+    assert errors[1].kind == "broken_cross_page_anchor"
+    assert errors[2].kind == "broken_cross_page_anchor"
+}

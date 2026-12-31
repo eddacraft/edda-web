@@ -1,0 +1,43 @@
+name: Handbook
+on:
+  push:
+    branches: ['handbook/*']
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Bind the rendered site to its source revision
+        run: |
+          source=$(git rev-parse HEAD^)
+          test "handbook/$source" = "$GITHUB_REF_NAME"
+          git diff --exit-code HEAD^ HEAD -- . ':!target/handbook/dist'
+          test -z "$(find target/handbook/dist -type l -print -quit)"
+          cmp LICENSE target/handbook/dist/LICENSE.txt
+          test -s target/handbook/dist/assets/Inter-OFL.txt
+          test -s target/handbook/dist/ACKNOWLEDGEMENTS.txt
+          python3 -I -B - <<'PY'
+          from pathlib import Path
+          import runpy
+          runpy.run_path('scripts/build-handbook.py')['verify_distribution'](Path('target/handbook/dist'))
+          PY
+          echo "SOURCE=$source" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --prefix tests --ignore-scripts --no-audit --no-fund
+      - run: node tests/handbook-browser.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: edda-web-handbook-${{ env.SOURCE }}
+          path: target/handbook/dist/
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,592 @@
+namespace edda_build
+
+priv fn sample_content_doc() -> edda_content.ContentDoc fails { edda_content.ContentError } {
+    let raw = "+++\ntitle = \"Anvil Decision Integrity\"\ndescription = \"Deterministic pre-write validation and capability boundaries for AI coding agents.\"\npath = \"/docs/anvil\"\ndate = \"2026-12-28\"\nsection = \"architecture\"\ntags = [\"anvil\", \"blood\", \"wasm\"]\n+++\n\n# Overview\n\nZero ambient authority.\n\n## Pre-Write Gate\n\nEvery edit is checked before disk mutation.\n"
+    edda_content.parse_markdown_doc(raw)?
+}
+
+priv fn make_sample_site(include_tier2: bool, broken_link: bool) -> BuildSiteInput fails { edda_content.ContentError, edda_router.RouteError } {
+    let rt = edda_router.RouteTable.new(
+        "https://eddacraft.ai",
+        "EddaCraft",
+        "Trust infrastructure and deterministic Decision Integrity for AI-assisted software engineering.",
+    )
+    rt.add(edda_router.RouteSpec {
+        id: "home",
+        method: .Get,
+        pattern: "/",
+        mode: .Static,
+        expected_tier: .Tier0,
+        summary: "Home page",
+        public_index: true,
+    })?
+    rt.add(edda_router.RouteSpec {
+        id: "docs_anvil",
+        method: .Get,
+        pattern: "/docs/anvil",
+        mode: .Static,
+        expected_tier: .Tier1,
+        summary: "Anvil architecture guide",
+        public_index: true,
+    })?
+    rt.add(edda_router.RouteSpec {
+        id: "api_health",
+        method: .Get,
+        pattern: "/api/health",
+        mode: .EdgeApi,
+        expected_tier: .Tier0,
+        summary: "Edge health endpoint",
+        public_index: false,
+    })?
+
+    let cdoc = sample_content_doc()?
+
+    let home_links: Vec<edda_dom.Node> = [
+        edda_dom.h1([edda_dom.attr("id", "hero")], [edda_dom.text("EddaCraft")]),
+        edda_dom.a([edda_dom.attr("href", "/docs/anvil#pre-write-gate")], [edda_dom.text("Read Anvil Docs")]),
+    ]
+    if broken_link {
+        home_links.push(edda_dom.a([edda_dom.attr("href", "/missing-route")], [edda_dom.text("Broken")]))
+    }
+    if include_tier2 {
+        home_links.push(edda_dom.a([edda_dom.attr("href", "/playground")], [edda_dom.text("Playground")]))
+        home_links.push(edda_dom.a([edda_dom.attr("href", "/sandbox")], [edda_dom.text("Sandbox")]))
+    }
+
+    let home_doc = edda_dom.Document.new(
+        "EddaCraft — Make Autonomy Possible",
+        "Trust infrastructure and deterministic pre-write Decision Integrity for AI coding agents.",
+        "https://eddacraft.ai/",
+        edda_dom.main_el([], move home_links),
+    )
+
+    let docs_body = edda_dom.main_el([], [
+        edda_dom.a([edda_dom.attr("href", "/#hero")], [edda_dom.text("Back Home")]),
+        edda_dom.raw_html(cdoc.html_body),
+        edda_dom.pre([edda_dom.attr("id", "cmd-check")], [edda_dom.text("blood test --engine native")]),
+        edda_dom.button_action(
+            [],
+            edda_dom.Action.CopyText { target_selector: "#cmd-check" },
+            [edda_dom.text("Copy")],
+        ),
+    ])
+    let docs_doc = edda_dom.Document.new(
+        cdoc.meta.title,
+        cdoc.meta.description,
+        "https://eddacraft.ai/docs/anvil",
+        move docs_body,
+    )
+
+    let pages: Vec<BuildPageInput> = [
+        BuildPageInput.new("/", .Tier0, move home_doc, .None),
+        BuildPageInput.new("/docs/anvil", .Tier1, move docs_doc, .Some(cdoc.clone())),
+    ]
+
+    if include_tier2 {
+        rt.add(edda_router.RouteSpec {
+            id: "playground",
+            method: .Get,
+            pattern: "/playground",
+            mode: .Static,
+            expected_tier: .Tier2,
+            summary: "Policy playground",
+            public_index: true,
+        })?
+        rt.add(edda_router.RouteSpec {
+            id: "sandbox",
+            method: .Get,
+            pattern: "/sandbox",
+            mode: .Static,
+            expected_tier: .Tier2,
+            summary: "Policy sandbox sharing same island cohort",
+            public_index: true,
+        })?
+
+        let play_body = edda_dom.main_el([], [
+            edda_dom.a([edda_dom.attr("href", "/")], [edda_dom.text("Home")]),
+            edda_dom.island_mount(
+                "policy_eval",
+                "anvil-eval-1",
+                "{\"rule\":\"no_secrets\"}",
+                .Load,
+                edda_dom.p([], [edda_dom.text("Evaluating policy...")]),
+            ),
+        ])
+        let play_doc = edda_dom.Document.new(
+            "Anvil Policy Playground",
+            "Interactive freestanding WebAssembly policy evaluator running in-browser with EDOP patches.",
+            "https://eddacraft.ai/playground",
+            move play_body,
+        )
+
+        let sand_body = edda_dom.main_el([], [
+            edda_dom.a([edda_dom.attr("href", "/playground#anvil-eval-1")], [edda_dom.text("Playground")]),
+            edda_dom.island_mount(
+                "policy_eval",
+                "anvil-eval-2",
+                "{\"rule\":\"caps_clean\"}",
+                .Visible,
+                edda_dom.p([], [edda_dom.text("Sandbox ready.")]),
+            ),
+        ])
+        let sand_doc = edda_dom.Document.new(
+            "Anvil Policy Sandbox",
+            "Coalesced route cohort sandbox sharing the compiled policy_eval WebAssembly island binary.",
+            "https://eddacraft.ai/sandbox",
+            move sand_body,
+        )
+
+        pages.push(BuildPageInput.new("/playground", .Tier2, move play_doc, .None))
+        pages.push(BuildPageInput.new("/sandbox", .Tier2, move sand_doc, .None))
+    }
+
+    BuildSiteInput {
+        route_table: move rt,
+        pages: move pages,
+        content_docs: [move cdoc],
+        css_text: ":root { --void: #0D0D0F; --edda: #1F6F5C; --anvil: #C2410C; } body { background: var(--void); }",
+        island_wasm_entry: "eddacraft_islands.island_root",
+        edge_wasm_entry: "eddacraft_public.wasm_root",
+    }
+}
+
+priv fn two_page_site(first: str, second: str) -> BuildSiteInput fails { edda_router.RouteError } {
+    let rt = edda_router.RouteTable.new("https://example.com", "Example", "Output paths")
+    let pages: Vec<BuildPageInput> = []
+    let paths = [first.clone(), second.clone()]
+    for i in 0..paths.len() {
+        let route = paths[i]
+        rt.add(edda_router.RouteSpec {
+            id: "page_${i}", method: .Get, pattern: route.clone(), mode: .Static,
+            expected_tier: .Tier0, summary: "Page ${i}", public_index: true,
+        })?
+        let doc = edda_dom.Document.new("Page ${i}", "Output paths", "https://example.com${route}", edda_dom.text(route))
+        pages.push(BuildPageInput.new(route, .Tier0, move doc, .None))
+    }
+    BuildSiteInput {
+        route_table: move rt, pages: move pages, content_docs: [], css_text: "body { color: black }",
+        island_wasm_entry: "", edge_wasm_entry: "",
+    }
+}
+
+priv fn assert_output_collision(site: BuildSiteInput, options: BuildOptions, file: str)
+    needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock }
+{
+    match try build_site(site, options) {
+        .Err(.VerificationFailed { violations }) => {
+            let v = violations[0]
+            let disk = if options.target == .Cloudflare {
+                "${options.out_dir}/static/${file}"
+            } else {
+                "${options.out_dir}/${file}"
+            }
+            assert v.kind == "output_collision"
+            assert v.detail.contains("'${site.pages[0].route}'")
+            assert v.detail.contains("'${site.pages[1].route}'")
+            assert v.detail.contains("'${disk}'")
+        },
+        .Ok(_) => assert false,
+        .Err(_) => assert false,
+    }
+}
+
+test "RC-005 home and index.html collide before a static build changes existing files" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_paths_")?
+        defer { tmp.close() ?? () }
+        let home = std.path.join(tmp.path(), "index.html")
+        std.sys.Fs.write(home, std.bytes.of_str("previous build"))?
+        let options = BuildOptions.static_site(tmp.path())
+        assert_output_collision(two_page_site("/", "/index.html")?, options, "index.html")
+        assert_output_collision(two_page_site("/index.html", "/")?, options, "index.html")
+        assert std.sys.Fs.read_text(home)? == "previous build"
+        assert !std.sys.Fs.exists(std.path.join(tmp.path(), "assets"))?
+    }
+}
+
+test "RC-005 nested directory indexes conflict with their aliases and metadata targeting the same HTML" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_nested_")?
+        defer { tmp.close() ?? () }
+        let options = BuildOptions.static_site(tmp.path())
+        let file = "docs/faq/index.html"
+        assert_output_collision(two_page_site("/docs/faq", "/docs/faq/index.html")?, options, file)
+        assert_output_collision(two_page_site("/docs/faq/index.html", "/docs/faq/")?, options, file)
+        let site = two_page_site("/docs/faq", "/help")?
+        site.pages[1].doc.json_ld_url = "/docs/faq/index.html"
+        assert_output_collision(site, options, file)
+        let reverse = two_page_site("/help", "/docs/faq")?
+        reverse.pages[0].doc.json_ld_url = "/docs/faq/index.html"
+        assert_output_collision(reverse, options, file)
+    }
+}
+
+test "RC-005 default JSON-LD names can collide even with distinct HTML files" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_ld_")?
+        defer { tmp.close() ?? () }
+        let out = std.path.join(tmp.path(), "site")
+        let dev = BuildOptions.development(out)
+        let worker = BuildOptions.cloudflare(out, "example")
+        assert_output_collision(two_page_site("/", "/index")?, dev, "_edda/ld/index.jsonld")
+        assert_output_collision(two_page_site("/index", "/")?, worker, "_edda/ld/index.jsonld")
+        assert_output_collision(two_page_site("/docs/a", "/docs__a")?, dev, "_edda/ld/docs__a.jsonld")
+        assert_output_collision(two_page_site("/docs__a", "/docs/a")?, worker, "_edda/ld/docs__a.jsonld")
+        assert !std.sys.Fs.exists(out)?
+    }
+}
+
+test "RC-005 document JSON-LD overrides share the normalized output namespace" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_override_")?
+        defer { tmp.close() ?? () }
+        let options = BuildOptions.static_site(tmp.path())
+        let old = std.path.join(tmp.path(), "shared.jsonld")
+        std.sys.Fs.write(old, std.bytes.of_str("previous metadata"))?
+        let site = two_page_site("/one", "/two")?
+        site.pages[1].doc.json_ld_url = "/_edda/ld/one.jsonld"
+        assert_output_collision(site, options, "_edda/ld/one.jsonld")
+        site.pages[0].doc.json_ld_url = "/shared.jsonld"
+        site.pages[1].doc.json_ld_url = "files/.././shared.jsonld"
+        assert_output_collision(site, options, "shared.jsonld")
+        assert std.sys.Fs.read_text(old)? == "previous metadata"
+        assert !std.sys.Fs.exists(std.path.join(tmp.path(), "assets"))?
+    }
+}
+
+test "RC-005 a distinct override preserves both pages and their public metadata URLs" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_distinct_")?
+        defer { tmp.close() ?? () }
+        let site = two_page_site("/", "/index")?
+        site.pages[1].doc.json_ld_url = "/meta/guide.jsonld"
+        let receipt = build_site(site, BuildOptions.static_site(tmp.path()))?
+        assert receipt.pages.len() == 2
+        assert receipt.pages[0].html_file == "index.html"
+        assert receipt.pages[0].json_ld_url == "/_edda/ld/index.jsonld"
+        assert receipt.pages[1].html_file == "index/index.html"
+        assert receipt.pages[1].json_ld_url == "/meta/guide.jsonld"
+        for i in 0..receipt.pages.len() {
+            let page = receipt.pages[i]
+            let html = std.sys.Fs.read_text(std.path.join(tmp.path(), page.html_file))?
+            let metadata = std.sys.Fs.read_text("${tmp.path()}${page.json_ld_url}")?
+            assert html.contains("Page ${i}")
+            assert html.contains("href=\"${page.json_ld_url}\"")
+            assert metadata.contains("Page ${i}")
+            assert metadata.contains("\"https://example.com${page.route}\"")
+        }
+    }
+}
+
+priv fn assert_framework_collision(site: BuildSiteInput, options: BuildOptions, path: str)
+    needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock }
+{
+    match try build_site(site, options) {
+        .Err(.VerificationFailed { violations }) => {
+            let v = violations[0]
+            assert v.kind == "output_collision"
+            assert v.route == site.pages[1].route
+            assert v.detail.contains("'${v.route}'")
+            assert v.detail.contains("'${path}'")
+        },
+        _ => assert false,
+    }
+}
+
+test "RC-007 metadata cannot replace runtimes, styles, headers or discovery files" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_reserved_")?
+        defer { tmp.close() ?? () }
+        let site = two_page_site("/", "/help")?
+        let options = BuildOptions.static_site(tmp.path())
+        let old = std.path.join(tmp.path(), "llms.txt")
+        std.sys.Fs.write(old, std.bytes.of_str("previous build"))?
+        let hash = blake3_hex8(std.bytes.of_str(site.css_text))
+        let files = [
+            "_edda/dom.min.js", "_edda/island.min.js", "assets/site.${hash}.css",
+            "_edda/openapi.json", "_edda/routes.json", "llms.txt", "llms-full.txt",
+            "sitemap.xml", "robots.txt", "_headers",
+        ]
+        for i in 0..files.len() {
+            site.pages[1].doc.json_ld_url = "/${files[i]}"
+            assert_framework_collision(site, options, std.path.join(tmp.path(), files[i]))
+        }
+        site.pages[1].doc.json_ld_url = "meta/../_edda/./routes.json"
+        assert_framework_collision(site, options, std.path.join(tmp.path(), "_edda/routes.json"))
+        assert std.sys.Fs.read_text(old)? == "previous build"
+        assert !std.sys.Fs.exists(std.path.join(tmp.path(), "assets"))?
+    }
+}
+
+test "RC-007 reserve actual cohort paths and target-specific outputs before writes" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_reserved_target_")?
+        defer { tmp.close() ?? () }
+        let out = std.path.join(tmp.path(), "dist")
+        let dev = BuildOptions.development(out)
+        let worker = BuildOptions.cloudflare(out, "example")
+        let site = make_sample_site(true, false)?
+        let refs = edda_dom.collect_islands(site.pages[2].doc.body)
+        let cohort = edda_island.plan_cohorts([("/playground", move refs)])[0].wasm_url
+        site.pages[1].doc.json_ld_url = cohort.clone()
+        assert_framework_collision(site, dev, "${out}${cohort}")
+        site.pages[1].doc.json_ld_url = "/assets/site.css"
+        assert_framework_collision(site, dev, "${out}/assets/site.css")
+        assert_framework_collision(site, worker, "${out}/static/assets/site.css")
+        site.pages[1].doc.json_ld_url = "../edda_app.wasm"
+        assert_framework_collision(site, worker, "${out}/edda_app.wasm")
+        site.pages[1].doc.json_ld_url = "../worker.mjs"
+        assert_framework_collision(site, worker, "${out}/worker.mjs")
+        site.pages[1].doc.json_ld_url = "../../wrangler.toml"
+        assert_framework_collision(site, worker, std.path.join(tmp.path(), "wrangler.toml"))
+        assert !std.sys.Fs.exists(out)?
+    }
+}
+
+test "RC-007 static builds keep distinct metadata paths in shared directories" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_reserved_free_")?
+        defer { tmp.close() ?? () }
+        let site = two_page_site("/", "/help")?
+        site.pages[0].doc.json_ld_url = "/_edda/site.jsonld"
+        site.pages[1].doc.json_ld_url = "/assets/site.jsonld"
+        let receipt = build_site(site, BuildOptions.static_site(tmp.path()))?
+        for i in 0..receipt.pages.len() {
+            let doc = std.sys.Fs.read_text("${tmp.path()}${receipt.pages[i].json_ld_url}")?
+            assert doc.contains("https://schema.org")
+        }
+        assert !std.sys.Fs.exists(std.path.join(tmp.path(), "assets/site.css"))?
+    }
+}
+
+test "default cloudflare and static options" {
+    let opts = BuildOptions.cloudflare("dist", "eddacraft-web")
+    assert opts.target == .Cloudflare
+    assert opts.compat_date == "2026-12-28"
+
+    let st = BuildOptions.static_site("public")
+    assert st.target == .Static
+    assert st.out_dir == "public"
+}
+
+test "static build emits content-hashed CSS, JSON-LD, agent surfaces, and Brotli-verified routes.json" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_static_")?
+        defer { tmp.close() ?? () }
+
+        let out_dir = std.path.join(tmp.path(), "site_out")
+        let site = make_sample_site(false, false)?
+        let receipt = build_site(site, BuildOptions.static_site(out_dir))?
+
+        assert receipt.target == .Static
+        assert receipt.pages.len() == 2u64
+        assert receipt.cohorts.is_empty()
+        assert receipt.css_url.starts_with("/assets/site.") && receipt.css_url.ends_with(".css")
+
+        // Tier 0 page has 0 JS and 0 WASM bytes; Tier 1 page has dom.min.js (< 3072 B Brotli)
+        assert receipt.pages[0u64].tier == .Tier0
+        assert receipt.pages[0u64].js_brotli_bytes == 0u64
+        assert receipt.pages[0u64].wasm_brotli_bytes == 0u64
+        assert receipt.pages[1u64].tier == .Tier1
+        assert receipt.pages[1u64].js_brotli_bytes > 0u64 && receipt.pages[1u64].js_brotli_bytes < 3072u64
+
+        // Check emitted files on disk
+        assert std.sys.Fs.exists(std.path.join(out_dir, "index.html"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "docs/anvil/index.html"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "_edda/ld/index.jsonld"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "_edda/ld/docs__anvil.jsonld"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "llms.txt"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "llms-full.txt"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "sitemap.xml"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "robots.txt"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "_edda/openapi.json"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "_edda/routes.json"))?
+        assert std.sys.Fs.exists(std.path.join(out_dir, "_headers"))?
+
+        let home_html = std.sys.Fs.read_text(std.path.join(out_dir, "index.html"))?
+        assert !home_html.contains("<script")
+        assert home_html.contains(receipt.css_url)
+        assert home_html.contains("/_edda/ld/index.jsonld")
+
+        let openapi = std.sys.Fs.read_text(std.path.join(out_dir, "_edda/openapi.json"))?
+        assert !openapi.contains("\"/api/health\"")
+        assert receipt.verification_input.dynamic_routes.is_empty()
+
+        assert edda_verify.prove_site_navigation(receipt.verification_input, edda_verify.BudgetConfig.default())
+    }
+}
+
+test "cloudflare build compiles coalesced Tier 2 island WASM, Edge Worker WASM, worker.mjs, and wrangler.toml" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_cf_")?
+        defer { tmp.close() ?? () }
+
+        let dist_dir = std.path.join(tmp.path(), "dist")
+        let site = make_sample_site(true, false)?
+        let receipt = build_site(site, BuildOptions.cloudflare(dist_dir, "eddacraft-prod"))?
+
+        assert receipt.target == .Cloudflare
+        assert receipt.pages.len() == 4u64
+        // /playground and /sandbox mount the exact same ["policy_eval"] set -> 1 coalesced cohort!
+        assert receipt.cohorts.len() == 1u64
+        assert receipt.cohorts[0u64].cohort_id == "policy_eval"
+        assert receipt.cohorts[0u64].routes.len() == 2u64
+
+        // Verify Cloudflare Worker bundle layout
+        assert std.sys.Fs.exists(std.path.join(dist_dir, "edda_app.wasm"))?
+        assert std.sys.Fs.exists(std.path.join(dist_dir, "worker.mjs"))?
+        assert std.sys.Fs.exists(std.path.join(tmp.path(), "wrangler.toml"))?
+        assert std.sys.Fs.exists(std.path.join(dist_dir, "static/_edda/islands/policy_eval.wasm"))?
+
+        // Verify WebAssembly binary magic header (\0asm\x01\x00\x00\x00)
+        let wasm_bytes = std.sys.Fs.read(std.path.join(dist_dir, "edda_app.wasm"))?
+        assert wasm_bytes.len() > 8u64
+        assert wasm_bytes[0u64] == 0x00u8
+        assert wasm_bytes[1u64] == 0x61u8
+        assert wasm_bytes[2u64] == 0x73u8
+        assert wasm_bytes[3u64] == 0x6Du8
+        assert receipt.edge_wasm_brotli_bytes > 0u64
+
+        let wrangler = std.sys.Fs.read_text(std.path.join(tmp.path(), "wrangler.toml"))?
+        assert wrangler.contains("name = \"eddacraft-prod\"")
+        assert wrangler.contains("main = \"dist/worker.mjs\"")
+        assert wrangler.contains("directory = \"./dist/static\"")
+
+        assert edda_verify.prove_site_navigation(receipt.verification_input, edda_verify.BudgetConfig.default())
+    }
+}
+
+test "post-build verification gate rejects broken internal links with VerificationFailed" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_fail_")?
+        defer { tmp.close() ?? () }
+
+        let out_dir = std.path.join(tmp.path(), "bad_out")
+        let bad_site = make_sample_site(false, true)?
+        let res = try build_site(bad_site, BuildOptions.static_site(out_dir))
+        match move res {
+            .Err(.VerificationFailed { violations }) => {
+                assert !violations.is_empty()
+                assert violations[0u64].kind == "broken_internal_link"
+            },
+            _ => assert false,
+        }
+    }
+}
+
+test "island build never substitutes a valid Worker for a missing or broken island entry" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_entry_")?
+        defer { tmp.close() ?? () }
+        let entries: Vec<str> = ["", "absent_islands.root"]
+        for i in 0..entries.len() {
+            let site = make_sample_site(true, false)?
+            site.island_wasm_entry = entries[i].clone()
+            let dir = std.path.join(tmp.path(), "case-${i}")
+            let result = try build_site(site, BuildOptions.static_site(dir))
+            match move result {
+                .Err(.WasmCompileFailed { entry, .. }) => assert entry == entries[i],
+                _ => assert false,
+            }
+            assert !std.sys.Fs.exists(std.path.join(dir, "_edda/islands/policy_eval.wasm"))?
+        }
+    }
+}
+
+test "navigation only accepts GET routes that the selected target serves" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_links_")?
+        defer { tmp.close() ?? () }
+        let site = make_sample_site(false, false)?
+        site.pages[0].doc.body = edda_dom.a([edda_dom.attr("id", "hero"), edda_dom.attr("href", "/api/health")], [edda_dom.text("Health")])
+        let result = try build_site(site, BuildOptions.static_site(std.path.join(tmp.path(), "static")))
+        match move result {
+            .Err(.VerificationFailed { violations }) => assert violations[0].kind == "broken_internal_link",
+            _ => assert false,
+        }
+        let dev = BuildOptions.development(std.path.join(tmp.path(), "dev"))
+        let receipt = build_site(site, dev)?
+        assert receipt.verification_input.dynamic_routes.contains("/api/health")
+        site.route_table.routes[2].method = .Post
+        let post = try build_site(site, BuildOptions.development(std.path.join(tmp.path(), "post")))
+        match move post {
+            .Err(.VerificationFailed { violations }) => assert violations[0].kind == "broken_internal_link",
+            _ => assert false,
+        }
+    }
+}
+
+test "relative URLs keep the declared route base across static index aliases" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_aliases_")?
+        defer { tmp.close() ?? () }
+        let site = make_sample_site(false, false)?
+        let body = edda_dom.main_el([edda_dom.attr("id", "here")], [
+            edda_dom.a([edda_dom.attr("href", "anvil?lang=en#pre-write-gate")], [edda_dom.text("Guide")]),
+            edda_dom.a([edda_dom.attr("href", "#here")], [edda_dom.text("Here")]),
+            edda_dom.Node.RawHtml(r#"<a href='anvil?raw=1#pre-write-gate'>Raw</a>"#),
+        ])
+        let doc = edda_dom.Document.new("Example", "Relative guide link", "https://example.com/docs/start", move body)
+        site.pages.push(BuildPageInput.new("/docs/start", .Tier0, move doc, .None))
+        let receipt = build_site(site, BuildOptions.static_site(tmp.path()))?
+        let html = std.sys.Fs.read_text(std.path.join(tmp.path(), "docs/start/index.html"))?
+        assert !html.contains("<base ")
+        assert html.contains("href=\"/docs/anvil?lang=en#pre-write-gate\"")
+        assert html.contains("href=\"#here\"")
+        assert html.contains("href='/docs/anvil?raw=1#pre-write-gate'")
+        assert !receipt.verification_input.pages[0].html.contains("<base ")
+    }
+}
+
+test "an anchor inside a text example cannot satisfy a real jump link" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_text_")?
+        defer { tmp.close() ?? () }
+        let site = make_sample_site(false, false)?
+        let body = edda_dom.raw_html(r##"<textarea><a href="anvil" id="sample">Read</a></textarea><a href="#sample">Jump</a>"##)
+        let doc = edda_dom.Document.new("Example", "An HTML sample", "https://example.com/docs/start", move body)
+        site.pages.push(BuildPageInput.new("/docs/start", .Tier0, move doc, .None))
+        let result = try build_site(site, BuildOptions.static_site(tmp.path()))
+        match move result {
+            .Err(.VerificationFailed { violations }) => assert violations[0].kind == "broken_anchor",
+            _ => assert false,
+        }
+    }
+}
+
+test "EDGE-003 reject invalid policies and protected static exports before writing files" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_access_")?
+        defer { tmp.close() ?? () }
+        let site = make_sample_site(false, false)?
+        let dir = std.path.join(tmp.path(), "private")
+        site.access_paths = ["/team/*"]
+        match try build_site(site, BuildOptions.cloudflare(dir, "private-site")) {
+            .Err(.AccessPolicy { detail }) => assert detail.contains("invalid Access path"),
+            _ => assert false,
+        }
+        site.access_paths = ["/team"]
+        match try build_site(site, BuildOptions.static_site(dir)) {
+            .Err(.AccessPolicy { detail }) => assert detail.contains("Cloudflare Worker"),
+            _ => assert false,
+        }
+        assert !std.sys.Fs.exists(dir)?
+    }
+}
+
+test "an explicit draft page stops a build before files are written" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_draft_")?
+        defer { tmp.close() ?? () }
+        let site = make_sample_site(false, false)?
+        let draft = sample_content_doc()?
+        draft.meta.draft = true
+        site.pages[1].content_doc = .Some(move draft)
+        let dir = std.path.join(tmp.path(), "candidate")
+        match try build_site(site, BuildOptions.static_site(dir)) {
+            .Err(.VerificationFailed { violations }) => assert violations[0].kind == "draft_page",
+            _ => assert false,
+        }
+        assert !std.sys.Fs.exists(dir)?
+    }
+}

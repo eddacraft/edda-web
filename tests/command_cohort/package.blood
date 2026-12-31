@@ -1,0 +1,9 @@
+Package {
+    name: "command_cohort"
+    src: "."
+    entry: "command_cohort.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["edda_*"] }
+    deps: [Dep { name: "edda_island", caps: [] }]
+}

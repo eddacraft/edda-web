@@ -1,0 +1,10 @@
+/// Opt-in D1 and R2 integration fixture, excluded from the public site.
+Package {
+    name: "storage_consumer"
+    src: "."
+    entry: "storage_consumer.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["edda_*"] }
+    deps: [Dep { name: "edda_edge", caps: [] }]
+}

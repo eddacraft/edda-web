@@ -1,0 +1,641 @@
+/// Pure zero-capability link-graph model checker and Tier 0/1/2 Brotli byte-budget verifier.
+namespace edda_verify
+
+@derive(Copy, Eq, Show, std.Json)
+pub struct BudgetConfig {
+    pub max_tier1_js_brotli: u64
+    pub max_tier2_js_brotli: u64
+    pub max_tier2_wasm_brotli: u64
+    pub max_html_raw: u64
+}
+
+pub fn BudgetConfig.default() -> BudgetConfig {
+    BudgetConfig {
+        max_tier1_js_brotli: 3072u64,
+        max_tier2_js_brotli: 4096u64,
+        max_tier2_wasm_brotli: 65536u64,
+        max_html_raw: 262144u64,
+    }
+}
+
+@derive(Eq, Show, std.Json)
+pub struct VerifiedPage {
+    pub route: str
+    pub expected_tier: edda_dom.Tier
+    pub actual_tier: edda_dom.Tier
+    pub html: str
+    pub internal_links: Vec<str>
+    pub anchor_ids: Vec<str>
+    pub cohort_wasm_url: str
+    pub island_count: u64
+}
+
+@derive(Eq, Show, std.Json)
+pub struct VerifiedAsset {
+    pub url: str
+    pub raw_bytes: u64
+    pub brotli_bytes: u64
+}
+
+@derive(std.Json)
+pub struct SiteVerificationInput {
+    pub pages: Vec<VerifiedPage>
+    pub dynamic_routes: Vec<str>
+    pub assets: Vec<VerifiedAsset>
+}
+
+@derive(Eq, Show)
+pub struct Violation {
+    pub kind: str
+    pub route: str
+    pub detail: str
+}
+
+@derive(Copy, Eq, Show)
+pub struct NavigationProofSummary {
+    pub proved: bool
+    pub states: u64
+    pub edges: u64
+    pub depth: u32
+}
+
+pub struct SiteNavModel {
+    pub start_idx: u64
+    pub page_count: u64
+    pub routes: Vec<str>
+    pub outgoing: Vec<Vec<u64>>
+    pub page_violations: Vec<Vec<str>>
+    pub asset_violations: Vec<str>
+}
+
+priv fn ascii_lower_byte(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { b + 32u8 } else { b }
+}
+
+priv fn is_ascii_ws(b: u8) -> bool {
+    b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == 12u8
+}
+
+priv fn starts_with_icase(s: str, prefix: str) -> bool {
+    if s.len() < prefix.len() {
+        return false
+    }
+    for i in 0..prefix.len() {
+        if ascii_lower_byte(s.byte(i)) != ascii_lower_byte(prefix.byte(i)) {
+            return false
+        }
+    }
+    true
+}
+
+priv fn contains_slice_icase(s: str, from: u64, to: u64, needle: str) -> bool {
+    if needle.is_empty() {
+        return true
+    }
+    if to <= from || (to - from) < needle.len() {
+        return false
+    }
+    let last = to - needle.len()
+    let i = from
+    while i <= last {
+        let matched = for j in 0..needle.len() {
+            if ascii_lower_byte(s.byte(i + j)) != ascii_lower_byte(needle.byte(j)) {
+                break false
+            }
+        } else {
+            true
+        }
+        if matched {
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn count_script_open_tags(html_str: str) -> u64 {
+    let n = html_str.len()
+    if n < 7u64 {
+        return 0u64
+    }
+    let count: u64 = 0u64
+    let i: u64 = 0u64
+    while i + 7u64 <= n {
+        if html_str.byte(i) == '<'
+            && ascii_lower_byte(html_str.byte(i + 1u64)) == 's'
+            && ascii_lower_byte(html_str.byte(i + 2u64)) == 'c'
+            && ascii_lower_byte(html_str.byte(i + 3u64)) == 'r'
+            && ascii_lower_byte(html_str.byte(i + 4u64)) == 'i'
+            && ascii_lower_byte(html_str.byte(i + 5u64)) == 'p'
+            && ascii_lower_byte(html_str.byte(i + 6u64)) == 't'
+        {
+            if i + 7u64 == n {
+                count += 1u64
+                break
+            }
+            let next_b = html_str.byte(i + 7u64)
+            if is_ascii_ws(next_b) || next_b == '>' || next_b == '/' {
+                count += 1u64
+                i += 7u64
+                continue
+            }
+        }
+        i += 1u64
+    }
+    count
+}
+
+priv fn html_tags_reference_wasm(html_str: str) -> bool {
+    let n = html_str.len()
+    let i: u64 = 0u64
+    while i < n {
+        if html_str.byte(i) != '<' {
+            i += 1u64
+            continue
+        }
+        let tag_start = i + 1u64
+        let end = tag_start
+        while end < n && html_str.byte(end) != '>' {
+            end += 1u64
+        }
+        if tag_start < end {
+            let b0 = html_str.byte(tag_start)
+            if b0 != '/' && b0 != '!' && b0 != '?' {
+                let is_anchor_tag = ascii_lower_byte(b0) == 'a'
+                    && (tag_start + 1u64 == end || is_ascii_ws(html_str.byte(tag_start + 1u64)))
+                if !is_anchor_tag && contains_slice_icase(html_str, tag_start, end, ".wasm") {
+                    return true
+                }
+            }
+        }
+        i = if end < n { end + 1u64 } else { n }
+    }
+    false
+}
+
+priv fn links_reference_wasm(links: [str]) -> bool {
+    for i in 0..links.len() {
+        let trimmed = links[i].trim()
+        if !starts_with_icase(trimmed, "http://") && !starts_with_icase(trimmed, "https://") {
+            let (path_only, _) = edda_router.split_path_and_query(trimmed)
+            if path_only.ends_with(".wasm") || path_only.ends_with(".WASM") {
+                return true
+            }
+        }
+    }
+    false
+}
+
+priv fn normalize_internal_path(path: str) -> str {
+    if path.is_empty() || path == "/" {
+        return "/"
+    }
+    let with_slash = if path.starts_with("/") {
+        path.clone()
+    } else {
+        "/${path}"
+    }
+    let end = with_slash.len()
+    while end > 1u64 && with_slash.byte(end - 1u64) == '/' {
+        end -= 1u64
+    }
+    with_slash[0u64..end].clone()
+}
+
+/// Links are relative to the served document URL, not the output file.
+priv fn resolve_link_path(route: str, path: str) -> str {
+    let url = path.clone()
+    if !path.starts_with("/") {
+        let base = edda_dom.document_directory(route)
+        url = "${base}${path}"
+    }
+    let parts = url.split("/")
+    let kept: Vec<str> = []
+    for i in 0..parts.len() {
+        let part = parts[i]
+        if part == ".." {
+            // Parent references at the root stay at the root.
+            let _ = kept.pop() catch { NotFound { .. } => continue }
+        } else if part != "." && !(i == 0u64 && part.is_empty()) {
+            kept.push(part.clone())
+        }
+    }
+    normalize_internal_path(std.text.join(kept, "/"))
+}
+
+priv fn build_dynamic_matcher(dynamic_routes: [str]) -> edda_router.RouteTable {
+    let tbl = edda_router.RouteTable.new("https://verify.local", "verify", "")
+    for i in 0..dynamic_routes.len() {
+        let pat = dynamic_routes[i].trim()
+        if !pat.is_empty() {
+            let spec = edda_router.RouteSpec {
+                id: "dyn_${i}",
+                method: .Get,
+                pattern: pat.clone(),
+                mode: .EdgeSsr,
+                expected_tier: .Tier0,
+                summary: "",
+                public_index: false,
+            }
+            tbl.add(move spec) ?? ()
+        }
+    }
+    move tbl
+}
+
+priv fn find_page_index(pages: [VerifiedPage], norm_path: str) -> Option<u64> {
+    for i in 0..pages.len() {
+        if normalize_internal_path(pages[i].route) == norm_path {
+            return .Some(i)
+        }
+    }
+    if norm_path.ends_with("/index.html") {
+        for i in 0..pages.len() {
+            let output = edda_router.route_to_static_path(normalize_internal_path(pages[i].route))
+            if norm_path == "/${output}" { return .Some(i) }
+        }
+    }
+    .None
+}
+
+// Browsers first try the literal fragment and then decode percent escapes
+// once as UTF-8. A plus sign in a fragment remains a plus sign.
+priv fn has_anchor(page: VerifiedPage, anchor: str) -> bool {
+    page.anchor_ids.contains(anchor)
+        || (anchor.contains("%") && page.anchor_ids.contains(edda_router.percent_decode(anchor)))
+}
+
+priv fn has_asset_path(assets: [VerifiedAsset], norm_path: str) -> bool {
+    for i in 0..assets.len() {
+        if normalize_internal_path(assets[i].url) == norm_path {
+            return true
+        }
+    }
+    false
+}
+
+priv fn check_single_page(
+    page_idx: u64,
+    pages: [VerifiedPage],
+    assets: [VerifiedAsset],
+    dyn_table: edda_router.RouteTable,
+    budget: BudgetConfig,
+    mut violations: Vec<Violation>,
+    mut outgoing_pages: Vec<u64>,
+) {
+    let p = pages[page_idx]
+    if p.actual_tier != p.expected_tier {
+        violations.push(Violation {
+            kind: "tier_mismatch",
+            route: p.route.clone(),
+            detail: "expected ${edda_dom.Tier.label(p.expected_tier)} but document classified as ${edda_dom.Tier.label(p.actual_tier)}",
+        })
+    }
+
+    let script_count = count_script_open_tags(p.html)
+    match p.expected_tier {
+        .Tier0 => {
+            if script_count > 0u64 || contains_slice_icase(p.html, 0u64, p.html.len(), "<script") {
+                violations.push(Violation {
+                    kind: "tier0_script_leak",
+                    route: p.route.clone(),
+                    detail: "Tier 0 route emitted a <script> tag",
+                })
+            }
+        },
+        .Tier1 => {
+            let has_dom_js = p.html.contains("/_edda/dom.min.js")
+            let refs_wasm = !p.cohort_wasm_url.is_empty()
+                || html_tags_reference_wasm(p.html)
+                || links_reference_wasm(p.internal_links)
+            if !has_dom_js || script_count != 1u64 || refs_wasm {
+                violations.push(Violation {
+                    kind: "tier1_runtime_violation",
+                    route: p.route.clone(),
+                    detail: "Tier 1 route requires exactly 1 <script> loading /_edda/dom.min.js and zero .wasm references",
+                })
+            }
+        },
+        .Tier2 => {
+            let ok = !p.cohort_wasm_url.is_empty()
+                && p.island_count >= 1u64
+                && p.html.contains("/_edda/island.min.js")
+            if !ok {
+                violations.push(Violation {
+                    kind: "tier2_cohort_violation",
+                    route: p.route.clone(),
+                    detail: "Tier 2 route requires non-empty cohort_wasm_url, island_count >= 1, and /_edda/island.min.js",
+                })
+            }
+        },
+    }
+
+    if p.html.len() > budget.max_html_raw {
+        violations.push(Violation {
+            kind: "html_budget_exceeded",
+            route: p.route.clone(),
+            detail: "HTML size ${p.html.len()} B exceeds budget ${budget.max_html_raw} B",
+        })
+    }
+
+    for i in 0..p.internal_links.len() {
+        let trimmed = p.internal_links[i].trim()
+        if trimmed.is_empty() {
+            continue
+        }
+        if starts_with_icase(trimmed, "javascript:") || starts_with_icase(trimmed, "vbscript:") {
+            violations.push(Violation {
+                kind: "unsafe_link_scheme",
+                route: p.route.clone(),
+                detail: "unsafe URI scheme in link '${trimmed}'",
+            })
+            continue
+        }
+        if trimmed.starts_with("//") || starts_with_icase(trimmed, "http://")
+            || starts_with_icase(trimmed, "https://")
+            || starts_with_icase(trimmed, "mailto:")
+            || starts_with_icase(trimmed, "tel:")
+        {
+            continue
+        }
+        if trimmed.starts_with("#") {
+            let anchor = trimmed[1u64..trimmed.len()].clone()
+            if !anchor.is_empty() && !has_anchor(p, anchor) {
+                violations.push(Violation {
+                    kind: "broken_anchor",
+                    route: p.route.clone(),
+                    detail: "same-page anchor '#${anchor}' not found on '${p.route}'",
+                })
+            }
+            continue
+        }
+
+        let (before_hash, opt_anchor): (str, Option<str>) = match (try trimmed.find("#")).ok() {
+            .Some(h_idx) => {
+                let head = trimmed[0u64..h_idx].clone()
+                let frag = trimmed[(h_idx + 1u64)..trimmed.len()].clone()
+                (move head, if frag.is_empty() { .None } else { .Some(move frag) })
+            },
+            .None => (trimmed.clone(), .None),
+        }
+
+        let (raw_path, _query) = edda_router.split_path_and_query(before_hash)
+        if raw_path.is_empty() {
+            if opt_anchor is .Some(anchor) {
+                if !has_anchor(p, anchor) {
+                    violations.push(Violation {
+                        kind: "broken_anchor",
+                        route: p.route.clone(),
+                        detail: "same-page anchor '#${anchor}' not found on '${p.route}'",
+                    })
+                }
+            }
+            continue
+        }
+
+        let norm_path = resolve_link_path(p.route, raw_path)
+        let target_page = find_page_index(pages, norm_path)
+        let target_asset = has_asset_path(assets, norm_path)
+        let target_dyn = dyn_table.match_url(.Get, norm_path).is_some()
+
+        if target_page.is_none() && !target_asset && !target_dyn {
+            violations.push(Violation {
+                kind: "broken_internal_link",
+                route: p.route.clone(),
+                detail: "broken internal link '${trimmed}' (normalized '${norm_path}')",
+            })
+            continue
+        }
+
+        if target_page is .Some(t_idx) {
+            if !outgoing_pages.contains(t_idx) {
+                outgoing_pages.push(t_idx)
+            }
+            if opt_anchor is .Some(anchor) {
+                if !has_anchor(pages[t_idx], anchor) {
+                    violations.push(Violation {
+                        kind: "broken_cross_page_anchor",
+                        route: p.route.clone(),
+                        detail: "cross-page anchor '#${anchor}' missing on target '${pages[t_idx].route}'",
+                    })
+                }
+            }
+        }
+    }
+}
+
+priv fn check_asset_budgets(assets: [VerifiedAsset], budget: BudgetConfig, mut violations: Vec<Violation>) {
+    for i in 0..assets.len() {
+        let a = assets[i]
+        let norm_url = normalize_internal_path(a.url)
+        if norm_url == "/_edda/dom.min.js" {
+            if !(a.brotli_bytes > 0u64 && a.brotli_bytes < budget.max_tier1_js_brotli) {
+                violations.push(Violation {
+                    kind: "tier1_brotli_budget_exceeded",
+                    route: a.url.clone(),
+                    detail: "dom.min.js Brotli size ${a.brotli_bytes} B must satisfy 0 < size < ${budget.max_tier1_js_brotli} B",
+                })
+            }
+        } else if norm_url == "/_edda/island.min.js" {
+            if !(a.brotli_bytes > 0u64 && a.brotli_bytes <= budget.max_tier2_js_brotli) {
+                violations.push(Violation {
+                    kind: "tier2_js_brotli_budget_exceeded",
+                    route: a.url.clone(),
+                    detail: "island.min.js Brotli size ${a.brotli_bytes} B must satisfy 0 < size <= ${budget.max_tier2_js_brotli} B",
+                })
+            }
+        } else if norm_url.ends_with(".wasm") {
+            if !(a.brotli_bytes > 0u64 && a.brotli_bytes <= budget.max_tier2_wasm_brotli) {
+                violations.push(Violation {
+                    kind: "tier2_wasm_brotli_budget_exceeded",
+                    route: a.url.clone(),
+                    detail: "WASM asset '${a.url}' Brotli size ${a.brotli_bytes} B must satisfy 0 < size <= ${budget.max_tier2_wasm_brotli} B",
+                })
+            }
+        }
+    }
+}
+
+pub fn check_site(input: SiteVerificationInput, budget: BudgetConfig) -> Vec<Violation> {
+    let violations: Vec<Violation> = []
+    let dyn_table = build_dynamic_matcher(input.dynamic_routes)
+    for i in 0..input.pages.len() {
+        let ignored_out: Vec<u64> = []
+        check_single_page(i, input.pages, input.assets, dyn_table, budget, mut violations, mut ignored_out)
+    }
+    check_asset_budgets(input.assets, budget, mut violations)
+    move violations
+}
+
+pub fn check_agent_surfaces(input: SiteVerificationInput) -> Vec<Violation> {
+    let required: [str; 5] = [
+        "/llms.txt",
+        "/llms-full.txt",
+        "/sitemap.xml",
+        "/robots.txt",
+        "/_edda/routes.json",
+    ]
+    let violations: Vec<Violation> = []
+    for r in 0..required.len() {
+        let want = required[r]
+        let found_nonempty = false
+        let found_any = false
+        for i in 0..input.assets.len() {
+            if normalize_internal_path(input.assets[i].url) == want {
+                found_any = true
+                if input.assets[i].raw_bytes > 0u64 {
+                    found_nonempty = true
+                }
+                break
+            }
+        }
+        if !found_nonempty {
+            let detail = if found_any {
+                "required agent surface '${want}' is empty (0 bytes)"
+            } else {
+                "required agent surface '${want}' is missing from build assets"
+            }
+            violations.push(Violation {
+                kind: "missing_agent_surface",
+                route: want.clone(),
+                detail: move detail,
+            })
+        }
+    }
+    move violations
+}
+
+pub fn check_full_build(input: SiteVerificationInput, budget: BudgetConfig) -> Vec<Violation> {
+    let violations = check_site(input, budget)
+    let surface_violations = check_agent_surfaces(input)
+    for i in 0..surface_violations.len() {
+        violations.push(surface_violations[i].clone())
+    }
+    move violations
+}
+
+pub fn SiteNavModel.from_input(input: SiteVerificationInput, budget: BudgetConfig) -> SiteNavModel {
+    let page_count = input.pages.len()
+    let start_idx = find_page_index(input.pages, "/") ?? 0u64
+    let dyn_table = build_dynamic_matcher(input.dynamic_routes)
+    let routes: Vec<str> = Vec.with_capacity<str>(page_count)
+    let outgoing: Vec<Vec<u64>> = Vec.with_capacity<Vec<u64>>(page_count)
+    let page_violations: Vec<Vec<str>> = Vec.with_capacity<Vec<str>>(page_count)
+
+    for i in 0..page_count {
+        routes.push(input.pages[i].route.clone())
+        let page_v: Vec<Violation> = []
+        let page_out: Vec<u64> = []
+        check_single_page(i, input.pages, input.assets, dyn_table, budget, mut page_v, mut page_out)
+        let kinds: Vec<str> = Vec.with_capacity<str>(page_v.len())
+        for k in 0..page_v.len() {
+            kinds.push(page_v[k].kind.clone())
+        }
+        outgoing.push(move page_out)
+        page_violations.push(move kinds)
+    }
+
+    let asset_v: Vec<Violation> = []
+    check_asset_budgets(input.assets, budget, mut asset_v)
+    let asset_kinds: Vec<str> = Vec.with_capacity<str>(asset_v.len())
+    for k in 0..asset_v.len() {
+        asset_kinds.push(asset_v[k].kind.clone())
+    }
+
+    SiteNavModel {
+        start_idx,
+        page_count,
+        routes: move routes,
+        outgoing: move outgoing,
+        page_violations: move page_violations,
+        asset_violations: move asset_kinds,
+    }
+}
+
+impl verify.Named<u64> for SiteNavModel {
+    fn action_name(m: Self, a: u64) -> str {
+        if a < m.routes.len() {
+            "goto:${m.routes[a]}"
+        } else {
+            "goto:${a}"
+        }
+    }
+}
+
+impl verify.Model<u64, u64> for SiteNavModel {
+    fn init(m: Self, mut out: Vec<u64>) {
+        if m.page_count > 0u64 {
+            out.push(m.start_idx)
+        }
+    }
+
+    fn actions(m: Self, s: u64, mut out: Vec<u64>) {
+        if s < m.outgoing.len() {
+            for i in 0..m.outgoing[s].len() {
+                out.push(m.outgoing[s][i])
+            }
+        }
+    }
+
+    fn step(m: Self, s: u64, a: u64) -> Option<u64> {
+        if s < m.outgoing.len() && a < m.page_count && m.outgoing[s].contains(a) {
+            .Some(a)
+        } else {
+            .None
+        }
+    }
+
+    fn check(m: Self, s: u64, mut broken: Vec<verify.FailureId>) {
+        if s < m.page_violations.len() {
+            for i in 0..m.page_violations[s].len() {
+                broken.push(verify.FailureId.invariant(
+                    "site_page",
+                    verify.FailureKind.Custom(m.page_violations[s][i].clone()),
+                ))
+            }
+        }
+        if s == m.start_idx {
+            for i in 0..m.asset_violations.len() {
+                broken.push(verify.FailureId.invariant(
+                    "site_asset",
+                    verify.FailureKind.Custom(m.asset_violations[i].clone()),
+                ))
+            }
+        }
+    }
+}
+
+pub fn explore_site_navigation(input: SiteVerificationInput, budget: BudgetConfig) -> NavigationProofSummary {
+    if input.pages.is_empty() {
+        return NavigationProofSummary {
+            proved: false,
+            states: 0u64,
+            edges: 0u64,
+            depth: 0u32,
+        }
+    }
+    let model = SiteNavModel.from_input(input, budget)
+    let sp = verify.spec<SiteNavModel, u64, u64>(move model)
+    let explored = sp.try_explore(verify.ExploreOptions {
+        name: "edda_site_nav",
+        deadlock: false,
+    })
+    match explored.verdict {
+        .Proved { stats: .Graph { states, edges, depth, .. } } => NavigationProofSummary {
+            proved: true,
+            states,
+            edges,
+            depth,
+        },
+        _ => NavigationProofSummary {
+            proved: false,
+            states: explored.space.states_len(),
+            edges: explored.space.generated_edges(),
+            depth: 0u32,
+        },
+    }
+}
+
+pub fn prove_site_navigation(input: SiteVerificationInput, budget: BudgetConfig) -> bool {
+    explore_site_navigation(input, budget).proved
+}

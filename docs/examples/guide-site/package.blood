@@ -1,0 +1,13 @@
+Package {
+    name: "guide_site"
+    src: "."
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["edda_*"] }
+    deps: [
+        Dep { name: "edda_content", caps: [] }
+        Dep { name: "edda_dom", caps: [] }
+        Dep { name: "edda_router", caps: [] }
+        Dep { name: "edda_edge", caps: [] }
+    ]
+}

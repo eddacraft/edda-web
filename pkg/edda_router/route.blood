@@ -1,0 +1,490 @@
+/// Typed zero-capability route table, URL matcher, and static/JSON-LD path mapper.
+namespace edda_router
+
+@derive(Copy, Eq, Hash, Show, std.Json)
+pub enum HttpMethod {
+    Get
+    Post
+    Put
+    Delete
+    Patch
+    Head
+    Options
+}
+
+pub fn HttpMethod.as_str(m: HttpMethod) -> str {
+    match m {
+        .Get => "GET",
+        .Post => "POST",
+        .Put => "PUT",
+        .Delete => "DELETE",
+        .Patch => "PATCH",
+        .Head => "HEAD",
+        .Options => "OPTIONS",
+    }
+}
+
+pub fn HttpMethod.from_str(s: str) -> Option<HttpMethod> {
+    let t = s.trim()
+    if std.text.eq_fold(t, "GET") { return .Some(.Get) }
+    if std.text.eq_fold(t, "POST") { return .Some(.Post) }
+    if std.text.eq_fold(t, "PUT") { return .Some(.Put) }
+    if std.text.eq_fold(t, "DELETE") { return .Some(.Delete) }
+    if std.text.eq_fold(t, "PATCH") { return .Some(.Patch) }
+    if std.text.eq_fold(t, "HEAD") { return .Some(.Head) }
+    if std.text.eq_fold(t, "OPTIONS") { return .Some(.Options) }
+    .None
+}
+
+@derive(Copy, Eq, Hash, Show, std.Json)
+pub enum RouteMode {
+    Static
+    EdgeSsr
+    EdgeApi
+}
+
+@derive(Eq, Show, std.Json)
+pub struct RouteParam {
+    pub name: str
+    pub value: str
+}
+
+@derive(Eq, Show, std.Json)
+pub struct RouteSpec {
+    pub id: str
+    pub method: HttpMethod
+    pub pattern: str
+    pub mode: RouteMode
+    pub expected_tier: edda_dom.Tier
+    pub summary: str
+    pub public_index: bool
+}
+
+@derive(Eq, Show)
+pub struct RouteMatch {
+    pub route_id: str
+    pub mode: RouteMode
+    pub params: Vec<RouteParam>
+}
+
+pub fn RouteMatch.param(m: RouteMatch, name: str) -> Option<str> {
+    for i in 0..m.params.len() {
+        if m.params[i].name == name {
+            return .Some(m.params[i].value.clone())
+        }
+    }
+    .None
+}
+
+@derive(Eq, Show)
+pub enum RouteError {
+    EmptyPattern
+    MissingLeadingSlash { pattern: str }
+    DuplicateRoute { method: str, pattern: str }
+    InvalidParam { segment: str }
+}
+
+pub struct RouteTable {
+    pub origin: str
+    pub site_name: str
+    pub site_tagline: str
+    pub routes: Vec<RouteSpec>
+}
+
+pub fn RouteTable.new(origin: str, site_name: str, site_tagline: str) -> RouteTable {
+    RouteTable {
+        origin: origin.clone(),
+        site_name: site_name.clone(),
+        site_tagline: site_tagline.clone(),
+        routes: [],
+    }
+}
+
+@derive(Eq, Show)
+priv enum PatternSeg {
+    Static(str)
+    Param(str)
+    Wildcard(str)
+}
+
+priv fn is_ascii_ident(s: str) -> bool {
+    if s.is_empty() {
+        return false
+    }
+    let b0 = s.byte(0)
+    let start_ok = (b0 >= 'A' && b0 <= 'Z') || (b0 >= 'a' && b0 <= 'z') || b0 == '_'
+    if !start_ok {
+        return false
+    }
+    for i in 1..s.len() {
+        let b = s.byte(i)
+        let ok = (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_'
+        if !ok {
+            return false
+        }
+    }
+    true
+}
+
+priv fn trim_route_end(path: str) -> u64 {
+    let end = path.len()
+    while end > 1 && path.byte(end - 1) == '/' {
+        end -= 1
+    }
+    end
+}
+
+priv fn parse_pattern_segments(pattern: str) -> Vec<PatternSeg> fails { RouteError } {
+    if pattern.is_empty() {
+        fail .EmptyPattern
+    }
+    if !pattern.starts_with("/") {
+        fail .MissingLeadingSlash { pattern: pattern.clone() }
+    }
+    let end = trim_route_end(pattern)
+    if end == 1 {
+        return []
+    }
+    let raw_segs: Vec<str> = []
+    let start: u64 = 1
+    while start <= end {
+        let slash_idx = pattern.find_from("/", start) catch { NotFound { .. } => end }
+        let limit = if slash_idx > end { end } else { slash_idx }
+        let seg = pattern[start..limit].clone()
+        raw_segs.push(move seg)
+        if limit == end {
+            break
+        }
+        start = limit + 1
+    }
+    let out: Vec<PatternSeg> = []
+    let seen_params: Set<str> = Set.new()
+    let total = raw_segs.len()
+    for i in 0..total {
+        let seg = raw_segs[i]
+        if seg.is_empty() {
+            fail .InvalidParam { segment: "" }
+        }
+        if seg.contains("{") || seg.contains("}") {
+            if !seg.starts_with("{") || !seg.ends_with("}") || seg.len() < 3 {
+                fail .InvalidParam { segment: seg.clone() }
+            }
+            let inner: view str = seg[1..(seg.len() - 1)]
+            if inner.starts_with("*") {
+                let pname = inner[1..inner.len()].clone()
+                if !is_ascii_ident(pname) || (i + 1) != total || !seen_params.insert(pname.clone()) {
+                    fail .InvalidParam { segment: seg.clone() }
+                }
+                out.push(.Wildcard(move pname))
+            } else {
+                let pname = inner[0..inner.len()].clone()
+                if !is_ascii_ident(pname) || !seen_params.insert(pname.clone()) {
+                    fail .InvalidParam { segment: seg.clone() }
+                }
+                out.push(.Param(move pname))
+            }
+        } else {
+            out.push(.Static(seg.clone()))
+        }
+    }
+    move out
+}
+
+priv fn normalized_pattern_shape(segs: [PatternSeg]) -> str {
+    if segs.is_empty() {
+        return "/"
+    }
+    let out = std.bytes.Bytes.new()
+    for i in 0..segs.len() {
+        match segs[i] {
+            .Static(lit) => {
+                out.push_byte('/')
+                out.push_str(lit)
+            },
+            .Param(_) => out.push_str("/{}"),
+            .Wildcard(_) => out.push_str("/{*}"),
+        }
+    }
+    out.to_str() ?? "/"
+}
+
+priv fn pattern_seg_rank(seg: PatternSeg) -> u8 {
+    match seg {
+        .Static(_) => 3u8,
+        .Param(_) => 2u8,
+        .Wildcard(_) => 1u8,
+    }
+}
+
+priv fn is_better_candidate(
+    new_rank: u8,
+    new_static: u64,
+    new_segs: [PatternSeg],
+    best_rank: u8,
+    best_static: u64,
+    best_segs: [PatternSeg],
+) -> bool {
+    if new_rank != best_rank {
+        return new_rank > best_rank
+    }
+    if new_static != best_static {
+        return new_static > best_static
+    }
+    let min_len = std.num.min(new_segs.len(), best_segs.len())
+    for i in 0..min_len {
+        let nr = pattern_seg_rank(new_segs[i])
+        let br = pattern_seg_rank(best_segs[i])
+        if nr != br {
+            return nr > br
+        }
+    }
+    false
+}
+
+priv fn match_pattern_against(
+    segs: [PatternSeg],
+    req_segs: [str],
+) -> Option<(u8, u64, Vec<RouteParam>)> {
+    let plen = segs.len()
+    let has_wildcard = if plen > 0 {
+        segs[plen - 1] is .Wildcard(_)
+    } else {
+        false
+    }
+    if has_wildcard {
+        if req_segs.len() < plen {
+            return .None
+        }
+        let prefix_len = plen - 1
+        let static_count: u64 = 0
+        let params: Vec<RouteParam> = []
+        for i in 0..prefix_len {
+            match segs[i] {
+                .Static(lit) => {
+                    if req_segs[i] != lit {
+                        return .None
+                    }
+                    static_count += 1
+                },
+                .Param(pname) => {
+                    if req_segs[i].is_empty() {
+                        return .None
+                    }
+                    params.push(RouteParam {
+                        name: pname.clone(),
+                        value: percent_decode(req_segs[i]),
+                    })
+                },
+                .Wildcard(_) => return .None,
+            }
+        }
+        let .Wildcard(wname) = segs[prefix_len] else { return .None }
+        let tail_parts: Vec<str> = []
+        for j in prefix_len..req_segs.len() {
+            if req_segs[j].is_empty() {
+                return .None
+            }
+            tail_parts.push(percent_decode(req_segs[j]))
+        }
+        params.push(RouteParam {
+            name: wname.clone(),
+            value: std.text.join(tail_parts, "/"),
+        })
+        return .Some((1u8, static_count, move params))
+    }
+
+    if req_segs.len() != plen {
+        return .None
+    }
+    let has_param = false
+    let static_count: u64 = 0
+    let params: Vec<RouteParam> = []
+    for i in 0..plen {
+        match segs[i] {
+            .Static(lit) => {
+                if req_segs[i] != lit {
+                    return .None
+                }
+                static_count += 1
+            },
+            .Param(pname) => {
+                if req_segs[i].is_empty() {
+                    return .None
+                }
+                has_param = true
+                params.push(RouteParam {
+                    name: pname.clone(),
+                    value: percent_decode(req_segs[i]),
+                })
+            },
+            .Wildcard(_) => return .None,
+        }
+    }
+    let rank: u8 = if has_param { 2u8 } else { 3u8 }
+    .Some((rank, static_count, move params))
+}
+
+priv fn split_normalized_request_path(raw_path: str) -> Option<Vec<str>> {
+    let (path_only, _) = split_path_and_query(raw_path)
+    if path_only.is_empty() || !path_only.starts_with("/") {
+        return .None
+    }
+    let end = trim_route_end(path_only)
+    if end == 1 {
+        return .Some([])
+    }
+    let segs: Vec<str> = []
+    let start: u64 = 1
+    while start <= end {
+        let slash_idx = path_only.find_from("/", start) catch { NotFound { .. } => end }
+        let limit = if slash_idx > end { end } else { slash_idx }
+        let seg = path_only[start..limit].clone()
+        segs.push(move seg)
+        if limit == end {
+            break
+        }
+        start = limit + 1
+    }
+    .Some(move segs)
+}
+
+priv fn match_exact_method(
+    t: RouteTable,
+    method: HttpMethod,
+    req_segs: [str],
+) -> Option<RouteMatch> {
+    let best_match: Option<RouteMatch> = .None
+    let best_rank: u8 = 0u8
+    let best_static: u64 = 0
+    let best_segs: Vec<PatternSeg> = []
+
+    for i in 0..t.routes.len() {
+        let r = t.routes[i]
+        if r.method == method {
+            if (try parse_pattern_segments(r.pattern)).ok() is .Some(psegs) {
+                if match_pattern_against(psegs, req_segs) is .Some((rank, scount, params)) {
+                    let take = if best_match.is_none() {
+                        true
+                    } else {
+                        is_better_candidate(rank, scount, psegs, best_rank, best_static, best_segs)
+                    }
+                    if take {
+                        best_rank = rank
+                        best_static = scount
+                        best_segs = move psegs
+                        best_match = .Some(RouteMatch {
+                            route_id: r.id.clone(),
+                            mode: r.mode,
+                            params: move params,
+                        })
+                    }
+                }
+            }
+        }
+    }
+    move best_match
+}
+
+pub fn RouteTable.add(mut t: RouteTable, move spec: RouteSpec) -> () fails { RouteError } {
+    let new_segs = parse_pattern_segments(spec.pattern)?
+    let new_shape = normalized_pattern_shape(new_segs)
+    for i in 0..t.routes.len() {
+        let existing = t.routes[i]
+        if existing.method == spec.method {
+            let existing_segs = parse_pattern_segments(existing.pattern)?
+            if normalized_pattern_shape(existing_segs) == new_shape {
+                fail .DuplicateRoute {
+                    method: HttpMethod.as_str(spec.method),
+                    pattern: spec.pattern.clone(),
+                }
+            }
+        }
+    }
+    t.routes.push(move spec)
+}
+
+pub fn RouteTable.match_url(t: RouteTable, method: HttpMethod, raw_path: str) -> Option<RouteMatch> {
+    let .Some(req_segs) = split_normalized_request_path(raw_path) else { return .None }
+    if match_exact_method(t, method, req_segs) is .Some(m) {
+        return .Some(move m)
+    }
+    if method == .Head {
+        return match_exact_method(t, .Get, req_segs)
+    }
+    .None
+}
+
+pub fn RouteTable.allowed_methods(t: RouteTable, raw_path: str) -> Vec<HttpMethod> {
+    let methods: [HttpMethod; 7] = [
+        .Get,
+        .Head,
+        .Post,
+        .Put,
+        .Delete,
+        .Patch,
+        .Options,
+    ]
+    let out: Vec<HttpMethod> = []
+    for i in 0..methods.len() {
+        let m = methods[i]
+        if t.match_url(m, raw_path).is_some() {
+            out.push(m)
+        }
+    }
+    move out
+}
+
+priv fn pattern_is_parameterized(pattern: str) -> bool {
+    pattern.contains("{") || pattern.contains("}")
+}
+
+pub fn RouteTable.static_routes(t: RouteTable) -> Vec<RouteSpec> {
+    let out: Vec<RouteSpec> = []
+    for i in 0..t.routes.len() {
+        let r = t.routes[i]
+        if r.mode == .Static && !pattern_is_parameterized(r.pattern) {
+            out.push(r.clone())
+        }
+    }
+    move out
+}
+
+pub fn RouteTable.dynamic_routes(t: RouteTable) -> Vec<RouteSpec> {
+    let out: Vec<RouteSpec> = []
+    for i in 0..t.routes.len() {
+        let r = t.routes[i]
+        if r.mode != .Static || pattern_is_parameterized(r.pattern) {
+            out.push(r.clone())
+        }
+    }
+    move out
+}
+
+pub fn route_to_static_path(route_path: str) -> str {
+    if route_path == "/" || route_path.is_empty() {
+        return "index.html"
+    }
+    let trimmed = if route_path.starts_with("/") {
+        route_path[1u64..route_path.len()].clone()
+    } else {
+        route_path.clone()
+    }
+    if trimmed.ends_with(".html") {
+        trimmed
+    } else {
+        "${trimmed}/index.html"
+    }
+}
+
+pub fn route_to_jsonld_url(route_path: str) -> str {
+    if route_path == "/" || route_path.is_empty() {
+        return "/_edda/ld/index.jsonld"
+    }
+    let trimmed = if route_path.starts_with("/") {
+        route_path[1u64..route_path.len()].clone()
+    } else {
+        route_path.clone()
+    }
+    let slug = trimmed.replace("/", "__").replace(".html", "")
+    "/_edda/ld/${slug}.jsonld"
+}

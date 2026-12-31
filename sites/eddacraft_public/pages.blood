@@ -1,0 +1,857 @@
+/// Multi-tier page builders for eddacraft & anvil (Tier 0 docs/marketing, Tier 1 CLI, Tier 2 Playground, Edge SSR).
+namespace eddacraft_public
+
+priv struct StageCardSpec {
+    priv stage_num: str
+    priv title: str
+    priv detail: str
+    priv link_href: str
+    priv link_label: str
+}
+
+priv struct DeliveryRowSpec {
+    priv page: str
+    priv delivery: str
+    priv interaction: str
+    priv runtime: str
+}
+
+priv fn control_stage_card(theme: Theme, spec: StageCardSpec) -> edda_dom.Node {
+    edda_dom.article(
+        [edda_dom.attr("class", theme.card_cls)],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("STAGE ${spec.stage_num}")]),
+            edda_dom.h3([edda_dom.attr("class", "section-title")], [edda_dom.text(spec.title)]),
+            edda_dom.p([], [edda_dom.text(spec.detail)]),
+            edda_dom.a([edda_dom.attr("href", spec.link_href)], [edda_dom.text(spec.link_label)]),
+        ],
+    )
+}
+
+priv fn scrollable_table(move rows: Vec<edda_dom.Node>) -> edda_dom.Node {
+    edda_dom.div(
+        [edda_dom.attr("class", "table-scroll"), edda_dom.attr("tabindex", "0")],
+        [edda_dom.table([edda_dom.attr("class", "edda-table")], move rows)],
+    )
+}
+
+priv fn delivery_row(row: DeliveryRowSpec) -> edda_dom.Node {
+    edda_dom.tr(
+        [],
+        [
+            edda_dom.td([], [edda_dom.code_el([], [edda_dom.text(row.page)])]),
+            edda_dom.td([], [edda_dom.text(row.delivery)]),
+            edda_dom.td([], [edda_dom.text(row.interaction)]),
+            edda_dom.td([], [edda_dom.text(row.runtime)]),
+        ],
+    )
+}
+
+pub fn render_home_page(theme: Theme) -> edda_dom.Document {
+    let hero = edda_dom.section(
+        [edda_dom.attr("class", theme.hero_cls)],
+        [
+            edda_dom.span(
+                [edda_dom.attr("class", "eyebrow")],
+                [edda_dom.text("eddacraft // edda-web")],
+            ),
+            edda_dom.h1(
+                [edda_dom.attr("class", "hero-title")],
+                [edda_dom.text("Build the web in Blood.")],
+            ),
+            edda_dom.p(
+                [edda_dom.attr("class", "hero-lead")],
+                [edda_dom.text("Start with HTML. Add small browser actions, interactive islands or a Worker when your site needs them.")],
+            ),
+            edda_dom.div(
+                [edda_dom.attr("class", "cta-row")],
+                [
+                    edda_dom.a(
+                        [edda_dom.attr("class", "btn-primary"), edda_dom.attr("href", "/playground")],
+                        [edda_dom.text("Try two WASM islands")],
+                    ),
+                    edda_dom.a(
+                        [edda_dom.attr("class", "btn-secondary"), edda_dom.attr("href", "/cli")],
+                        [edda_dom.text("Create a site")],
+                    ),
+                    edda_dom.a(
+                        [edda_dom.attr("class", "btn-secondary"), edda_dom.attr("href", "/docs#control-points")],
+                        [edda_dom.text("Browse the guides")],
+                    ),
+                    edda_dom.a(
+                        [edda_dom.attr("class", "btn-secondary"), edda_dom.attr("href", "/docs/edda-web")],
+                        [edda_dom.text("Read the framework guide")],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    let control_loop = edda_dom.section(
+        [edda_dom.attr("class", "section-block")],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("FROM SOURCE TO BROWSER")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Explore the edda-web stack")]),
+            edda_dom.div(
+                [edda_dom.attr("class", "grid-4")],
+                [
+                    control_stage_card(theme, StageCardSpec {
+                        stage_num: "01",
+                        title: "Build HTML with edda_dom",
+                        detail: "Write a page in Blood. Render static HTML at build time and ship zero client code.",
+                        link_href: "/docs/edda-web#zero-capability-views",
+                        link_label: "Explore views",
+                    }),
+                    control_stage_card(theme, StageCardSpec {
+                        stage_num: "02",
+                        title: "Add browser actions",
+                        detail: "Switch tabs, reveal help and copy a command with a small JavaScript module.",
+                        link_href: "/cli",
+                        link_label: "Try the CLI page",
+                    }),
+                    control_stage_card(theme, StageCardSpec {
+                        stage_num: "03",
+                        title: "Share a WASM module",
+                        detail: "Two islands run independent models on one page. Try the anvil policy simulation and inspect its sample receipt.",
+                        link_href: "/playground",
+                        link_label: "Open the playground",
+                    }),
+                    control_stage_card(theme, StageCardSpec {
+                        stage_num: "04",
+                        title: "Serve a Worker route",
+                        detail: "The same application can answer requests with HTML or JSON. Inspect the status page on each build target.",
+                        link_href: "/status",
+                        link_label: "View site status",
+                    }),
+                ],
+            ),
+        ],
+    )
+
+    let version = edda_content.FRAMEWORK_VERSION
+    let arch_table = edda_dom.section(
+        [edda_dom.attr("class", "section-block")],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("edda-web v${version}")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("What each page sends to your browser")]),
+            edda_dom.p([], [edda_dom.text("Client runtime sizes use Brotli quality 11 and exclude HTML, CSS and images. The playground shares one WASM download between two islands.")]),
+            scrollable_table(
+                [
+                    edda_dom.thead(
+                        [],
+                        [
+                            edda_dom.tr(
+                                [],
+                                [
+                                    edda_dom.th([], [edda_dom.text("Page")]),
+                                    edda_dom.th([], [edda_dom.text("Delivery")]),
+                                    edda_dom.th([], [edda_dom.text("Interaction")]),
+                                    edda_dom.th([], [edda_dom.text("Client runtime")]),
+                                ],
+                            ),
+                        ],
+                    ),
+                    edda_dom.tbody(
+                        [],
+                        [
+                            delivery_row(DeliveryRowSpec {
+                                page: "/",
+                                delivery: "Static · Tier 0",
+                                interaction: "Read and follow links",
+                                runtime: "0 B",
+                            }),
+                            delivery_row(DeliveryRowSpec {
+                                page: "/cli",
+                                delivery: "Static · Tier 1",
+                                interaction: "Switch tabs and copy commands",
+                                runtime: "981 B JS",
+                            }),
+                            delivery_row(DeliveryRowSpec {
+                                page: "/playground",
+                                delivery: "Static · Tier 2",
+                                interaction: "Evaluate a policy and inspect a receipt",
+                                runtime: "29,740 B JS and WASM",
+                            }),
+                            delivery_row(DeliveryRowSpec {
+                                page: "/status",
+                                delivery: "Worker or static · Tier 0",
+                                interaction: "Workers show live status. Static builds explain where to find it.",
+                                runtime: "0 B",
+                            }),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    let body = render_shell(
+        theme,
+        "/",
+        "TIER 0 · 0 B JS / 0 B WASM",
+        edda_dom.fragment([move hero, move control_loop, move arch_table]),
+    )
+    wrap_document(
+        DocumentMeta {
+            title: "edda-web — Build the web in Blood",
+            description: "Build static pages in Blood, add browser interactions and serve dynamic routes on Cloudflare Workers.",
+            route: "/",
+            cohort_wasm_url: "",
+            include_json_ld: true,
+        },
+        move body,
+    )
+}
+
+pub fn render_docs_index_page(theme: Theme) -> edda_dom.Document {
+    let intro = edda_dom.section(
+        [edda_dom.attr("class", theme.hero_cls)],
+        [
+            edda_dom.span([edda_dom.attr("class", "eyebrow")], [edda_dom.text("DOCUMENTATION // TIER 0 STATIC CORPUS")]),
+            edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("edda-web guides")]),
+            edda_dom.p(
+                [edda_dom.attr("class", "hero-lead")],
+                [edda_dom.text("Explore Blood views, route budgets and browser actions. The anvil example demonstrates two interactive islands.")],
+            ),
+        ],
+    )
+
+    let control_points = edda_dom.section(
+        [edda_dom.attr("id", "control-points"), edda_dom.attr("class", "section-block")],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("ANCHOR // #control-points")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Framework guides and worked examples")]),
+            edda_dom.div(
+                [edda_dom.attr("class", "grid-2")],
+                [
+                    edda_dom.article(
+                        [edda_dom.attr("class", theme.card_cls)],
+                        [
+                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/architecture")], [edda_dom.text("01 · anvil example and capability boundaries")])]),
+                            edda_dom.p([], [edda_dom.text("Pre-write validation gate semantics, GATT-006 graph completeness attestation envelopes, and Blood capability isolation.")]),
+                        ],
+                    ),
+                    edda_dom.article(
+                        [edda_dom.attr("class", theme.card_cls)],
+                        [
+                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/policy-packs")], [edda_dom.text("02 · Deterministic Policy Packs & Guardrails")])]),
+                            edda_dom.p([], [edda_dom.text("Reference rules for crypto-human-signoff, secret-detection, import-boundaries, and appeal-to-authority checks.")]),
+                        ],
+                    ),
+                    edda_dom.article(
+                        [edda_dom.attr("class", theme.card_cls)],
+                        [
+                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/edda-web")], [edda_dom.text("03 · edda-web Framework Guide")])]),
+                            edda_dom.p([], [edda_dom.text("Authoring zero-capability views, automatic Tier 0/1/2 classification, route-cohort WASM coalescing, and Edge Workers.")]),
+                        ],
+                    ),
+                    edda_dom.article(
+                        [edda_dom.attr("class", theme.card_cls)],
+                        [
+                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/cli")], [edda_dom.text("04 · Build and deploy edda-web")])]),
+                            edda_dom.p([], [edda_dom.text("Create a site, build the showcase and check your Worker configuration.")]),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    let agent_surfaces = edda_dom.section(
+        [edda_dom.attr("id", "agent-surfaces"), edda_dom.attr("class", "section-block")],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("ANCHOR // #agent-surfaces")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Files for tools and agents")]),
+            edda_dom.p([], [edda_dom.text("Each build publishes a route list, documentation and site metadata alongside the HTML.")]),
+            edda_dom.ul(
+                [],
+                [
+                    edda_dom.li([], [edda_dom.a([edda_dom.attr("href", "/llms.txt")], [edda_dom.text("/llms.txt")]), edda_dom.text(" — structured llmstxt.org index grouped by documentation section and interactive surfaces.")]),
+                    edda_dom.li([], [edda_dom.a([edda_dom.attr("href", "/llms-full.txt")], [edda_dom.text("/llms-full.txt")]), edda_dom.text(" — deterministic full-corpus GFM Markdown bundle for single-fetch agent ingestion.")]),
+                    edda_dom.li([], [edda_dom.a([edda_dom.attr("href", "/_edda/routes.json")], [edda_dom.text("/_edda/routes.json")]), edda_dom.text(" — typed route manifest with payload tiers, Brotli byte sizes, and content digests.")]),
+                    edda_dom.li([], [edda_dom.a([edda_dom.attr("href", "/sitemap.xml")], [edda_dom.text("/sitemap.xml")]), edda_dom.text(" — XML-escaped canonical route index with ISO-8601 modification dates.")]),
+                ],
+            ),
+        ],
+    )
+
+    let payload_tiers = edda_dom.section(
+        [edda_dom.attr("id", "payload-tiers"), edda_dom.attr("class", "section-block")],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("ANCHOR // #payload-tiers")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Compiler-Classified Payload Tiers")]),
+            scrollable_table(
+                [
+                    edda_dom.thead(
+                        [],
+                        [
+                            edda_dom.tr(
+                                [],
+                                [
+                                    edda_dom.th([], [edda_dom.text("Tier")]),
+                                    edda_dom.th([], [edda_dom.text("JS Budget (Brotli)")]),
+                                    edda_dom.th([], [edda_dom.text("WASM Budget (Brotli)")]),
+                                    edda_dom.th([], [edda_dom.text("Live Route Showcase")]),
+                                ],
+                            ),
+                        ],
+                    ),
+                    edda_dom.tbody(
+                        [],
+                        [
+                            edda_dom.tr([], [
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("Tier0")])]),
+                                edda_dom.td([], [edda_dom.text("0 B (0 <script> tags)")]),
+                                edda_dom.td([], [edda_dom.text("0 B")]),
+                                edda_dom.td([], [edda_dom.a([edda_dom.attr("href", "/docs/architecture")], [edda_dom.text("/docs/architecture")])]),
+                            ]),
+                            edda_dom.tr([], [
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("Tier1")])]),
+                                edda_dom.td([], [edda_dom.text("< 3,072 B")]),
+                                edda_dom.td([], [edda_dom.text("0 B")]),
+                                edda_dom.td([], [edda_dom.a([edda_dom.attr("href", "/cli")], [edda_dom.text("/cli")])]),
+                            ]),
+                            edda_dom.tr([], [
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("Tier2")])]),
+                                edda_dom.td([], [edda_dom.text("< 4,096 B loader")]),
+                                edda_dom.td([], [edda_dom.text("≤ 65,536 B coalesced cohort")]),
+                                edda_dom.td([], [edda_dom.a([edda_dom.attr("href", "/playground")], [edda_dom.text("/playground")])]),
+                            ]),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    let body = render_shell(
+        theme,
+        "/docs",
+        "TIER 0 · 0 B JS / 0 B WASM",
+        edda_dom.fragment([move intro, move control_points, move agent_surfaces, move payload_tiers]),
+    )
+    wrap_document(
+        DocumentMeta {
+            title: "edda-web guides",
+            description: "Explore edda-web guides, interactive examples, machine-readable files and browser payload budgets.",
+            route: "/docs",
+            cohort_wasm_url: "",
+            include_json_ld: true,
+        },
+        move body,
+    )
+}
+
+pub fn render_content_doc_page(theme: Theme, cdoc: edda_content.ContentDoc) -> edda_dom.Document {
+    let toc_items: Vec<edda_dom.Node> = []
+    for i in 0..cdoc.headings.len() {
+        let h = cdoc.headings[i]
+        toc_items.push(
+            edda_dom.li(
+                [],
+                [
+                    edda_dom.a(
+                        [edda_dom.attr("href", "#${h.id}")],
+                        [edda_dom.text(h.title)],
+                    ),
+                ],
+            ),
+        )
+    }
+
+    let jsonld_href = edda_router.route_to_jsonld_url(cdoc.meta.path)
+    let sidebar = edda_dom.aside(
+        [edda_dom.attr("class", "toc-sidebar"), edda_dom.attr("aria-label", "Document sections")],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("ON THIS PAGE")]),
+            edda_dom.ul([edda_dom.attr("class", "toc-list")], move toc_items),
+            edda_dom.div(
+                [edda_dom.attr("style", "margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--structure);")],
+                [
+                    edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("MACHINE METADATA")]),
+                    edda_dom.p(
+                        [edda_dom.attr("style", "font-family: var(--font-mono); font-size: 12px; margin: 8px 0 0 0;")],
+                        [
+                            edda_dom.a([edda_dom.attr("href", jsonld_href)], [edda_dom.text("Schema.org JSON-LD")]),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    let tags_joined = std.text.join(cdoc.meta.tags, " · ")
+    // The Markdown renderer emits plain HTML tables. Give each the same
+    // keyboard-scrollable viewport as the hand-built comparison tables.
+    let prose = cdoc.html_body.replace(
+        "<table>",
+        "<div class=\"table-scroll\" tabindex=\"0\"><table>",
+    ).replace("</table>", "</table></div>")
+    let article_node = edda_dom.article(
+        [edda_dom.attr("class", theme.card_cls)],
+        [
+            edda_dom.header(
+                [edda_dom.attr("style", "border-bottom: 1px solid var(--structure); padding-bottom: 14px; margin-bottom: 18px;")],
+                [
+                    edda_dom.div(
+                        [edda_dom.attr("class", "mono-label")],
+                        [edda_dom.text("SECTION: ${cdoc.meta.section} · UPDATED: ${cdoc.meta.date} · TAGS: ${tags_joined}")],
+                    ),
+                    edda_dom.p(
+                        [edda_dom.attr("style", "color: var(--muted); margin: 8px 0 0 0;")],
+                        [edda_dom.text(cdoc.meta.description)],
+                    ),
+                ],
+            ),
+            edda_dom.div(
+                [edda_dom.attr("class", "edda-prose")],
+                [edda_dom.raw_html(prose)],
+            ),
+        ],
+    )
+
+    let layout = edda_dom.div(
+        [edda_dom.attr("class", "docs-layout")],
+        [move sidebar, move article_node],
+    )
+
+    let body = render_shell(
+        theme,
+        cdoc.meta.path,
+        "TIER 0 · 0 B JS / 0 B WASM",
+        move layout,
+    )
+    wrap_document(
+        DocumentMeta {
+            title: "${cdoc.meta.title} — eddacraft Docs",
+            description: cdoc.meta.description.clone(),
+            route: cdoc.meta.path.clone(),
+            cohort_wasm_url: "",
+            include_json_ld: true,
+        },
+        move body,
+    )
+}
+
+pub fn render_not_found_page(theme: Theme) -> edda_dom.Document {
+    let diag = edda_dom.section(
+        [edda_dom.attr("class", theme.hero_cls)],
+        [
+            edda_dom.span([edda_dom.attr("class", theme.badge_anvil_cls)], [edda_dom.text("HTTP 404 // ROUTE_NOT_MAPPED")]),
+            edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("Requested Route Outside Verified Manifest.")]),
+            edda_dom.p(
+                [edda_dom.attr("class", "hero-lead")],
+                [edda_dom.text("The requested path does not match any static document or Edge route in /_edda/routes.json. Zero client scripts were executed.")],
+            ),
+            edda_dom.div(
+                [edda_dom.attr("class", "cta-row")],
+                [
+                    edda_dom.a([edda_dom.attr("class", "btn-primary"), edda_dom.attr("href", "/")], [edda_dom.text("Return to Overview")]),
+                    edda_dom.a([edda_dom.attr("class", "btn-secondary"), edda_dom.attr("href", "/docs")], [edda_dom.text("Browse Documentation")]),
+                    edda_dom.a([edda_dom.attr("class", "btn-secondary"), edda_dom.attr("href", "/playground")], [edda_dom.text("Try two WASM islands")]),
+                ],
+            ),
+        ],
+    )
+
+    let body = render_shell(
+        theme,
+        "/404.html",
+        "TIER 0 · 0 B JS / 0 B WASM",
+        move diag,
+    )
+    wrap_document(
+        DocumentMeta {
+            title: "404 Not Found — eddacraft",
+            description: "This page could not be found. Return to the edda-web guides or try the interactive examples.",
+            route: "/404.html",
+            cohort_wasm_url: "",
+            include_json_ld: true,
+        },
+        move body,
+    )
+}
+
+priv fn copy_command(id: str, label: str) -> edda_dom.Node {
+    edda_dom.fragment([
+        edda_dom.button_action(
+            [edda_dom.attr("class", "copy-btn"), edda_dom.attr("data-edda-feedback", "${id}-feedback")],
+            .CopyText { target_selector: "#${id}" },
+            [edda_dom.text(label)],
+        ),
+        edda_dom.p(
+            [edda_dom.attr("role", "status"), edda_dom.attr("id", "${id}-feedback")],
+            [],
+        ),
+    ])
+}
+
+pub fn render_cli_page(theme: Theme) -> edda_dom.Document {
+    let intro = edda_dom.section(
+        [edda_dom.attr("class", theme.hero_cls)],
+        [
+            edda_dom.span([edda_dom.attr("class", "eyebrow")], [edda_dom.text("TIER 1 INTERACTIVE // /_edda/dom.min.js")]),
+            edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("Build and deploy edda-web")]),
+            edda_dom.p(
+                [edda_dom.attr("class", "hero-lead")],
+                [edda_dom.text("Run the starter in a new directory with edda-web on your path. Use the next tabs to build the showcase and inspect deployment commands.")],
+            ),
+        ],
+    )
+
+    let tabs_bar = edda_dom.div(
+        [edda_dom.attr("class", "cta-row"), edda_dom.attr("role", "tablist"), edda_dom.attr("aria-label", "Onboarding workflows")],
+        [
+            edda_dom.button_action(
+                [
+                    edda_dom.attr("class", "tab-btn"),
+                    edda_dom.attr("role", "tab"),
+                    edda_dom.attr("id", "setup-tab-0"),
+                    edda_dom.attr("aria-controls", "setup-panel-0"),
+                    edda_dom.attr("tabindex", "0"),
+                    edda_dom.attr("aria-selected", "true"),
+                    edda_dom.attr("data-active", "true"),
+                ],
+                .SwitchTab { group: "setup", index: 0u32 },
+                [edda_dom.text("01 · New site")],
+            ),
+            edda_dom.button_action(
+                [
+                    edda_dom.attr("class", "tab-btn"),
+                    edda_dom.attr("role", "tab"),
+                    edda_dom.attr("id", "setup-tab-1"),
+                    edda_dom.attr("aria-controls", "setup-panel-1"),
+                    edda_dom.attr("tabindex", "-1"),
+                    edda_dom.attr("aria-selected", "false"),
+                ],
+                .SwitchTab { group: "setup", index: 1u32 },
+                [edda_dom.text("02 · edda-web CLI")],
+            ),
+            edda_dom.button_action(
+                [
+                    edda_dom.attr("class", "tab-btn"),
+                    edda_dom.attr("role", "tab"),
+                    edda_dom.attr("id", "setup-tab-2"),
+                    edda_dom.attr("aria-controls", "setup-panel-2"),
+                    edda_dom.attr("tabindex", "-1"),
+                    edda_dom.attr("aria-selected", "false"),
+                ],
+                .SwitchTab { group: "setup", index: 2u32 },
+                [edda_dom.text("03 · Cloudflare Workers Deploy")],
+            ),
+        ],
+    )
+
+    let panel_0 = edda_dom.div(
+        [
+            edda_dom.attr("class", theme.card_cls),
+            edda_dom.attr("style", "margin-top: 16px;"),
+            edda_dom.attr("role", "tabpanel"),
+            edda_dom.attr("id", "setup-panel-0"),
+            edda_dom.attr("aria-labelledby", "setup-tab-0"),
+            edda_dom.attr("tabindex", "0"),
+            edda_dom.attr("data-edda-panel", "setup"),
+            edda_dom.attr("data-edda-panel-idx", "0"),
+        ],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("STEP 01 // STARTER")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Create a local project")]),
+            edda_dom.pre(
+                [edda_dom.attr("id", "cmd-starter")],
+                [edda_dom.code_el([], [edda_dom.text("edda-web new field-guide\ncd field-guide\nedda-web dev")])],
+            ),
+            copy_command("cmd-starter", "Copy starter commands"),
+        ],
+    )
+
+    let panel_1 = edda_dom.div(
+        [
+            edda_dom.attr("class", theme.card_cls),
+            edda_dom.attr("style", "margin-top: 16px;"),
+            edda_dom.attr("role", "tabpanel"),
+            edda_dom.attr("id", "setup-panel-1"),
+            edda_dom.attr("aria-labelledby", "setup-tab-1"),
+            edda_dom.attr("tabindex", "0"),
+            edda_dom.attr("data-edda-panel", "setup"),
+            edda_dom.attr("data-edda-panel-idx", "1"),
+            edda_dom.attr("hidden", ""),
+        ],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("STEP 02 // DETERMINISTIC SSG & BYTE-BUDGET VERIFICATION")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Build and verify the edda-web showcase")]),
+            edda_dom.p([], [edda_dom.text("Run from the framework checkout with Blood 0.0.28, Clang, wasm-ld and Brotli installed. The build writes dist/ and replaces wrangler.toml.")]),
+            edda_dom.pre(
+                [edda_dom.attr("id", "cmd-edda-build")],
+                [edda_dom.code_el([], [edda_dom.text("blood pkg fetch\nblood build -o target/edda-web\n./target/edda-web build --target cloudflare --out-dir dist\n./target/edda-web verify")])],
+            ),
+            copy_command("cmd-edda-build", "Copy edda-web Build Commands"),
+        ],
+    )
+
+    let panel_2 = edda_dom.div(
+        [
+            edda_dom.attr("class", theme.card_cls),
+            edda_dom.attr("style", "margin-top: 16px;"),
+            edda_dom.attr("role", "tabpanel"),
+            edda_dom.attr("id", "setup-panel-2"),
+            edda_dom.attr("aria-labelledby", "setup-tab-2"),
+            edda_dom.attr("tabindex", "0"),
+            edda_dom.attr("data-edda-panel", "setup"),
+            edda_dom.attr("data-edda-panel-idx", "2"),
+            edda_dom.attr("hidden", ""),
+        ],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("STEP 03 // CLOUDFLARE WORKERS EDGE WASM DEPLOY")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Ship Static Assets + Freestanding Edge WASM32")]),
+            edda_dom.p([], [edda_dom.text("Deploy only to an approved Cloudflare account. Check the Worker name, routes and KV binding in the generated configuration first.")]),
+            edda_dom.pre(
+                [edda_dom.attr("id", "cmd-wrangler")],
+                [edda_dom.code_el([], [edda_dom.text("npx wrangler deploy --config wrangler.toml")])],
+            ),
+            copy_command("cmd-wrangler", "Copy Cloudflare Deploy Command"),
+        ],
+    )
+
+    let tabs_section = edda_dom.section(
+        [edda_dom.attr("class", "section-block")],
+        [move tabs_bar, move panel_0, move panel_1, move panel_2],
+    )
+
+    let faq_section = edda_dom.section(
+        [edda_dom.attr("class", "section-block")],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("TROUBLESHOOTING // FREESTANDING WASM32 LINKER")]),
+            edda_dom.div(
+                [edda_dom.attr("style", "margin-top: 10px;")],
+                [
+                    edda_dom.button_action(
+                        [
+                            edda_dom.attr("class", "drawer-btn"),
+                            edda_dom.attr("aria-expanded", "false"),
+                            edda_dom.attr("aria-controls", "faq-wasm-ld"),
+                        ],
+                        .ToggleAttr { target_id: "faq-wasm-ld", attr: "hidden" },
+                        [edda_dom.text("Toggle Troubleshooting: Configuring BLOOD_WASM_LD for wasm32-unknown --opt z")],
+                    ),
+                ],
+            ),
+            edda_dom.div(
+                [
+                    edda_dom.attr("id", "faq-wasm-ld"),
+                    edda_dom.attr("class", theme.card_cls),
+                    edda_dom.attr("style", "margin-top: 12px;"),
+                    edda_dom.attr("hidden", ""),
+                ],
+                [
+                    edda_dom.p([], [edda_dom.text("Use LLVM 22. If wasm-ld is outside PATH, set BLOOD_WASM_LD to its absolute path. This example builds the showcase islands from the framework root.")]),
+                    edda_dom.pre(
+                        [],
+                        [edda_dom.code_el([], [edda_dom.text("blood build eddacraft_islands.island_root --emit cdylib --target wasm32-unknown --opt z --lto full -o target/island_cohort.wasm")])],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    let body = render_shell(
+        theme,
+        "/cli",
+        "TIER 1 · DOM ACTIONS",
+        edda_dom.fragment([move intro, move tabs_section, move faq_section]),
+    )
+    wrap_document(
+        DocumentMeta {
+            title: "Build and deploy edda-web — eddacraft",
+            description: "Create a site, run edda-web static builds, and deploy Edge WASM Workers to Cloudflare.",
+            route: "/cli",
+            cohort_wasm_url: "",
+            include_json_ld: true,
+        },
+        move body,
+    )
+}
+
+pub fn render_playground_page(theme: Theme) -> edda_dom.Document {
+    let policy_ssr = anvil_policy_eval_view(anvil_policy_eval_init("{}"))
+    let receipt_ssr = anvil_receipt_inspector_view(anvil_receipt_inspector_init("{}"))
+
+    let island_1 = edda_island.mount_island(
+        "anvil_policy_eval",
+        "island_policy_eval",
+        "{}",
+        .Load,
+        policy_ssr,
+    )
+    let island_2 = edda_island.mount_island(
+        "anvil_receipt_inspector",
+        "island_receipt_inspector",
+        "{}",
+        .Visible,
+        receipt_ssr,
+    )
+
+    let intro = edda_dom.section(
+        [edda_dom.attr("class", theme.hero_cls)],
+        [
+            edda_dom.span([edda_dom.attr("class", "eyebrow")], [edda_dom.text("TIER 2 COALESCED WASM32 // 2 ISLANDS -> 1 FREESTANDING .WASM COHORT")]),
+            edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("anvil Policy & GATT-006 Attestation Playground")]),
+            edda_dom.p(
+                [edda_dom.attr("class", "hero-lead")],
+                [edda_dom.text("Both interactive Blood islands below hydrate in-place via OP_ADOPT_SSR and share a single coalesced freestanding wasm32-unknown binary.")],
+            ),
+        ],
+    )
+
+    let islands_grid = edda_dom.div(
+        [edda_dom.attr("class", "grid-2")],
+        [
+            edda_dom.div([edda_dom.attr("class", theme.card_cls)], [move island_1]),
+            edda_dom.div([edda_dom.attr("class", theme.card_cls)], [move island_2]),
+        ],
+    )
+
+    let api_parity_note = edda_dom.section(
+        [edda_dom.attr("class", "section-block")],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("CLIENT / EDGE ENGINE PARITY")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Shared Pure Blood Policy Engine Across Client WASM & Edge API")]),
+            edda_dom.p(
+                [],
+                [
+                    edda_dom.text("The exact evaluate_policy function compiled into this page's client cohort WASM also powers "),
+                    edda_dom.code_el([], [edda_dom.text("POST /api/evaluate")]),
+                    edda_dom.text(" on Cloudflare Workers, persisting aggregate decision counters into "),
+                    edda_dom.code_el([], [edda_dom.text("EdgeKv")]),
+                    edda_dom.text(" visible on "),
+                    edda_dom.a([edda_dom.attr("href", "/status")], [edda_dom.text("/status")]),
+                    edda_dom.text("."),
+                ],
+            ),
+        ],
+    )
+
+    let body = render_shell(
+        theme,
+        "/playground",
+        "TIER 2 · COALESCED WASM32",
+        edda_dom.fragment([move intro, move islands_grid, move api_parity_note]),
+    )
+
+    let refs = edda_dom.collect_islands(body)
+    let cohorts = edda_island.plan_cohorts([("/playground", move refs)])
+    let cohort_url = edda_island.cohort_for_route(cohorts, "/playground") ?? "/_edda/islands/main.wasm"
+
+    wrap_document(
+        DocumentMeta {
+            title: "Interactive anvil Policy & Attestation Playground — eddacraft",
+            description: "Interactive Tier 2 WASM32 playground coalescing the anvil Pre-Write Policy Evaluator and GATT-006 Graph Attestation Receipt Inspector.",
+            route: "/playground",
+            cohort_wasm_url: cohort_url,
+            include_json_ld: true,
+        },
+        move body,
+    )
+}
+
+pub struct EdgeStatusViewData {
+    pub edge_region: str
+    pub kv_status: str
+    pub eval_count: u64
+    pub last_decision: str
+    pub last_rule: str
+    pub static_page_count: u64
+    pub content_doc_count: u64
+}
+
+pub fn render_edge_status_page(
+    theme: Theme,
+    data: EdgeStatusViewData,
+) -> edda_dom.Document {
+    let hero = edda_dom.section(
+        [edda_dom.attr("class", theme.hero_cls)],
+        [
+            edda_dom.span([edda_dom.attr("class", "eyebrow")], [edda_dom.text("DYNAMIC EDGE WASM SSR // TIER 0 · 0 B CLIENT JS")]),
+            edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("Edge Telemetry & Pre-Write Decision Ledger")]),
+            edda_dom.p(
+                [edda_dom.attr("class", "hero-lead")],
+                [edda_dom.text("Server-rendered on demand inside freestanding wasm32-unknown using typed EdgeEnv and EdgeKv service layers.")],
+            ),
+        ],
+    )
+
+    let ledger_table = edda_dom.section(
+        [edda_dom.attr("class", "section-block")],
+        [
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("LIVE WORKER TELEMETRY")]),
+            scrollable_table(
+                [
+                    edda_dom.thead(
+                        [],
+                        [
+                            edda_dom.tr(
+                                [],
+                                [
+                                    edda_dom.th([], [edda_dom.text("Telemetry Field")]),
+                                    edda_dom.th([], [edda_dom.text("Live Value")]),
+                                    edda_dom.th([], [edda_dom.text("Source Capability Layer")]),
+                                ],
+                            ),
+                        ],
+                    ),
+                    edda_dom.tbody(
+                        [],
+                        [
+                            edda_dom.tr([], [
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("edge_region")])]),
+                                edda_dom.td([], [edda_dom.text(data.edge_region)]),
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("edda_edge.EdgeEnv.var(\"EDDA_REGION\")")])]),
+                            ]),
+                            edda_dom.tr([], [
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("kv_health")])]),
+                                edda_dom.td([], [edda_dom.text(data.kv_status)]),
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("edda_edge.EdgeKv.get(\"health:override\")")])]),
+                            ]),
+                            edda_dom.tr([], [
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("eval:count")])]),
+                                edda_dom.td([], [edda_dom.text("${data.eval_count}")]),
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("edda_edge.EdgeKv.get(\"eval:count\")")])]),
+                            ]),
+                            edda_dom.tr([], [
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("eval:last_decision")])]),
+                                edda_dom.td([], [edda_dom.text(data.last_decision)]),
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("edda_edge.EdgeKv.get(\"eval:last_decision\")")])]),
+                            ]),
+                            edda_dom.tr([], [
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("eval:last_rule")])]),
+                                edda_dom.td([], [edda_dom.text(data.last_rule)]),
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("edda_edge.EdgeKv.get(\"eval:last_rule\")")])]),
+                            ]),
+                            edda_dom.tr([], [
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("bundle:verified_routes")])]),
+                                edda_dom.td([], [edda_dom.text("${data.static_page_count} static / ${data.content_doc_count} docs")]),
+                                edda_dom.td([], [edda_dom.code_el([], [edda_dom.text("eddacraft_public.build_site_bundle()")])]),
+                            ]),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    let body = render_shell(
+        theme,
+        "/status",
+        "TIER 0 · 0 B JS / 0 B WASM",
+        edda_dom.fragment([move hero, move ledger_table]),
+    )
+    wrap_document(
+        DocumentMeta {
+            title: "Edge Telemetry & Decision Ledger — eddacraft",
+            description: "Live freestanding wasm32-unknown Edge SSR telemetry and persisted anvil policy evaluation ledger backed by EdgeKv and EdgeEnv.",
+            route: "/status",
+            cohort_wasm_url: "",
+            include_json_ld: false,
+        },
+        move body,
+    )
+}

@@ -1,0 +1,802 @@
+namespace edda_island
+
+@derive(Eq, Show)
+priv struct PolicyEvalState {
+    priv query: str
+    priv strict: bool
+    priv verdict: str
+    priv eval_count: u32
+    priv notes: Vec<str>
+    priv highlight_code: bool
+}
+
+@derive(Eq, Show)
+priv enum PolicyEvalMsg {
+    SetQuery
+    ToggleStrict
+    Evaluate
+    SelectPreset(str)
+    ClearNotes
+    ToggleTag
+}
+
+@derive(Copy, Eq, Show)
+priv struct ReceiptState {
+    priv seq: u32
+}
+
+@derive(Copy, Eq, Show)
+priv enum ReceiptMsg {
+    NextReceipt
+}
+
+priv enum TestCohortSlot {
+    PolicyEval(IslandHost<PolicyEvalState, PolicyEvalMsg>)
+    ReceiptView(IslandHost<ReceiptState, ReceiptMsg>)
+}
+
+priv fn policy_eval_init() -> PolicyEvalState {
+    PolicyEvalState {
+        query: "write pkg/app.blood",
+        strict: false,
+        verdict: "PENDING",
+        eval_count: 0u32,
+        notes: ["rule:pack.default"],
+        highlight_code: false,
+    }
+}
+
+priv fn policy_eval_update(mut s: PolicyEvalState, move msg: PolicyEvalMsg, payload: str) {
+    match msg {
+        .SetQuery => {
+            s.query = payload.clone()
+        },
+        .ToggleStrict => {
+            s.strict = !s.strict
+        },
+        .Evaluate => {
+            s.eval_count += 1u32
+            if s.strict && s.query.contains("secret") {
+                s.verdict = "BLOCK"
+                s.notes.push("blocked:secret_detected")
+            } else {
+                s.verdict = "ALLOW"
+                s.notes.push("receipt:#${s.eval_count}")
+            }
+        },
+        .SelectPreset(preset_name) => {
+            s.query = preset_name.clone()
+        },
+        .ClearNotes => {
+            s.notes.clear()
+        },
+        .ToggleTag => {
+            s.highlight_code = !s.highlight_code
+        },
+    }
+}
+
+priv fn policy_eval_view(s: PolicyEvalState) -> View<PolicyEvalMsg> {
+    let v = View.new<PolicyEvalMsg>()
+    v.div({ mut v =>
+        v.id("policy-root")
+        if s.verdict == "BLOCK" {
+            v.class("ed_eval is_blocked")
+            v.attr("data-verdict", "block")
+        } else {
+            v.class("ed_eval")
+        }
+        v.h3({ mut v =>
+            v.text("Anvil Policy Evaluator")
+        })
+        v.form({ mut v =>
+            v.on_submit(.Evaluate)
+            v.label({ mut v =>
+                v.for_attr("policy-query")
+                v.text("Proposed action")
+            })
+            v.input({ mut v =>
+                v.id("policy-query")
+                v.type_attr("text")
+                v.placeholder("Enter proposed file operation")
+                v.aria_label("Policy input")
+                v.value_prop(s.query)
+                v.on_input(.SetQuery)
+                v.on_keydown(.SelectPreset("preset_1"))
+            })
+            v.input({ mut v =>
+                v.id("policy-strict")
+                v.type_attr("checkbox")
+                v.checked_prop(s.strict)
+                v.on_change(.ToggleStrict)
+            })
+            v.button({ mut v =>
+                v.id("eval-btn")
+                v.type_attr("button")
+                v.on_click(.Evaluate)
+                v.text("Evaluate (${s.eval_count})")
+            })
+        })
+        v.p({ mut v =>
+            v.class("verdict-line")
+            v.text("Verdict: ${s.verdict}")
+        })
+        v.ul({ mut v =>
+            for i in 0..s.notes.len() {
+                let item = s.notes[i]
+                v.li({ mut v =>
+                    v.text(item)
+                })
+            }
+        })
+        if s.highlight_code {
+            v.code_el({ mut v =>
+                v.text(s.verdict)
+            })
+        } else {
+            v.span({ mut v =>
+                v.text(s.verdict)
+            })
+        }
+    })
+    move v
+}
+
+priv fn has_clear_children_op(ops: [DecodedOp]) -> bool {
+    for i in 0..ops.len() {
+        if ops[i] is .ClearChildren { .. } {
+            return true
+        }
+    }
+    false
+}
+
+priv fn count_adopt_ops(ops: [DecodedOp]) -> u32 {
+    let count: u32 = 0u32
+    for i in 0..ops.len() {
+        if ops[i] is .AdoptSsr { .. } {
+            count += 1u32
+        }
+    }
+    count
+}
+
+priv fn count_bind_ops(ops: [DecodedOp]) -> u32 {
+    let count: u32 = 0u32
+    for i in 0..ops.len() {
+        if ops[i] is .BindEvent { .. } {
+            count += 1u32
+        }
+    }
+    count
+}
+
+test "edop v1 header and all 12 opcodes round-trip deterministically" {
+    let buf = OpBuf.new()
+    assert buf.is_empty()
+
+    buf.create_el(1u32, "div")
+    buf.create_text(2u32, "Nordic Terminal")
+    buf.set_text(2u32, "Decision: ALLOW")
+    buf.set_attr(1u32, "class", "ed_panel active")
+    buf.remove_attr(1u32, "data-stale")
+    buf.append(ROOT_NODE_ID, 1u32)
+    buf.remove(99u32)
+    buf.bind_event(1u32, EVENT_CLICK, 0u32)
+    buf.bind_event(1u32, EVENT_INPUT, 1u32)
+    buf.bind_event(1u32, EVENT_CHANGE, 2u32)
+    buf.bind_event(1u32, EVENT_SUBMIT, 3u32)
+    buf.bind_event(1u32, EVENT_KEYDOWN, 4u32)
+    buf.clear_children(ROOT_NODE_ID)
+    buf.set_prop_value(3u32, "allow write pkg/edda_island")
+    buf.set_prop_checked(4u32, true)
+    buf.set_prop_checked(4u32, false)
+    buf.adopt_ssr(5u32, 0u32)
+
+    assert buf.op_count == 17u32
+    let frame = buf.finish_bytes()
+    assert frame.len() == buf.encoded_len()
+    assert frame[0u64] == 0x45u8
+    assert frame[1u64] == 0x44u8
+    assert frame[2u64] == 0x4Fu8
+    assert frame[3u64] == 0x50u8
+    assert frame[4u64] == 1u8
+    assert frame[5u64] == 17u8
+    assert frame[6u64] == 0u8
+    assert frame[7u64] == 0u8
+    assert frame[8u64] == 0u8
+
+    let scratch = std.Vec.zeroed_u8(frame.len())
+    let written = buf.write_into(mut scratch)
+    assert written.to_u64() == frame.len()
+    assert std.bytes.eq(scratch, frame)
+
+    let decoded = decode_ops(frame)?
+    assert decoded.len() == 17u64
+    assert decoded[0u64] == DecodedOp.CreateEl { node_id: 1u32, tag: "div" }
+    assert decoded[1u64] == DecodedOp.CreateText { node_id: 2u32, text: "Nordic Terminal" }
+    assert decoded[2u64] == DecodedOp.SetText { node_id: 2u32, text: "Decision: ALLOW" }
+    assert decoded[3u64] == DecodedOp.SetAttr { node_id: 1u32, key: "class", val: "ed_panel active" }
+    assert decoded[4u64] == DecodedOp.RemoveAttr { node_id: 1u32, key: "data-stale" }
+    assert decoded[5u64] == DecodedOp.Append { parent_id: ROOT_NODE_ID, child_id: 1u32 }
+    assert decoded[6u64] == DecodedOp.Remove { node_id: 99u32 }
+    assert decoded[7u64] == DecodedOp.BindEvent { node_id: 1u32, event_kind: EVENT_CLICK, slot: 0u32 }
+    assert decoded[8u64] == DecodedOp.BindEvent { node_id: 1u32, event_kind: EVENT_INPUT, slot: 1u32 }
+    assert decoded[9u64] == DecodedOp.BindEvent { node_id: 1u32, event_kind: EVENT_CHANGE, slot: 2u32 }
+    assert decoded[10u64] == DecodedOp.BindEvent { node_id: 1u32, event_kind: EVENT_SUBMIT, slot: 3u32 }
+    assert decoded[11u64] == DecodedOp.BindEvent { node_id: 1u32, event_kind: EVENT_KEYDOWN, slot: 4u32 }
+    assert decoded[12u64] == DecodedOp.ClearChildren { node_id: ROOT_NODE_ID }
+    assert decoded[13u64] == DecodedOp.SetPropValue { node_id: 3u32, val: "allow write pkg/edda_island" }
+    assert decoded[14u64] == DecodedOp.SetPropChecked { node_id: 4u32, checked: true }
+    assert decoded[15u64] == DecodedOp.SetPropChecked { node_id: 4u32, checked: false }
+    assert decoded[16u64] == DecodedOp.AdoptSsr { node_id: 5u32, edda_idx: 0u32 }
+}
+
+test "edop v1 decode_ops rejects malformed headers, opcodes, and trailing bytes" {
+    let short_hdr: [u8; 4] = [0x45u8, 0x44u8, 0x4Fu8, 0x50u8]
+    let r_short = try decode_ops(short_hdr)
+    assert r_short == .Err(DecodeError.TruncatedHeader { actual_len: 4u64 })
+
+    let bad_magic: [u8; 9] = [0x42u8, 0x57u8, 0x4Fu8, 0x50u8, 1u8, 0u8, 0u8, 0u8, 0u8]
+    let r_magic = try decode_ops(bad_magic)
+    assert r_magic == .Err(DecodeError.BadMagic)
+
+    let bad_ver: [u8; 9] = [0x45u8, 0x44u8, 0x4Fu8, 0x50u8, 2u8, 0u8, 0u8, 0u8, 0u8]
+    let r_ver = try decode_ops(bad_ver)
+    assert r_ver == .Err(DecodeError.UnsupportedVersion { version: 2u8 })
+
+    let trailing: [u8; 10] = [0x45u8, 0x44u8, 0x4Fu8, 0x50u8, 1u8, 0u8, 0u8, 0u8, 0u8, 0xFFu8]
+    let r_trail = try decode_ops(trailing)
+    assert r_trail == .Err(DecodeError.TrailingBytes { remaining: 1u64 })
+
+    let bad_op: [u8; 10] = [0x45u8, 0x44u8, 0x4Fu8, 0x50u8, 1u8, 1u8, 0u8, 0u8, 0u8, 99u8]
+    let r_op = try decode_ops(bad_op)
+    assert r_op == .Err(DecodeError.UnknownOpcode { opcode: 99u8, at: 9u64 })
+
+    let bad_bool: [u8; 15] = [
+        0x45u8, 0x44u8, 0x4Fu8, 0x50u8, 1u8,
+        1u8, 0u8, 0u8, 0u8,
+        OP_SET_PROP_CHECKED,
+        1u8, 0u8, 0u8, 0u8,
+        2u8,
+    ]
+    let r_bool = try decode_ops(bad_bool)
+    assert r_bool == .Err(DecodeError.InvalidBoolByte { value: 2u8, at: 14u64 })
+}
+
+test "ssr html and mount_island emit sequential data-ei markers and html escaping" {
+    let v = View.new<ReceiptMsg>()
+    v.div({ mut v =>
+        v.class("panel")
+        v.h4({ mut v =>
+            v.text("Title <1>")
+        })
+        v.select({ mut v =>
+            v.option({ mut v =>
+                v.attr("value", "a")
+                v.text("Alpha")
+            })
+        })
+        v.textarea({ mut v =>
+            v.value_prop("line 1 & line 2")
+        })
+        v.pre({ mut v =>
+            v.code_el({ mut v =>
+                v.text("allow = true")
+            })
+        })
+        v.input({ mut v =>
+            v.type_attr("checkbox")
+            v.checked_prop(true)
+        })
+    })
+
+    let ssr_html = render_ssr_html(v)
+    assert ssr_html.contains("<div data-ei=\"0\" class=\"panel\">")
+    assert ssr_html.contains("<h4 data-ei=\"1\">Title &lt;1&gt;</h4>")
+    assert ssr_html.contains("<select data-ei=\"2\"><option data-ei=\"3\" value=\"a\">Alpha</option></select>")
+    assert ssr_html.contains("<textarea data-ei=\"4\">line 1 &amp; line 2</textarea>")
+    assert ssr_html.contains("<pre data-ei=\"5\"><code data-ei=\"6\">allow = true</code></pre>")
+    assert ssr_html.contains("<input data-ei=\"7\" type=\"checkbox\" checked=\"\">")
+    assert !ssr_html.contains("</input>")
+
+    let mounted = mount_island("receipt_view", "rcpt_main", "{\"seq\":1}", .Visible, v)
+    assert edda_dom.compute_tier(mounted) == .Tier2
+    let refs = edda_dom.collect_islands(mounted)
+    assert refs.len() == 1u64
+    assert refs[0u64].module_name == "receipt_view"
+    assert refs[0u64].island_id == "rcpt_main"
+}
+
+test "hydrate adopts ssr nodes in-place without OP_CLEAR_CHILDREN" {
+    let initial = policy_eval_init()
+    let ssr_view = policy_eval_view(initial)
+    let ssr_html = render_ssr_html(ssr_view)
+    assert ssr_html.contains("data-ei=\"0\"")
+    assert ssr_html.contains("data-ei=\"10\"")
+
+    let host = IslandHost.new<PolicyEvalState, PolicyEvalMsg>(policy_eval_init())
+    let out: [u8; 512] = [0u8; 512]
+    let hydrate_view = policy_eval_view(host.state)
+    let n = host.hydrate(move hydrate_view, mut out)
+    assert n > 9u32
+    assert n <= 512u32
+
+    let ops = decode_ops(out[0u64..n.to_u64()])?
+    assert !has_clear_children_op(ops)
+    assert count_adopt_ops(ops) == 11u32
+    assert count_bind_ops(ops) == 5u32
+    assert ops[0u64] == DecodedOp.AdoptSsr { node_id: 1u32, edda_idx: 0u32 }
+}
+
+test "full interactive island state cycle: hydrate, input/click diffs, and small buffer flush retry" {
+    let host = IslandHost.new<PolicyEvalState, PolicyEvalMsg>(policy_eval_init())
+    let buf: [u8; 1024] = [0u8; 1024]
+    let initial_view = policy_eval_view(host.state)
+    let hlen = host.hydrate(move initial_view, mut buf)
+    let hops = decode_ops(buf[0u64..hlen.to_u64()])?
+    assert !has_clear_children_op(hops)
+
+    // Slot 0 = form submit, Slot 1 = input on_input, Slot 2 = input on_keydown, Slot 3 = checkbox on_change, Slot 4 = button on_click.
+    assert host.binding_at(1u32) == .Some((PolicyEvalMsg.SetQuery, EVENT_INPUT))
+    assert host.binding_at(3u32) == .Some((PolicyEvalMsg.ToggleStrict, EVENT_CHANGE))
+    assert host.binding_at(4u32) == .Some((PolicyEvalMsg.Evaluate, EVENT_CLICK))
+    assert host.binding_at(99u32) == .None
+
+    // 1. Dispatch input change -> incremental OP_SET_PROP_VALUE.
+    let .Some((in_msg, _in_kind)) = host.binding_at(1u32) else {
+        assert false
+        return
+    }
+    policy_eval_update(mut host.state, move in_msg, "write secret.key")
+    let v_after_input = policy_eval_view(host.state)
+    let ilen = host.update(move v_after_input, mut buf)
+    let iops = decode_ops(buf[0u64..ilen.to_u64()])?
+    assert iops.len() == 1u64
+    assert iops[0u64] == DecodedOp.SetPropValue { node_id: 5u32, val: "write secret.key" }
+
+    // 2. Dispatch checkbox toggle -> incremental OP_SET_PROP_CHECKED.
+    let .Some((chk_msg, _chk_kind)) = host.binding_at(3u32) else {
+        assert false
+        return
+    }
+    policy_eval_update(mut host.state, move chk_msg, "true")
+    let v_after_chk = policy_eval_view(host.state)
+    let clen = host.update(move v_after_chk, mut buf)
+    let cops = decode_ops(buf[0u64..clen.to_u64()])?
+    assert cops.len() == 1u64
+    assert cops[0u64] == DecodedOp.SetPropChecked { node_id: 6u32, checked: true }
+
+    // 3. Dispatch click with a deliberately tiny 6-byte output buffer -> verify overflow + retry-safe `flush`.
+    let .Some((click_msg, _click_kind)) = host.binding_at(4u32) else {
+        assert false
+        return
+    }
+    policy_eval_update(mut host.state, move click_msg, "")
+    assert host.state.eval_count == 1u32
+    let tiny_out: [u8; 6] = [0u8; 6]
+    let v_after_eval = policy_eval_view(host.state)
+    let needed = host.update(move v_after_eval, mut tiny_out)
+    assert needed > 6u32
+    assert tiny_out[0u64] == 0u8
+    assert tiny_out[5u64] == 0u8
+
+    let grown = std.Vec.zeroed_u8(needed.to_u64())
+    let flushed = host.flush(mut grown)
+    assert flushed == needed
+    assert host.state.eval_count == 1u32
+
+    let eops = decode_ops(grown)?
+    assert !has_clear_children_op(eops)
+    assert eops.contains(DecodedOp.SetAttr { node_id: 1u32, key: "class", val: "ed_eval is_blocked" })
+    assert eops.contains(DecodedOp.SetAttr { node_id: 1u32, key: "data-verdict", val: "block" })
+    assert eops.contains(DecodedOp.SetText { node_id: 7u32, text: "Evaluate (1)" })
+    assert eops.contains(DecodedOp.SetText { node_id: 8u32, text: "Verdict: BLOCK" })
+    assert eops.contains(DecodedOp.SetText { node_id: 11u32, text: "BLOCK" })
+}
+
+test "mount, list removal, tag replacement, and std.hot CohortSlot boxing" {
+    let host = IslandHost.new<PolicyEvalState, PolicyEvalMsg>(policy_eval_init())
+    let handle = std.hot.box_new<TestCohortSlot>(TestCohortSlot.PolicyEval(move host))
+    assert handle != 0u64
+
+    let out: [u8; 1024] = [0u8; 1024]
+    let .Some(slot0) = std.hot.try_box_take<TestCohortSlot>(handle) else {
+        assert false
+        return
+    }
+    match move slot0 {
+        .PolicyEval(h) => {
+            let v0 = policy_eval_view(h.state)
+            let mlen = h.mount(move v0, mut out)
+            let mops = decode_ops(out[0u64..mlen.to_u64()])?
+            assert mops[0u64] == DecodedOp.ClearChildren { node_id: ROOT_NODE_ID }
+
+            // Clear notes (`OP_REMOVE`) and swap trailing `<span>` -> `<code>` (`OP_REMOVE` + `OP_CREATE_EL` + `OP_APPEND`).
+            policy_eval_update(mut h.state, .ClearNotes, "")
+            policy_eval_update(mut h.state, .ToggleTag, "")
+            let v1 = policy_eval_view(h.state)
+            let ulen = h.update(move v1, mut out)
+            let uops = decode_ops(out[0u64..ulen.to_u64()])?
+            let saw_code_create = for i in 0..uops.len() {
+                if uops[i] is .CreateEl { tag, .. } {
+                    if tag == "code" {
+                        break true
+                    }
+                }
+            } else {
+                false
+            }
+            let saw_remove = for i in 0..uops.len() {
+                if uops[i] is .Remove { .. } {
+                    break true
+                }
+            } else {
+                false
+            }
+            assert saw_code_create
+            assert saw_remove
+            let _ = std.hot.try_box_put<TestCohortSlot>(handle, TestCohortSlot.PolicyEval(move h))
+        },
+        .ReceiptView(rh) => {
+            let _ = std.hot.try_box_put<TestCohortSlot>(handle, TestCohortSlot.ReceiptView(move rh))
+            assert false
+        },
+    }
+
+    assert std.hot.try_box_drop<TestCohortSlot>(handle)
+    assert !std.hot.try_box_drop<TestCohortSlot>(handle)
+}
+
+test "cohort planner deduplicates routes sharing island sets and hashes long cohort ids" {
+    let play_refs: Vec<edda_dom.IslandRef> = [
+        edda_dom.IslandRef { module_name: "receipt_view", island_id: "rcpt_1", props_json: "{}", trigger: .Visible },
+        edda_dom.IslandRef { module_name: "policy_eval", island_id: "eval_1", props_json: "{}", trigger: .Load },
+        edda_dom.IslandRef { module_name: "policy_eval", island_id: "eval_2", props_json: "{}", trigger: .Idle },
+    ]
+    let docs_refs: Vec<edda_dom.IslandRef> = [
+        edda_dom.IslandRef { module_name: "policy_eval", island_id: "eval_doc", props_json: "{}", trigger: .Visible },
+        edda_dom.IslandRef { module_name: "receipt_view", island_id: "rcpt_doc", props_json: "{}", trigger: .Interact },
+    ]
+    let pricing_refs: Vec<edda_dom.IslandRef> = [
+        edda_dom.IslandRef { module_name: "cost_estimator", island_id: "cost_1", props_json: "{}", trigger: .Visible },
+    ]
+    let about_refs: Vec<edda_dom.IslandRef> = []
+
+    let route_islands: Vec<(str, Vec<edda_dom.IslandRef>)> = [
+        ("/playground", move play_refs),
+        ("/docs/policy", move docs_refs),
+        ("/pricing", move pricing_refs),
+        ("/about", move about_refs),
+    ]
+    let cohorts = plan_cohorts(route_islands)
+    assert cohorts.len() == 2u64
+
+    assert cohorts[0u64].cohort_id == "policy_eval_receipt_view"
+    assert cohorts[0u64].wasm_url == "/_edda/islands/policy_eval_receipt_view.wasm"
+    assert cohorts[0u64].module_names == ["policy_eval", "receipt_view"]
+    assert cohorts[0u64].routes == ["/playground", "/docs/policy"]
+
+    assert cohorts[1u64].cohort_id == "cost_estimator"
+    assert cohorts[1u64].wasm_url == "/_edda/islands/cost_estimator.wasm"
+    assert cohorts[1u64].routes == ["/pricing"]
+
+    assert cohort_for_route(cohorts, "/playground") == .Some("/_edda/islands/policy_eval_receipt_view.wasm")
+    assert cohort_for_route(cohorts, "/docs/policy") == .Some("/_edda/islands/policy_eval_receipt_view.wasm")
+    assert cohort_for_route(cohorts, "/pricing") == .Some("/_edda/islands/cost_estimator.wasm")
+    assert cohort_for_route(cohorts, "/about") == .None
+
+    // Long module list (> 32 chars joined) gets truncated + deterministic 8-hex FNV-1a hash (<= 32 chars total).
+    let long_a: Vec<edda_dom.IslandRef> = [
+        edda_dom.IslandRef { module_name: "anvil_policy_playground", island_id: "a", props_json: "{}", trigger: .Load },
+        edda_dom.IslandRef { module_name: "attestation_receipt_inspector", island_id: "b", props_json: "{}", trigger: .Visible },
+    ]
+    let long_b: Vec<edda_dom.IslandRef> = [
+        edda_dom.IslandRef { module_name: "anvil_policy_playground", island_id: "a", props_json: "{}", trigger: .Load },
+        edda_dom.IslandRef { module_name: "attestation_receipt_verifier", island_id: "b", props_json: "{}", trigger: .Visible },
+    ]
+    let long_cohorts = plan_cohorts([("/a", move long_a), ("/b", move long_b)])
+    assert long_cohorts.len() == 2u64
+    assert long_cohorts[0u64].cohort_id.len() <= 32u64
+    assert long_cohorts[1u64].cohort_id.len() <= 32u64
+    assert long_cohorts[0u64].cohort_id != long_cohorts[1u64].cohort_id
+}
+
+test "coalesced wasm32-unknown generator emits CohortSlot and all 6 edda_island exports" {
+    let cohort = IslandCohort {
+        cohort_id: "policy_eval_receipt_view",
+        wasm_url: "/_edda/islands/policy_eval_receipt_view.wasm",
+        module_names: ["policy_eval", "receipt_view"],
+        routes: ["/playground", "/docs/policy"],
+    }
+    let specs: Vec<IslandModuleSpec> = [
+        IslandModuleSpec {
+            module_name: "policy_eval",
+            state_type: "eddacraft_public.PolicyEvalState",
+            msg_type: "eddacraft_public.PolicyEvalMsg",
+            init_fn: "eddacraft_public.policy_eval_init",
+            update_fn: "eddacraft_public.policy_eval_update",
+            view_fn: "eddacraft_public.policy_eval_view",
+        },
+        IslandModuleSpec {
+            module_name: "receipt_view",
+            state_type: "eddacraft_public.ReceiptViewState",
+            msg_type: "eddacraft_public.ReceiptViewMsg",
+            init_fn: "eddacraft_public.receipt_view_init",
+            update_fn: "eddacraft_public.receipt_view_update",
+            view_fn: "eddacraft_public.receipt_view_view",
+        },
+    ]
+
+    let src = generate_coalesced_wasm_module("eddacraft_cohort_entry", cohort, specs)
+    assert src.contains("namespace eddacraft_cohort_entry")
+    assert src.contains("pub enum CohortSlot {")
+    assert src.contains("PolicyEval(edda_island.IslandHost<eddacraft_public.PolicyEvalState, eddacraft_public.PolicyEvalMsg>)")
+    assert src.contains("ReceiptView(edda_island.IslandHost<eddacraft_public.ReceiptViewState, eddacraft_public.ReceiptViewMsg>)")
+    assert src.contains("@export(\"edda_island_open\")")
+    assert src.contains("pub fn edda_island_open(module_bytes: [u8], props_bytes: [u8]) -> u64")
+    assert src.contains("@export(\"edda_island_hydrate\")")
+    assert src.contains("pub fn edda_island_hydrate(handle: u64, mut out: [u8]) -> u32")
+    assert src.contains("@export(\"edda_island_event\")")
+    assert src.contains("pub fn edda_island_event(handle: u64, slot: u32, payload: [u8], mut out: [u8]) -> u32")
+    assert src.contains("@export(\"edda_island_flush\")")
+    assert src.contains("pub fn edda_island_flush(handle: u64, mut out: [u8]) -> u32")
+    assert src.contains("@export(\"edda_island_close\")")
+    assert src.contains("pub fn edda_island_close(handle: u64) -> u32")
+    assert src.contains("@export(\"edda_island_root\")")
+    assert src.contains("pub fn island_root(flag: u32) -> u32")
+    assert src.contains("std.hot.box_new<CohortSlot>")
+    assert src.contains("std.hot.try_box_take<CohortSlot>")
+    assert src.contains("std.hot.try_box_put<CohortSlot>")
+    assert src.contains("std.hot.try_box_drop<CohortSlot>")
+    assert !src.contains("/*")
+    assert !src.contains(";\n")
+
+    let conv_src = generate_coalesced_entry_source("eddacraft_public", cohort)
+    assert conv_src.contains("PolicyEval(edda_island.IslandHost<PolicyEvalState, PolicyEvalMsg>)")
+    assert conv_src.contains("policy_eval_init(props_json)")
+    assert conv_src.contains("receipt_view_update(mut h.state, move msg, payload_str)")
+}
+
+test "middle child tag replacement preserves sibling slots and attribute removal emits OP_REMOVE_ATTR" {
+    let host = IslandHost.new<PolicyEvalState, PolicyEvalMsg>(policy_eval_init())
+    let out: [u8; 1024] = [0u8; 1024]
+
+    // Frame 0: `<div data-temp="1"><h3>Header</h3><span>Middle</span><button>Act</button></div>`
+    let v0 = View.new<PolicyEvalMsg>()
+    v0.div({ mut v =>
+        v.attr("data-temp", "1")
+        v.h3({ mut v => v.text("Header") })
+        v.span({ mut v => v.text("Middle") })
+        v.button({ mut v =>
+            v.on_click(.Evaluate)
+            v.text("Act")
+        })
+    })
+    let _ = host.mount(move v0, mut out)
+    assert host.binding_at(0u32) == .Some((PolicyEvalMsg.Evaluate, EVENT_CLICK))
+
+    // Frame 1: remove `data-temp`, replace middle `<span>` with `<code>`, keep trailing `<button>` slot 0 intact!
+    let v1 = View.new<PolicyEvalMsg>()
+    v1.div({ mut v =>
+        v.h3({ mut v => v.text("Header") })
+        v.code_el({ mut v => v.text("MiddleCode") })
+        v.button({ mut v =>
+            v.on_click(.ClearNotes)
+            v.text("Act")
+        })
+    })
+    let ulen = host.update(move v1, mut out)
+    let uops = decode_ops(out[0u64..ulen.to_u64()])?
+    assert uops.contains(DecodedOp.RemoveAttr { node_id: 1u32, key: "data-temp" })
+    assert uops.contains(DecodedOp.ClearChildren { node_id: 1u32 })
+    let saw_code = for i in 0..uops.len() {
+        if uops[i] is .CreateEl { tag, .. } {
+            if tag == "code" {
+                break true
+            }
+        }
+    } else {
+        false
+    }
+    assert saw_code
+    // Trailing `<button>` kept its stable slot 0 while updating its bound `Msg` to `.ClearNotes`!
+    assert host.binding_at(0u32) == .Some((PolicyEvalMsg.ClearNotes, EVENT_CLICK))
+}
+
+priv fn receipt_view_draw(s: ReceiptState) -> View<ReceiptMsg> {
+    let v = View.new<ReceiptMsg>()
+    v.div({ mut v =>
+        v.class("ed_receipt")
+        v.span({ mut v => v.text("Receipt #${s.seq}") })
+        v.button({ mut v =>
+            v.on_click(.NextReceipt)
+            v.text("Next")
+        })
+    })
+    move v
+}
+
+priv fn sim_open(module_name: str) -> u64 {
+    if module_name == "policy_eval" {
+        let host = IslandHost.new<PolicyEvalState, PolicyEvalMsg>(policy_eval_init())
+        return std.hot.box_new<TestCohortSlot>(TestCohortSlot.PolicyEval(move host))
+    }
+    if module_name == "receipt_view" {
+        let host = IslandHost.new<ReceiptState, ReceiptMsg>(ReceiptState { seq: 10u32 })
+        return std.hot.box_new<TestCohortSlot>(TestCohortSlot.ReceiptView(move host))
+    }
+    0u64
+}
+
+priv fn sim_hydrate(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(entry) = std.hot.try_box_take<TestCohortSlot>(handle) else { return 0u32 }
+    match move entry {
+        .PolicyEval(h) => {
+            let view = policy_eval_view(h.state)
+            let n = h.hydrate(move view, mut out)
+            let _ = std.hot.try_box_put<TestCohortSlot>(handle, TestCohortSlot.PolicyEval(move h))
+            n
+        },
+        .ReceiptView(h) => {
+            let view = receipt_view_draw(h.state)
+            let n = h.hydrate(move view, mut out)
+            let _ = std.hot.try_box_put<TestCohortSlot>(handle, TestCohortSlot.ReceiptView(move h))
+            n
+        },
+    }
+}
+
+priv fn sim_event(handle: u64, slot: u32, payload: str, mut out: [u8]) -> u32 {
+    let .Some(entry) = std.hot.try_box_take<TestCohortSlot>(handle) else { return 0u32 }
+    match move entry {
+        .PolicyEval(h) => {
+            let .Some((msg, _kind)) = h.binding_at(slot) else {
+                let _ = std.hot.try_box_put<TestCohortSlot>(handle, TestCohortSlot.PolicyEval(move h))
+                return 0u32
+            }
+            policy_eval_update(mut h.state, move msg, payload)
+            let next_view = policy_eval_view(h.state)
+            let n = h.update(move next_view, mut out)
+            let _ = std.hot.try_box_put<TestCohortSlot>(handle, TestCohortSlot.PolicyEval(move h))
+            n
+        },
+        .ReceiptView(h) => {
+            let .Some((msg, _kind)) = h.binding_at(slot) else {
+                let _ = std.hot.try_box_put<TestCohortSlot>(handle, TestCohortSlot.ReceiptView(move h))
+                return 0u32
+            }
+            match msg {
+                .NextReceipt => { h.state.seq += 1u32 },
+            }
+            let next_view = receipt_view_draw(h.state)
+            let n = h.update(move next_view, mut out)
+            let _ = std.hot.try_box_put<TestCohortSlot>(handle, TestCohortSlot.ReceiptView(move h))
+            n
+        },
+    }
+}
+
+test "concurrent multi-island CohortSlot handles stay isolated across open, hydrate, event, and close" {
+    assert sim_open("unknown_module") == 0u64
+    let h_policy = sim_open("policy_eval")
+    let h_receipt = sim_open("receipt_view")
+    assert h_policy != 0u64
+    assert h_receipt != 0u64
+    assert h_policy != h_receipt
+
+    let out: [u8; 1024] = [0u8; 1024]
+    let n_hp = sim_hydrate(h_policy, mut out)
+    assert n_hp > 9u32
+    let n_hr = sim_hydrate(h_receipt, mut out)
+    assert n_hr > 9u32
+
+    // Dispatch click on `receipt_view` slot 0 -> updates only `receipt_view` text to `"Receipt #11"`.
+    let n_er = sim_event(h_receipt, 0u32, "", mut out)
+    let rops = decode_ops(out[0u64..n_er.to_u64()])?
+    assert rops == [DecodedOp.SetText { node_id: 2u32, text: "Receipt #11" }]
+
+    // Dispatch click on `policy_eval` slot 4 -> updates `policy_eval` verdict to `"ALLOW"` independently!
+    let n_ep = sim_event(h_policy, 4u32, "", mut out)
+    let pops = decode_ops(out[0u64..n_ep.to_u64()])?
+    assert pops.contains(DecodedOp.SetText { node_id: 8u32, text: "Verdict: ALLOW" })
+
+    assert std.hot.try_box_drop<TestCohortSlot>(h_policy)
+    assert std.hot.try_box_drop<TestCohortSlot>(h_receipt)
+}
+
+priv fn row_view(keys: [str]) -> View<u32> {
+    let rows = View.new<u32>()
+    rows.div({ mut v =>
+        for i in 0..keys.len() {
+            v.input({ mut el =>
+                el.key(keys[i])
+                el.on_input(i.to_u32())
+            })
+        }
+    })
+    move rows
+}
+
+test "ISLE-KEY@1 keyed input slots follow surviving keys after mount and adoption" {
+    for adopted in [false, true] {
+        let r = Reconciler.new<u32>()
+        let ops = OpBuf.new()
+        let start = row_view(["a", "b", "c"])
+        if adopted {
+            r.hydrate(move start, mut ops)
+        } else {
+            r.mount(move start, mut ops)
+        }
+        ops.clear()
+        r.update(row_view(["c", "d", "a"]), mut ops)
+        let changes = decode_ops(ops.finish_bytes())?
+        assert changes.len() == 5u64
+        assert changes[0] == .CreateEl { node_id: 5u32, tag: "input" }
+        assert changes[1] == .BindEvent { node_id: 5u32, event_kind: EVENT_INPUT, slot: 3u32 }
+        assert changes[2] == .Append { parent_id: 1u32, child_id: 5u32 }
+        assert changes[3] == .Append { parent_id: 1u32, child_id: 2u32 }
+        assert changes[4] == .Remove { node_id: 3u32 }
+        assert r.binding_at(2u32) == .Some((0u32, EVENT_INPUT))
+        assert r.binding_at(0u32) == .Some((2u32, EVENT_INPUT))
+        assert r.binding_at(1u32).is_none()
+        assert r.binding_at(3u32) == .Some((1u32, EVENT_INPUT))
+    }
+}
+
+test "ISLE-DUP@1 only the first duplicate can inherit an old binding" {
+    let r = Reconciler.new<u32>()
+    let ops = OpBuf.new()
+    r.mount(row_view(["a", "b"]), mut ops)
+    let next = View.new<u32>()
+    next.div({ mut v =>
+        v.span({ mut el => el.key("a") })
+        v.input({ mut el =>
+            el.key("a")
+            el.on_input(42u32)
+        })
+    })
+    r.update(move next, mut ops)
+    assert r.binding_at(0u32).is_none()
+    assert r.binding_at(2u32) == .Some((42u32, EVENT_INPUT))
+    r.update(row_view(["a", "a"]), mut ops)
+    assert r.binding_at(2u32).is_none()
+    assert r.binding_at(3u32) == .Some((0u32, EVENT_INPUT))
+    assert r.binding_at(4u32) == .Some((1u32, EVENT_INPUT))
+}
+
+test "ISLE-CMD@1 fetch replies use a separate slot namespace across renders" {
+    let host = IslandHost.new<u32, u32>(0u32)
+    let view = View.new<u32>()
+    view.button({ mut el => el.on_click(10u32) })
+    view.on_command(0u32, 20u32)
+    view.fetch(0u32, "/items")
+    let out: [u8; 512] = [0u8; 512]
+    let n = host.hydrate(move view, mut out)
+    let ops = decode_ops(out[0u64..n.to_u64()])?
+    assert ops.contains(DecodedOp.Fetch { slot: 0x80000000u32, url: "/items" })
+    assert host.binding_at(0u32) == .Some((10u32, EVENT_CLICK))
+    assert host.binding_at(0x80000000u32) == .Some((20u32, 0u8))
+    let next = View.new<u32>()
+    next.on_command(0u32, 21u32)
+    let _ = host.update(move next, mut out)
+    assert host.binding_at(0x80000000u32) == .Some((21u32, 0u8))
+}
+
+test "ISLE-CMD@1 and ISLE-FAIL@1 timers, cancellation and history survive flush" {
+    let host = IslandHost.new<u32, u32>(0u32)
+    let view = View.new<u32>()
+    view.timer(1u32, 50u32)
+    view.cancel_timer(1u32)
+    view.push_history(2u32, "/next")
+    view.on_navigation(3u32)
+    let tiny: [u8; 8] = [0u8; 8]
+    let n = host.mount(move view, mut tiny)
+    let out: [u8; 512] = [0u8; 512]
+    assert host.flush(mut out) == n
+    let ops = decode_ops(out[0u64..n.to_u64()])?
+    assert ops[1] == .Timer { slot: 0x80000001u32, ms: 50u32 }
+    assert ops[2] == .CancelTimer { slot: 0x80000001u32 }
+    assert ops[3] == .PushHistory { slot: 0x80000002u32, url: "/next" }
+    assert ops[4] == .Navigation { slot: 0x80000003u32 }
+}

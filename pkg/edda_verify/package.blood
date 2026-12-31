@@ -1,0 +1,14 @@
+/// Pure zero-capability link-graph model checker (pkg/verify) and Tier 0/1/2 Brotli byte-budget verifier.
+Package {
+    name: "edda_verify"
+    version: "0.2.0-rc.1"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "edda_dom", caps: [] }
+        Dep { name: "edda_router", caps: [] }
+        Dep { name: "edda_content", caps: [] }
+        Dep { name: "verify", source: .Blood }
+    ]
+}

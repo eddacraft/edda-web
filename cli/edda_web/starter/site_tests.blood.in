@@ -1,0 +1,24 @@
+namespace __PACKAGE__
+
+test "home document renders pure Tier 0 HTML without scripts" {
+    let doc = home_document()
+    assert edda_dom.compute_tier(doc.body) == .Tier0
+    assert !edda_dom.render_document(doc).contains("<script")
+}
+
+test "health endpoint responds without sockets" {
+    let resp = handle_edge(edda_edge.EdgeRequest.get("/api/health"))
+    assert resp.status == 200u16
+    assert resp.body.contains("ok")
+}
+
+test "health rejects writes and allows HEAD" {
+    let reply = handle_edge(edda_edge.EdgeRequest.post_json("/api/health", "{}"))
+    assert reply.status == 405u16
+    assert reply.header("allow") == .Some("GET, HEAD")
+    let head = edda_edge.EdgeRequest.get("/api/health")
+    head.method = "HEAD"
+    let resp = handle_edge(head)
+    assert resp.status == 200u16
+    assert resp.header("cache-control") == .Some("no-store")
+}

@@ -1,0 +1,188 @@
+/// Ergonomic zero-capability HTML5 AST constructors for `edda_dom.Node`.
+namespace edda_dom
+
+pub fn text(s: str) -> Node {
+    Node.Text(s.clone())
+}
+
+pub fn raw_html(s: str) -> Node {
+    Node.RawHtml(s.clone())
+}
+
+pub fn fragment(move children: Vec<Node>) -> Node {
+    Node.Fragment(move children)
+}
+
+pub fn el(tag: str, move children: Vec<Node>) -> Node {
+    Node.Elem {
+        tag: tag.clone(),
+        attrs: [],
+        actions: [],
+        children: move children,
+    }
+}
+
+pub fn el_attrs(tag: str, move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    Node.Elem {
+        tag: tag.clone(),
+        attrs: move attrs,
+        actions: [],
+        children: move children,
+    }
+}
+
+pub fn el_actions(tag: str, move attrs: Vec<Attr>, move actions: Vec<Action>, move children: Vec<Node>) -> Node {
+    Node.Elem {
+        tag: tag.clone(),
+        attrs: move attrs,
+        actions: move actions,
+        children: move children,
+    }
+}
+
+pub fn void_el(tag: str, move attrs: Vec<Attr>) -> Node {
+    Node.Elem {
+        tag: tag.clone(),
+        attrs: move attrs,
+        actions: [],
+        children: [],
+    }
+}
+
+pub fn div(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("div", move attrs, move children)
+}
+
+pub fn span(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("span", move attrs, move children)
+}
+
+pub fn p(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("p", move attrs, move children)
+}
+
+pub fn a(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("a", move attrs, move children)
+}
+
+pub fn nav(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("nav", move attrs, move children)
+}
+
+pub fn header(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("header", move attrs, move children)
+}
+
+pub fn footer(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("footer", move attrs, move children)
+}
+
+pub fn main_el(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("main", move attrs, move children)
+}
+
+pub fn section(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("section", move attrs, move children)
+}
+
+pub fn article(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("article", move attrs, move children)
+}
+
+pub fn aside(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("aside", move attrs, move children)
+}
+
+pub fn h1(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("h1", move attrs, move children)
+}
+
+pub fn h2(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("h2", move attrs, move children)
+}
+
+pub fn h3(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("h3", move attrs, move children)
+}
+
+pub fn h4(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("h4", move attrs, move children)
+}
+
+pub fn ul(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("ul", move attrs, move children)
+}
+
+pub fn ol(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("ol", move attrs, move children)
+}
+
+pub fn li(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("li", move attrs, move children)
+}
+
+pub fn code_el(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("code", move attrs, move children)
+}
+
+pub fn pre(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("pre", move attrs, move children)
+}
+
+pub fn button(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("button", move attrs, move children)
+}
+
+pub fn button_action(move attrs: Vec<Attr>, move action: Action, move children: Vec<Node>) -> Node {
+    let final_attrs = move attrs
+    let has_type = false
+    for i in 0..final_attrs.len() {
+        if final_attrs[i].key == "type" {
+            has_type = true
+        }
+    }
+    if !has_type {
+        final_attrs.push(attr("type", "button"))
+    }
+    el_actions("button", move final_attrs, [move action], move children)
+}
+
+pub fn table(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("table", move attrs, move children)
+}
+
+pub fn thead(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("thead", move attrs, move children)
+}
+
+pub fn tbody(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("tbody", move attrs, move children)
+}
+
+pub fn tr(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("tr", move attrs, move children)
+}
+
+pub fn th(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("th", move attrs, move children)
+}
+
+pub fn td(move attrs: Vec<Attr>, move children: Vec<Node>) -> Node {
+    el_attrs("td", move attrs, move children)
+}
+
+pub fn island_mount(
+    module_name: str,
+    island_id: str,
+    props_json: str,
+    trigger: IslandTrigger,
+    move ssr_fallback: Node,
+) -> Node {
+    Node.IslandMount {
+        module_name: module_name.clone(),
+        island_id: island_id.clone(),
+        props_json: props_json.clone(),
+        trigger,
+        ssr_fallback: Box.new(move ssr_fallback),
+    }
+}

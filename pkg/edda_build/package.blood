@@ -1,0 +1,17 @@
+/// Build orchestrator: SSG output, Brotli measurement, coalesced wasm32 island compilation, and Cloudflare bundle emission.
+Package {
+    name: "edda_build"
+    version: "0.2.0-rc.1"
+    src: "."
+    caps: [.Fs, .Process, .Env, .Stdio, .Clock]
+    test_caps: [.Fs, .Process, .Env, .Stdio, .Clock]
+    deps: [
+        Dep { name: "edda_dom", caps: [] }
+        Dep { name: "edda_router", caps: [] }
+        Dep { name: "edda_content", caps: [] }
+        Dep { name: "edda_island", caps: [] }
+        Dep { name: "edda_edge", caps: [] }
+        Dep { name: "edda_verify", caps: [] }
+        Dep { name: "brotli", source: .Blood }
+    ]
+}

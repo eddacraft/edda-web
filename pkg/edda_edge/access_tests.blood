@@ -1,0 +1,37 @@
+namespace edda_edge
+
+test "EDGE-003 only the trusted request envelope carries identity" {
+    let old = r#"{"method":"GET","url":"https://site.test/","path":"/","query":"","headers":[],"body":""}"#
+    let anonymous = try decode_request(old)
+    assert anonymous.is_ok()
+    let public_req = EdgeRequest.get("/").with_header("Cf-Access-Authenticated-User-Email", "spoof@example.org")
+    assert public_req.access == .None
+    let wire = r#"{"method":"GET","url":"https://site.test/","path":"/","query":"","headers":[],"body":"","access":{"subject":"usr-123","email":"reader@example.org"}}"#
+    let req = EdgeRequest.get("/")
+    match try decode_request(wire) {
+        .Ok(parsed) => {
+            assert parsed.access == .Some(AccessIdentity { subject: "usr-123", email: "reader@example.org" })
+            assert encode_request(parsed) == wire
+        },
+        .Err(_) => assert false,
+    }
+    assert req.access == .None
+}
+
+test "EDGE-003 explicit Access paths enable the verifier only on opted in Workers" {
+    let base = WorkerConfig.new("./edda_app.wasm")
+    assert !render_worker_mjs_with(base).contains("/cdn-cgi/access/certs")
+    let enabled = render_worker_mjs_with(WorkerConfig.new("./edda_app.wasm").with_access_paths(["/portal"]))
+    assert enabled.contains("/cdn-cgi/access/certs")
+    assert enabled.contains("\"/portal\"")
+    assert !render_wrangler_toml("site", "2026-12-28").contains("run_worker_first = true")
+    assert render_wrangler_toml_with_access("site", "2026-12-28", "dist", true).contains("run_worker_first = true")
+    let valid = ["/", "/staff", "/app-v2/team_1"]
+    let invalid = ["", "staff", "/admin/", "//app", "/admin/*", "/team/{id}", "/../docs", "/%61pi", "/app?query"]
+    for i in 0..valid.len() {
+        assert valid_access_path(valid[i])
+    }
+    for i in 0..invalid.len() {
+        assert !valid_access_path(invalid[i])
+    }
+}

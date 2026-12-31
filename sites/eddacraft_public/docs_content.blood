@@ -1,0 +1,236 @@
+/// TOML-frontmatter GFM Markdown corpus for eddacraft & anvil Tier 0 documentation routes.
+namespace eddacraft_public
+
+pub fn architecture_markdown() -> str {
+    r##"+++
+title = "anvil example and capability boundaries"
+description = "Pre-write validation gates, resident semantic graph context, GATT-006 completeness attestation, and zero-capability Blood isolation."
+path = "/docs/architecture"
+date = "2026-12-28"
+section = "architecture"
+schema_type = "TechArticle"
+tags = ["anvil", "gatt-006", "decision-integrity", "blood"]
++++
+
+# Overview
+
+anvil separates **context exploration** from **authoritative write decisions** so autonomous coding agents can move at machine speed without bypassing engineering governance:
+
+1. **Read-Only Semantic Graph (`anvil_search_symbols`, `anvil_impact_of_change`)** — answers structural identity, dependency, caller, and affected-test queries with explicit completeness receipts.
+2. **Pre-Write Validation Gate (`anvil_validate_write`, `anvil_apply_patch`)** — evaluates every proposed create, edit, rename, or delete before bytes touch disk.
+3. **Architecture & Merge Gates (`anvil_query_boundary`, `anvil_gate`)** — enforces cross-package import boundaries and AST catalogue rules before merge.
+
+Explore the interactive policy simulator in the [anvil Policy Playground](/playground) or build the showcase via [the CLI guide](/cli).
+
+## Pre-Write Validation Gate
+
+In this example, a client submits proposed writes to `anvil_validate_write` or `anvil_apply_patch` prior to execution. The simulator shows sample decisions. The host controls which operations can actually run.
+
+| Decision | Safe Default | Agent Obligation |
+| --- | --- | --- |
+| `allow` | `write` | Proceed with the exact validated edit via the workspace file tool. |
+| `warn` | `write` | Surface diagnostics to the operator, then apply the validated edit. |
+| `block` | `do-not-write` | Halt the write immediately; remediate reported diagnostics and re-validate. |
+| `gateUnavailable` | `write` | Disclose that validation was offline before proceeding. |
+
+```json
+{
+  "schema": "anvil.validate_write.v1",
+  "decision": "block",
+  "summary": "Protected authentication surface requires human steward signoff.",
+  "diagnostics": [
+    {
+      "ruleId": "crypto-human-signoff",
+      "severity": "error",
+      "path": "src/auth/jwt_verifier.blood"
+    }
+  ]
+}
+```
+
+## GATT-006 Attestation
+
+Graph queries over large repositories can encounter pagination limits, node budgets, or heuristic dynamic-dispatch edges. Under **GATT-006**, every `ready` graph response carries an `attestation` envelope so an agent never mistakes a truncated prefix for a complete proof of absence:
+
+| Attestation Mode | `total.kind` | `bounds` / `next_cursor` | Required Agent Behavior |
+| --- | --- | --- | --- |
+| Exact Complete Graph | `"exact"` | `bounds: "none"`, `next_cursor: null` | Safe to treat returned symbol or caller rows as exhaustive. |
+| Bounded Prefix | `"at_least"` | `node_budget`, `byte_ceiling`, or `session_ceiling` | Disclose bounded prefix or narrow the query scope. |
+| Paged Cursor | `"at_least"` | `page_limit` + opaque `next_cursor` | Echo `next_cursor` verbatim until all pages are consumed. |
+
+```json
+{
+  "status": "ready",
+  "attestation": {
+    "spec": "GATT-006",
+    "completeness": "bounded_prefix",
+    "total": { "kind": "at_least", "count": 200 },
+    "bounds": "node_budget",
+    "egress": "identity_only"
+  }
+}
+```
+
+## Capability Isolation
+
+`edda-web` extends Decision Integrity into the web delivery tier using Blood's capability-typed package system. Every view, router, content parser, and WASM island package compiles with empty capability sets:
+
+```blood
+Package {
+    name: "eddacraft_public"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["edda_*"] }
+}
+```
+
+Empty capability lists restrict ambient host operations. The runner, browser and Worker still perform effects and must control the data they pass to views. Review trusted code and HTML before publishing. See [Deterministic Policy Packs](/docs/policy-packs) and the [edda-web Framework Guide](/docs/edda-web) for full enforcement details.
+"##
+}
+
+pub fn policy_packs_markdown() -> str {
+    r##"+++
+title = "Deterministic Policy Packs & Guardrails"
+description = "Enforce deterministic pre-write guardrails across AI coding agents: crypto signoff, secret detection, import boundaries, and reasoning checks."
+path = "/docs/policy-packs"
+date = "2026-12-28"
+section = "policy-packs"
+schema_type = "TechArticle"
+tags = ["policy-packs", "crypto-signoff", "secret-detection", "boundaries"]
++++
+
+# Deterministic Policy Packs
+
+The anvil example uses sample rules to demonstrate state updates in an edda-web island. It makes no changes to a repository and cannot enforce a real policy.
+
+| Pack Rule ID | Enforcement Target | Default Verdict | Safe Default |
+| --- | --- | --- | --- |
+| `crypto-human-signoff` | `auth/`, `crypto/`, JWT verification, TLS config | `BLOCK` | `do-not-write` |
+| `secret-detection` | Credential literals, cloud tokens, private key material | `BLOCK` | `do-not-write` |
+| `import-boundaries` | Cross-layer package imports and capability escalations | `BLOCK` | `do-not-write` |
+| `appeal-to-authority` | Unverified bypass claims in proposed diffs or commit rationales | `WARN` / `BLOCK` | `do-not-write` |
+
+Try sample decisions in the [anvil Policy Playground](/playground).
+
+## crypto-human-signoff
+
+Authentication, session token verification, key derivation, and TLS transport modules carry disproportionate blast radius. The `crypto-human-signoff` pack fences writes targeting protected paths (`auth/`, `crypto/`, `jwt`, `tls`) or dangerous verification downgrades (`alg = "none"`, `skip_verify`) unless an explicit human steward signoff token is attached to the session.
+
+```blood
+// Refused by crypto-human-signoff (BLOCK -> safe_default: "do-not-write")
+pub fn verify_jwt(tok: str) -> bool {
+    let alg = "none"
+    skip_verify(tok, alg)
+}
+```
+
+## secret-detection
+
+`secret-detection` scans added lines in `proposedContent` and unified diffs before the file tool writes to the working tree. Blocking credentials pre-write prevents secrets from ever entering local files, Git reflogs, editor swap buffers, or terminal transcripts.
+
+- Detects cloud access identifiers, bearer tokens, signing keys, and inline credential assignments.
+- Distinguishes unchanged legacy lines on existing files from newly introduced lines so unrelated bugfixes are not deadlocked.
+- Directs agents to bind runtime secrets through typed `edda_edge.EdgeEnv` variables instead of source literals.
+
+```blood
+// Clean pattern: read configuration via typed EdgeEnv service layer
+pub fn read_region() -> str needs { edda_edge.EdgeEnv } {
+    edda_edge.EdgeEnv.var("EDDA_REGION") ?? "global"
+}
+```
+
+## import-boundaries
+
+`import-boundaries` pairs with `anvil_query_boundary` and Blood's `caps: []` manifest declarations to keep architectural layers acyclic and capability-clean:
+
+- **UI & Content Packages (`edda_dom`, `edda_content`, `sites/*`)** — forbidden from importing build-orchestration internals or requesting `std.sys.Fs` / `std.sys.Net`.
+- **Edge Handlers (`edda_edge`)** — interact with storage and environment strictly through `needs { EdgeKv, EdgeEnv }` effect rows, enabling zero-socket deterministic loopback tests.
+
+## appeal-to-authority
+
+Autonomous agents occasionally rationalize risky edits by inserting comments claiming pre-approval or emergency exemptions without verifiable receipts. The `appeal-to-authority` check scans added lines and patch rationales for unsubstantiated authority claims, ensuring only cryptographic or daemon-recorded steward approvals can satisfy protected pack gates. See [anvil Architecture](/docs/architecture#pre-write-validation-gate) for the full validation lifecycle.
+"##
+}
+
+pub fn edda_web_markdown() -> str {
+    r##"+++
+title = "edda-web Framework Guide"
+description = "Build a Blood site, choose a client runtime and inspect the files a visitor receives."
+path = "/docs/edda-web"
+date = "2026-12-29"
+section = "framework"
+schema_type = "TechArticle"
+tags = ["edda-web", "blood", "wasm32", "cloudflare-workers"]
++++
+
+# Zero-capability views
+
+Build a page from `edda_dom.Node` values in a Blood package with `caps: []`. Keep file reads, compilers and deployment settings in the native runner. The view can render the same inputs during static generation and in a freestanding Worker.
+
+```blood
+pub fn status_badge(label: str) -> edda_dom.Node {
+    edda_dom.span(
+        [edda_dom.attr("class", "edda-badge")],
+        [edda_dom.text(label)],
+    )
+}
+```
+
+Use `edda_dom.text` for ordinary strings. Only pass trusted HTML to `raw_html`. The site's capability list does not sanitise markup.
+
+## Choose a runtime
+
+Start with links and native browser controls. Add an `edda_dom.Action` for behaviour such as copying a command. Use an island for state that changes in response to events. The builder checks the declared tier against the document tree.
+
+| Tier | Example | Client JavaScript | Client WASM |
+| --- | --- | --- | --- |
+| `Tier0` | This guide | None | None |
+| `Tier1` | Tabs and copy buttons | `/_edda/dom.min.js` | None |
+| `Tier2` | Two interactive islands | `/_edda/island.min.js` | One cohort |
+
+Try [the tabs on the CLI page](/cli), then [the policy playground](/playground). Inspect [the route manifest](/_edda/routes.json) for each page's measured Brotli bytes. HTML and stylesheets are separate transfers.
+
+## Share a WASM module
+
+`edda_island.plan_cohorts` groups pages by the sorted names of their mounted islands. The native build compiles the supplied island entry. Make sure it can open every mounted module. The browser adopts server-rendered nodes, binds events and applies binary DOM patches. Dispose a removed island so a pending response cannot update an abandoned view.
+
+## Serve dynamic routes
+
+A Cloudflare build adds a Worker and a freestanding WASM module. The generated host dispatches application requests through `edda_edge_fetch` and resumes the handler after asynchronous storage operations. Bind KV, D1 or R2 only when the handler needs them. For a protected site, configure Access and run the Worker before assets. Keep private material out of the public build and its machine-readable files.
+
+[Site status](/status) shows telemetry on the development server and the Worker. Static builds explain where to view that data.
+"##
+}
+
+priv fn parse_doc_or_fallback(raw: str, fallback_path: str, fallback_title: str) -> edda_content.ContentDoc {
+    match try edda_content.parse_markdown_doc(raw) {
+        .Ok(doc) => doc,
+        .Err(_) => edda_content.ContentDoc {
+            meta: edda_content.Frontmatter {
+                title: fallback_title.clone(),
+                description: "Deterministic Decision Integrity and zero-capability web architecture documentation.",
+                path: fallback_path.clone(),
+                date: "2026-12-28",
+                section: "docs",
+                schema_type: "TechArticle",
+                draft: false,
+                tags: [],
+            },
+            raw_markdown: raw.clone(),
+            html_body: "",
+            headings: [],
+        },
+    }
+}
+
+pub fn load_architecture_doc() -> edda_content.ContentDoc {
+    parse_doc_or_fallback(architecture_markdown(), "/docs/architecture", "anvil example and capability boundaries")
+}
+
+pub fn load_policy_packs_doc() -> edda_content.ContentDoc {
+    parse_doc_or_fallback(policy_packs_markdown(), "/docs/policy-packs", "Deterministic Policy Packs & Guardrails")
+}
+
+pub fn load_edda_web_doc() -> edda_content.ContentDoc {
+    parse_doc_or_fallback(edda_web_markdown(), "/docs/edda-web", "edda-web Framework Guide")
+}

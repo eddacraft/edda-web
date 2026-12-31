@@ -1,0 +1,366 @@
+/// Freestanding wasm32-unknown route-cohort planner and coalesced WASM module source generator.
+namespace edda_island
+
+@derive(Eq, Show, std.Json)
+pub struct IslandCohort {
+    pub cohort_id: str
+    pub wasm_url: str
+    pub module_names: Vec<str>
+    pub routes: Vec<str>
+}
+
+@derive(Eq, Show, std.Json)
+pub struct IslandModuleSpec {
+    pub module_name: str
+    pub state_type: str
+    pub msg_type: str
+    pub init_fn: str
+    pub update_fn: str
+    pub view_fn: str
+}
+
+/// Derives conventional Blood type and function identifiers from a snake_case `module_name`
+/// (e.g. `"policy_eval"` -> `PolicyEvalState`, `PolicyEvalMsg`, `policy_eval_init`, `policy_eval_update`, `policy_eval_view`).
+pub fn IslandModuleSpec.convention(module_name: str) -> IslandModuleSpec {
+    let snake = sanitize_ident_snake(module_name)
+    let pascal = snake_to_pascal(snake)
+    IslandModuleSpec {
+        module_name: module_name.clone(),
+        state_type: "${pascal}State",
+        msg_type: "${pascal}Msg",
+        init_fn: "${snake}_init",
+        update_fn: "${snake}_update",
+        view_fn: "${snake}_view",
+    }
+}
+
+priv fn sanitize_ident_snake(raw: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let prev_under = true
+    for i in 0..raw.len() {
+        let b = raw.byte(i)
+        if (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') {
+            if out.is_empty() && b >= '0' && b <= '9' {
+                out.push_byte('m')
+                out.push_byte('_')
+            }
+            out.push_byte(b)
+            prev_under = false
+        } else if b >= 'A' && b <= 'Z' {
+            out.push_byte(b + 32u8)
+            prev_under = false
+        } else if !prev_under {
+            out.push_byte('_')
+            prev_under = true
+        }
+    }
+    let s = std.text.from_utf8_lossy(out.view_of()).trim_matches("_")
+    if s.is_empty() { "island" } else { move s }
+}
+
+priv fn snake_to_pascal(snake: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let cap_next = true
+    for i in 0..snake.len() {
+        let b = snake.byte(i)
+        if b == '_' {
+            cap_next = true
+        } else if cap_next && b >= 'a' && b <= 'z' {
+            out.push_byte(b - 32u8)
+            cap_next = false
+        } else {
+            if out.is_empty() && b >= '0' && b <= '9' {
+                out.push_byte('M')
+            }
+            out.push_byte(b)
+            cap_next = false
+        }
+    }
+    let s = std.text.from_utf8_lossy(out.view_of())
+    if s.is_empty() { "Island" } else { move s }
+}
+
+priv fn fnv1a_32_modules(module_names: [str]) -> u32 {
+    let h: u64 = 0x811c_9dc5u64
+    for i in 0..module_names.len() {
+        if i > 0u64 {
+            h = ((h ^ 0x1fu64) * 0x0100_0193u64) & 0xffff_ffffu64
+        }
+        let m = module_names[i]
+        for j in 0..m.len() {
+            h = ((h ^ m.byte(j).to_u64()) * 0x0100_0193u64) & 0xffff_ffffu64
+        }
+    }
+    h.to_u32()
+}
+
+priv fn build_cohort_id(module_names: [str]) -> str {
+    let sanitized: Vec<str> = Vec.with_capacity<str>(module_names.len())
+    for i in 0..module_names.len() {
+        sanitized.push(sanitize_ident_snake(module_names[i]))
+    }
+    let joined = std.text.join(sanitized, "_")
+    if joined.len() <= 32u64 {
+        return move joined
+    }
+    let hash_hex = std.text.fmt_hex_u64(fnv1a_32_modules(module_names).to_u64(), 8u64)
+    let prefix = joined[0u64..23u64].clone().trim_matches("_")
+    "${prefix}_${hash_hex}"
+}
+
+priv fn same_module_set(a: [str], b: [str]) -> bool {
+    if a.len() != b.len() {
+        return false
+    }
+    for i in 0..a.len() {
+        if a[i] != b[i] {
+            return false
+        }
+    }
+    true
+}
+
+/// Groups and deduplicates routes that mount the exact same sorted set of island `module_name`s
+/// into shared `IslandCohort`s so identical island sets share one cached `.wasm` across navigations.
+pub fn plan_cohorts(route_islands: [(str, Vec<edda_dom.IslandRef>)]) -> Vec<IslandCohort> {
+    let cohorts: Vec<IslandCohort> = []
+    for i in 0..route_islands.len() {
+        let (route, refs) = route_islands[i]
+        let mods: Vec<str> = []
+        for j in 0..refs.len() {
+            let name = refs[j].module_name
+            if !name.is_empty() && !mods.contains(name) {
+                mods.push(name.clone())
+            }
+        }
+        if !mods.is_empty() {
+            mods.sort()
+            let existing_idx: Option<u64> = .None
+            for k in 0..cohorts.len() {
+                if same_module_set(cohorts[k].module_names, mods) {
+                    existing_idx = .Some(k)
+                    break
+                }
+            }
+            match existing_idx {
+                .Some(idx) => {
+                    if !cohorts[idx].routes.contains(route) {
+                        cohorts[idx].routes.push(route.clone())
+                    }
+                },
+                .None => {
+                    let id = build_cohort_id(mods)
+                    cohorts.push(IslandCohort {
+                        cohort_id: id.clone(),
+                        wasm_url: "/_edda/islands/${id}.wasm",
+                        module_names: move mods,
+                        routes: [route.clone()],
+                    })
+                },
+            }
+        }
+    }
+    move cohorts
+}
+
+/// Looks up the coalesced `.wasm` URL assigned to `route`, or `.None` if `route` has no Tier 2 islands.
+pub fn cohort_for_route(cohorts: [IslandCohort], route: str) -> Option<str> {
+    for i in 0..cohorts.len() {
+        if cohorts[i].routes.contains(route) {
+            return .Some(cohorts[i].wasm_url.clone())
+        }
+    }
+    .None
+}
+
+priv fn resolve_cohort_specs(cohort: IslandCohort, specs: [IslandModuleSpec]) -> Vec<IslandModuleSpec> {
+    let resolved: Vec<IslandModuleSpec> = Vec.with_capacity<IslandModuleSpec>(cohort.module_names.len())
+    for i in 0..cohort.module_names.len() {
+        let mod_name = cohort.module_names[i]
+        let found: Option<IslandModuleSpec> = .None
+        for j in 0..specs.len() {
+            if specs[j].module_name == mod_name {
+                found = .Some(specs[j].clone())
+                break
+            }
+        }
+        match found {
+            .Some(spec) => resolved.push(move spec),
+            .None => resolved.push(IslandModuleSpec.convention(mod_name)),
+        }
+    }
+    move resolved
+}
+
+priv fn variant_names_for_specs(specs: [IslandModuleSpec]) -> Vec<str> {
+    let names: Vec<str> = Vec.with_capacity<str>(specs.len())
+    for i in 0..specs.len() {
+        let base = snake_to_pascal(sanitize_ident_snake(specs[i].module_name))
+        let candidate = if names.contains(base) { "${base}${i}" } else { base }
+        names.push(move candidate)
+    }
+    move names
+}
+
+/// Generates complete Blood v0.0.28 freestanding `wasm32-unknown` entry source using conventional `IslandModuleSpec`s.
+pub fn generate_coalesced_entry_source(pkg_name: str, cohort: IslandCohort) -> str {
+    let specs: Vec<IslandModuleSpec> = Vec.with_capacity<IslandModuleSpec>(cohort.module_names.len())
+    for i in 0..cohort.module_names.len() {
+        specs.push(IslandModuleSpec.convention(cohort.module_names[i]))
+    }
+    generate_coalesced_wasm_module(pkg_name, cohort, specs)
+}
+
+/// Generates complete, valid Blood v0.0.28 freestanding `wasm32-unknown` source for a coalesced multi-island cohort.
+pub fn generate_coalesced_wasm_module(
+    pkg_name: str,
+    cohort: IslandCohort,
+    specs: [IslandModuleSpec],
+) -> str {
+    let resolved = resolve_cohort_specs(cohort, specs)
+    let variants = variant_names_for_specs(resolved)
+    let out = std.bytes.Bytes.new()
+
+    out.push_str("/// Auto-generated coalesced island cohort `${cohort.cohort_id}` for `${pkg_name}`.\n")
+    out.push_str("namespace ${pkg_name}\n\n")
+
+    if resolved.is_empty() {
+        out.push_str("@derive(Copy)\n")
+    }
+    out.push_str("pub enum CohortSlot {\n")
+    if resolved.is_empty() {
+        out.push_str("    Empty\n")
+    } else {
+        for i in 0..resolved.len() {
+            let spec = resolved[i]
+            let variant = variants[i]
+            out.push_str("    ${variant}(edda_island.IslandHost<${spec.state_type}, ${spec.msg_type}>)\n")
+        }
+    }
+    out.push_str("}\n\n")
+
+    out.push_str("@export(\"edda_island_open\")\n")
+    out.push_str("pub fn edda_island_open(module_bytes: [u8], props_bytes: [u8]) -> u64 {\n")
+    if resolved.is_empty() {
+        out.push_str("    let _ = module_bytes\n")
+        out.push_str("    let _ = props_bytes\n")
+        out.push_str("    0u64\n")
+    } else {
+        out.push_str("    let module_name = std.text.from_utf8_lossy(module_bytes)\n")
+        out.push_str("    let props_json = std.text.from_utf8_lossy(props_bytes)\n")
+        for i in 0..resolved.len() {
+            let spec = resolved[i]
+            let variant = variants[i]
+            out.push_str("    if module_name == \"${spec.module_name}\" {\n")
+            out.push_str("        let host = edda_island.IslandHost.new<${spec.state_type}, ${spec.msg_type}>(${spec.init_fn}(props_json))\n")
+            out.push_str("        return std.hot.box_new<CohortSlot>(CohortSlot.${variant}(move host))\n")
+            out.push_str("    }\n")
+        }
+        out.push_str("    0u64\n")
+    }
+    out.push_str("}\n\n")
+
+    out.push_str("@export(\"edda_island_hydrate\")\n")
+    out.push_str("pub fn edda_island_hydrate(handle: u64, mut out: [u8]) -> u32 {\n")
+    out.push_str("    let .Some(entry) = std.hot.try_box_take<CohortSlot>(handle) else { return 0u32 }\n")
+    out.push_str("    match move entry {\n")
+    if resolved.is_empty() {
+        out.push_str("        .Empty => {\n")
+        out.push_str("            let _ = out\n")
+        out.push_str("            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.Empty)\n")
+        out.push_str("            0u32\n")
+        out.push_str("        },\n")
+    } else {
+        for i in 0..resolved.len() {
+            let spec = resolved[i]
+            let variant = variants[i]
+            out.push_str("        .${variant}(h) => {\n")
+            out.push_str("            let view = ${spec.view_fn}(h.state)\n")
+            out.push_str("            let n = h.hydrate(move view, mut out)\n")
+            out.push_str("            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.${variant}(move h))\n")
+            out.push_str("            n\n")
+            out.push_str("        },\n")
+        }
+    }
+    out.push_str("    }\n")
+    out.push_str("}\n\n")
+
+    out.push_str("@export(\"edda_island_event\")\n")
+    out.push_str("pub fn edda_island_event(handle: u64, slot: u32, payload: [u8], mut out: [u8]) -> u32 {\n")
+    out.push_str("    let .Some(entry) = std.hot.try_box_take<CohortSlot>(handle) else { return 0u32 }\n")
+    if resolved.is_empty() {
+        out.push_str("    let _ = slot\n")
+        out.push_str("    let _ = payload\n")
+        out.push_str("    let _ = out\n")
+        out.push_str("    match move entry {\n")
+        out.push_str("        .Empty => {\n")
+        out.push_str("            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.Empty)\n")
+        out.push_str("            0u32\n")
+        out.push_str("        },\n")
+        out.push_str("    }\n")
+    } else {
+        out.push_str("    let payload_str = std.text.from_utf8_lossy(payload)\n")
+        out.push_str("    match move entry {\n")
+        for i in 0..resolved.len() {
+            let spec = resolved[i]
+            let variant = variants[i]
+            out.push_str("        .${variant}(h) => {\n")
+            out.push_str("            let .Some((msg, _kind)) = h.binding_at(slot) else {\n")
+            out.push_str("                let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.${variant}(move h))\n")
+            out.push_str("                return 0u32\n")
+            out.push_str("            }\n")
+            out.push_str("            ${spec.update_fn}(mut h.state, move msg, payload_str)\n")
+            out.push_str("            let next_view = ${spec.view_fn}(h.state)\n")
+            out.push_str("            let n = h.update(move next_view, mut out)\n")
+            out.push_str("            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.${variant}(move h))\n")
+            out.push_str("            n\n")
+            out.push_str("        },\n")
+        }
+        out.push_str("    }\n")
+    }
+    out.push_str("}\n\n")
+
+    out.push_str("@export(\"edda_island_flush\")\n")
+    out.push_str("pub fn edda_island_flush(handle: u64, mut out: [u8]) -> u32 {\n")
+    out.push_str("    let .Some(entry) = std.hot.try_box_take<CohortSlot>(handle) else { return 0u32 }\n")
+    out.push_str("    match move entry {\n")
+    if resolved.is_empty() {
+        out.push_str("        .Empty => {\n")
+        out.push_str("            let _ = out\n")
+        out.push_str("            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.Empty)\n")
+        out.push_str("            0u32\n")
+        out.push_str("        },\n")
+    } else {
+        for i in 0..resolved.len() {
+            let variant = variants[i]
+            out.push_str("        .${variant}(h) => {\n")
+            out.push_str("            let n = h.flush(mut out)\n")
+            out.push_str("            let _ = std.hot.try_box_put<CohortSlot>(handle, CohortSlot.${variant}(move h))\n")
+            out.push_str("            n\n")
+            out.push_str("        },\n")
+        }
+    }
+    out.push_str("    }\n")
+    out.push_str("}\n\n")
+
+    out.push_str("@export(\"edda_island_close\")\n")
+    out.push_str("pub fn edda_island_close(handle: u64) -> u32 {\n")
+    out.push_str("    if std.hot.try_box_drop<CohortSlot>(handle) { 1u32 } else { 0u32 }\n")
+    out.push_str("}\n\n")
+
+    out.push_str("@export(\"edda_island_root\")\n")
+    out.push_str("pub fn island_root(flag: u32) -> u32 {\n")
+    out.push_str("    if flag == 0x4544_4F50u32 {\n")
+    out.push_str("        let empty: [u8; 1] = [0u8]\n")
+    out.push_str("        let out: [u8; 64] = [0u8; 64]\n")
+    out.push_str("        let h = edda_island_open(empty, empty)\n")
+    out.push_str("        let _ = edda_island_hydrate(h, mut out)\n")
+    out.push_str("        let _ = edda_island_event(h, 0u32, empty, mut out)\n")
+    out.push_str("        let _ = edda_island_flush(h, mut out)\n")
+    out.push_str("        let _ = edda_island_close(h)\n")
+    out.push_str("    }\n")
+    out.push_str("    0x4544_4F50u32\n")
+    out.push_str("}\n")
+
+    std.text.from_utf8_lossy(out.view_of())
+}

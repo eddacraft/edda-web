@@ -1,0 +1,62 @@
+/// Re-exports and thin wrappers over the zero-capability `eddacraft_islands` package.
+namespace eddacraft_public
+
+pub fn strict_all_policy_packs() -> eddacraft_islands.PolicyPackConfig {
+    eddacraft_islands.PolicyPackConfig.strict_all()
+}
+
+pub fn evaluate_policy(
+    path: str,
+    snippet: str,
+    packs: eddacraft_islands.PolicyPackConfig,
+) -> eddacraft_islands.PolicyVerdict {
+    eddacraft_islands.evaluate_policy(path, snippet, packs)
+}
+
+pub fn preset_scenario(idx: u32) -> (str, str, str) {
+    eddacraft_islands.preset_scenario(idx)
+}
+
+pub fn anvil_policy_eval_init(props_json: str) -> eddacraft_islands.AnvilPolicyEvalState {
+    eddacraft_islands.anvil_policy_eval_init(props_json)
+}
+
+pub fn anvil_policy_eval_update(
+    mut s: eddacraft_islands.AnvilPolicyEvalState,
+    move msg: eddacraft_islands.AnvilPolicyEvalMsg,
+    payload: str,
+) {
+    eddacraft_islands.anvil_policy_eval_update(mut s, move msg, payload)
+}
+
+pub fn anvil_policy_eval_view(
+    s: eddacraft_islands.AnvilPolicyEvalState,
+) -> edda_island.View<eddacraft_islands.AnvilPolicyEvalMsg> {
+    eddacraft_islands.anvil_policy_eval_view(s)
+}
+
+priv fn build_gatt006_envelope(mode_idx: u32, include_source_egress: bool) -> (str, str) {
+    eddacraft_islands.build_gatt006_envelope(mode_idx, include_source_egress)
+}
+
+priv fn attestation_mode_label(mode_idx: u32) -> str {
+    eddacraft_islands.attestation_mode_label(mode_idx)
+}
+
+pub fn anvil_receipt_inspector_init(props_json: str) -> eddacraft_islands.AnvilReceiptInspectorState {
+    eddacraft_islands.anvil_receipt_inspector_init(props_json)
+}
+
+pub fn anvil_receipt_inspector_update(
+    mut s: eddacraft_islands.AnvilReceiptInspectorState,
+    move msg: eddacraft_islands.AnvilReceiptInspectorMsg,
+    payload: str,
+) {
+    eddacraft_islands.anvil_receipt_inspector_update(mut s, move msg, payload)
+}
+
+pub fn anvil_receipt_inspector_view(
+    s: eddacraft_islands.AnvilReceiptInspectorState,
+) -> edda_island.View<eddacraft_islands.AnvilReceiptInspectorMsg> {
+    eddacraft_islands.anvil_receipt_inspector_view(s)
+}

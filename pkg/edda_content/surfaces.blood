@@ -1,0 +1,444 @@
+/// Machine surface emitters: Schema.org JSON-LD 1.1, llms.txt, llms-full.txt,
+/// sitemap.xml, robots.txt, routes.json, and OpenAPI 3.1.0 discovery JSON.
+namespace edda_content
+
+/// Framework release recorded on the CLI, route manifest and API discovery document.
+pub const FRAMEWORK_VERSION: str = "0.2.0-rc.1"
+
+priv fn trim_trailing_slash(origin: str) -> str {
+    let end = origin.len()
+    while end > 0 && origin.byte(end - 1) == '/' {
+        end -= 1
+    }
+    origin[0..end].clone()
+}
+
+priv fn ensure_leading_slash(path: str) -> str {
+    if path.is_empty() {
+        return "/"
+    }
+    if path.starts_with("/") {
+        path.clone()
+    } else {
+        "/${path}"
+    }
+}
+
+priv fn xml_escape(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        match b {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            _ => out.push_byte(b),
+        }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn format_section_heading(section: str) -> str {
+    let trimmed = section.trim()
+    if trimmed.is_empty() {
+        return "Docs"
+    }
+    let normalized = trimmed.replace("-", " ").replace("_", " ")
+    let raw_words = std.text.split_whitespace(normalized)
+    if raw_words.is_empty() {
+        return "Docs"
+    }
+    let formatted: Vec<str> = []
+    for i in 0..raw_words.len() {
+        let w = raw_words[i]
+        let has_upper = false
+        for k in 0..w.len() {
+            let b = w.byte(k)
+            if b >= 'A' && b <= 'Z' {
+                has_upper = true
+            }
+        }
+        if has_upper {
+            formatted.push(w.clone())
+        } else {
+            let b0 = w.byte(0)
+            if b0 >= 'a' && b0 <= 'z' {
+                let buf = std.bytes.Bytes.with_capacity(w.len())
+                buf.push_byte(b0 - 32u8)
+                if w.len() > 1 {
+                    let rest: view str = w[1..w.len()]
+                    buf.push_str(rest)
+                }
+                formatted.push(std.text.from_utf8_lossy(buf.view_of()))
+            } else {
+                formatted.push(w.clone())
+            }
+        }
+    }
+    std.text.join(formatted, " ")
+}
+
+/// Emits a Schema.org JSON-LD 1.1 document for a content page.
+pub fn emit_json_ld(origin: str, fm: Frontmatter) -> str {
+    let trimmed_origin = trim_trailing_slash(origin)
+    let norm_path = ensure_leading_slash(fm.path)
+    let schema_type = if fm.schema_type.trim().is_empty() {
+        "TechArticle"
+    } else {
+        fm.schema_type.clone()
+    }
+    let w = std.json.Writer.new()
+    w.begin_object()
+    w.field_str("@context", "https://schema.org")
+    w.field_str("@type", schema_type)
+    w.field_str("name", fm.title)
+    w.field_str("headline", fm.title)
+    w.field_str("description", fm.description)
+    w.field_str("url", "${trimmed_origin}${norm_path}")
+    w.field_str("datePublished", fm.date)
+    w.field_str("dateModified", fm.date)
+    w.field_str("inLanguage", "en")
+    w.field("keywords", fm.tags)
+    w.end_object()
+    let compact = w.finish()
+    std.json.format_pretty(compact) ?? compact
+}
+
+/// Emits an `llmstxt.org`-compliant `/llms.txt` index grouping non-draft docs by section
+/// and appending extra routes under `## Pages & Interactive Surfaces`.
+pub fn emit_llms_txt(
+    site_name: str,
+    tagline: str,
+    origin: str,
+    docs: [ContentDoc],
+    extra_routes: [(str, str, str)],
+) -> str {
+    let trimmed_origin = trim_trailing_slash(origin)
+    let out = std.bytes.Bytes.new()
+    out.push_str("# ${site_name}\n\n> ${tagline}\n")
+
+    let section_order: Vec<str> = []
+    let seen_paths: Set<str> = Set.new()
+
+    for i in 0..docs.len() {
+        if !docs[i].meta.draft {
+            let sec_title = format_section_heading(docs[i].meta.section)
+            if !section_order.contains(sec_title) {
+                section_order.push(move sec_title)
+            }
+            let norm_path = ensure_leading_slash(docs[i].meta.path)
+            let _ = seen_paths.insert(move norm_path)
+        }
+    }
+
+    for s in 0..section_order.len() {
+        let target_sec = section_order[s]
+        out.push_str("\n## ${target_sec}\n\n")
+        for i in 0..docs.len() {
+            let doc = docs[i]
+            if !doc.meta.draft && format_section_heading(doc.meta.section) == target_sec {
+                let norm_path = ensure_leading_slash(doc.meta.path)
+                out.push_str("- [${doc.meta.title}](${trimmed_origin}${norm_path}): ${doc.meta.description}\n")
+            }
+        }
+    }
+
+    let kept_extras: Vec<(str, str, str)> = []
+    for i in 0..extra_routes.len() {
+        let (raw_path, title, desc) = extra_routes[i]
+        let norm_path = ensure_leading_slash(raw_path)
+        if seen_paths.insert(norm_path.clone()) {
+            kept_extras.push((move norm_path, title.clone(), desc.clone()))
+        }
+    }
+
+    if !kept_extras.is_empty() {
+        out.push_str("\n## Pages & Interactive Surfaces\n\n")
+        for i in 0..kept_extras.len() {
+            let (norm_path, title, desc) = kept_extras[i]
+            if desc.trim().is_empty() {
+                out.push_str("- [${title}](${trimmed_origin}${norm_path})\n")
+            } else {
+                out.push_str("- [${title}](${trimmed_origin}${norm_path}): ${desc}\n")
+            }
+        }
+    }
+
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Emits `/llms-full.txt` containing a table of contents and full raw Markdown corpus
+/// for all non-draft content documents separated by deterministic `---` delimiters.
+pub fn emit_llms_full_txt(
+    site_name: str,
+    tagline: str,
+    origin: str,
+    docs: [ContentDoc],
+) -> str {
+    let trimmed_origin = trim_trailing_slash(origin)
+    let out = std.bytes.Bytes.new()
+    out.push_str("# ${site_name} — Full Documentation\n\n> ${tagline}\n")
+
+    let active_indices: Vec<u64> = []
+    for i in 0..docs.len() {
+        if !docs[i].meta.draft {
+            active_indices.push(i)
+        }
+    }
+
+    if active_indices.is_empty() {
+        return std.text.from_utf8_lossy(out.view_of())
+    }
+
+    out.push_str("\n## Table of Contents\n\n")
+    for k in 0..active_indices.len() {
+        let doc = docs[active_indices[k]]
+        let norm_path = ensure_leading_slash(doc.meta.path)
+        let sec = format_section_heading(doc.meta.section)
+        out.push_str("- [${doc.meta.title}](${trimmed_origin}${norm_path}) (${sec}, ${doc.meta.date})\n")
+    }
+
+    for k in 0..active_indices.len() {
+        let doc = docs[active_indices[k]]
+        let norm_path = ensure_leading_slash(doc.meta.path)
+        let tags_line = if doc.meta.tags.is_empty() {
+            "none"
+        } else {
+            std.text.join(doc.meta.tags, ", ")
+        }
+        out.push_str("\n---\n\n")
+        out.push_str("## ${doc.meta.title}\n\n")
+        out.push_str("- URL: ${trimmed_origin}${norm_path}\n")
+        out.push_str("- Section: ${doc.meta.section}\n")
+        out.push_str("- Date: ${doc.meta.date}\n")
+        out.push_str("- Schema: ${doc.meta.schema_type}\n")
+        out.push_str("- Tags: ${tags_line}\n")
+        out.push_str("- Description: ${doc.meta.description}\n\n")
+        out.push_str(doc.raw_markdown)
+        if !doc.raw_markdown.ends_with("\n") {
+            out.push_byte('\n')
+        }
+    }
+
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Emits `/sitemap.xml` with XML-escaped `<loc>` and `<lastmod>`, trailing-slash-normalized
+/// origin, and deduplicated route paths.
+pub fn emit_sitemap_xml(origin: str, paths_and_dates: [(str, str)]) -> str {
+    let trimmed_origin = trim_trailing_slash(origin)
+    let seen: Set<str> = Set.new()
+    let out = std.bytes.Bytes.new()
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    out.push_str("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
+    for i in 0..paths_and_dates.len() {
+        let (raw_path, raw_date) = paths_and_dates[i]
+        let norm_path = ensure_leading_slash(raw_path)
+        if seen.insert(norm_path.clone()) {
+            let loc = xml_escape("${trimmed_origin}${norm_path}")
+            let trimmed_date = raw_date.trim()
+            if trimmed_date.is_empty() {
+                out.push_str("  <url><loc>${loc}</loc></url>\n")
+            } else {
+                let lastmod = xml_escape(trimmed_date)
+                out.push_str("  <url><loc>${loc}</loc><lastmod>${lastmod}</lastmod></url>\n")
+            }
+        }
+    }
+    out.push_str("</urlset>\n")
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// Emits `/robots.txt` pointing crawlers and agents at `/sitemap.xml`.
+pub fn emit_robots_txt(origin: str) -> str {
+    let trimmed_origin = trim_trailing_slash(origin)
+    "User-agent: *\nAllow: /\n\nSitemap: ${trimmed_origin}/sitemap.xml\n"
+}
+
+/// Emits pretty-formatted `/_edda/routes.json` manifest JSON.
+pub fn emit_routes_json(manifest: RoutesManifest) -> str {
+    let compact = std.json.encode(manifest)
+    std.json.format_pretty(compact) ?? compact
+}
+
+priv fn openapi_method_key(m: edda_router.HttpMethod) -> str {
+    match m {
+        .Get => "get",
+        .Post => "post",
+        .Put => "put",
+        .Delete => "delete",
+        .Patch => "patch",
+        .Head => "head",
+        .Options => "options",
+    }
+}
+
+priv fn openapi_mode_label(mode: edda_router.RouteMode) -> str {
+    match mode {
+        .Static => "Static",
+        .EdgeSsr => "EdgeSsr",
+        .EdgeApi => "EdgeApi",
+    }
+}
+
+priv fn normalize_openapi_path_and_params(pattern: str) -> (str, Vec<str>) {
+    let norm = ensure_leading_slash(pattern)
+    if norm == "/" {
+        return ("/", [])
+    }
+    let end = norm.len()
+    while end > 1 && norm.byte(end - 1) == '/' {
+        end -= 1
+    }
+    if end == 1 {
+        return ("/", [])
+    }
+    let out = std.bytes.Bytes.new()
+    let params: Vec<str> = []
+    let start: u64 = 1
+    while start <= end {
+        let slash_idx = norm.find_from("/", start) catch { NotFound { .. } => end }
+        let limit = if slash_idx > end { end } else { slash_idx }
+        let seg: view str = norm[start..limit]
+        out.push_byte('/')
+        if seg.starts_with("{*") && seg.ends_with("}") && seg.len() > 3 {
+            let pname = seg[2..(seg.len() - 1)].clone()
+            out.push_byte('{')
+            out.push_str(pname)
+            out.push_byte('}')
+            params.push(move pname)
+        } else if seg.starts_with("{") && seg.ends_with("}") && seg.len() > 2 {
+            let pname = seg[1..(seg.len() - 1)].clone()
+            out.push_str(seg)
+            params.push(move pname)
+        } else {
+            out.push_str(seg)
+        }
+        if limit == end {
+            break
+        }
+        start = limit + 1
+    }
+    (std.text.from_utf8_lossy(out.view_of()), move params)
+}
+
+/// Emits an OpenAPI 3.1.0 JSON specification covering all `EdgeApi` and `EdgeSsr` routes
+/// in `table` for automated agent tool discovery.
+pub fn emit_openapi_json(
+    site_name: str,
+    version: str,
+    origin: str,
+    table: edda_router.RouteTable,
+) -> str {
+    let trimmed_origin = trim_trailing_slash(origin)
+    let path_order: Vec<str> = []
+    for i in 0..table.routes.len() {
+        let r = table.routes[i]
+        if r.mode == .EdgeApi || r.mode == .EdgeSsr {
+            let (oa_path, _) = normalize_openapi_path_and_params(r.pattern)
+            if !path_order.contains(oa_path) {
+                path_order.push(move oa_path)
+            }
+        }
+    }
+
+    let w = std.json.Writer.new()
+    w.begin_object()
+    w.field_str("openapi", "3.1.0")
+
+    w.key("info")
+    w.begin_object()
+    w.field_str("title", site_name)
+    w.field_str("version", version)
+    if !table.site_tagline.trim().is_empty() {
+        w.field_str("description", table.site_tagline)
+    }
+    w.end_object()
+
+    w.key("servers")
+    w.begin_array()
+    w.begin_object()
+    w.field_str("url", trimmed_origin)
+    w.end_object()
+    w.end_array()
+
+    w.key("paths")
+    w.begin_object()
+    for p in 0..path_order.len() {
+        let target_path = path_order[p]
+        w.key(target_path)
+        w.begin_object()
+        let emitted_methods: Set<str> = Set.new()
+        for i in 0..table.routes.len() {
+            let r = table.routes[i]
+            if r.mode == .EdgeApi || r.mode == .EdgeSsr {
+                let (oa_path, param_names) = normalize_openapi_path_and_params(r.pattern)
+                let mkey = openapi_method_key(r.method)
+                if oa_path == target_path && emitted_methods.insert(mkey.clone()) {
+                    w.key(mkey)
+                    w.begin_object()
+                    w.field_str("operationId", r.id)
+                    w.field_str("summary", r.summary)
+                    w.field_str("x-edda-mode", openapi_mode_label(r.mode))
+                    w.field_str("x-edda-tier", edda_dom.Tier.label(r.expected_tier))
+                    if !param_names.is_empty() {
+                        w.key("parameters")
+                        w.begin_array()
+                        for k in 0..param_names.len() {
+                            w.begin_object()
+                            w.field_str("name", param_names[k])
+                            w.field_str("in", "path")
+                            w.field_bool("required", true)
+                            w.key("schema")
+                            w.begin_object()
+                            w.field_str("type", "string")
+                            w.end_object()
+                            w.end_object()
+                        }
+                        w.end_array()
+                    }
+                    w.key("responses")
+                    w.begin_object()
+                    w.key("200")
+                    w.begin_object()
+                    if r.mode == .EdgeApi {
+                        w.field_str("description", "JSON response")
+                        w.key("content")
+                        w.begin_object()
+                        w.key("application/json")
+                        w.begin_object()
+                        w.key("schema")
+                        w.begin_object()
+                        w.field_str("type", "object")
+                        w.end_object()
+                        w.end_object()
+                        w.end_object()
+                    } else {
+                        w.field_str("description", "Server-rendered HTML document")
+                        w.key("content")
+                        w.begin_object()
+                        w.key("text/html")
+                        w.begin_object()
+                        w.key("schema")
+                        w.begin_object()
+                        w.field_str("type", "string")
+                        w.end_object()
+                        w.end_object()
+                        w.end_object()
+                    }
+                    w.end_object()
+                    w.end_object()
+                    w.end_object()
+                }
+            }
+        }
+        w.end_object()
+    }
+    w.end_object()
+
+    w.end_object()
+    let compact = w.finish()
+    std.json.format_pretty(compact) ?? compact
+}

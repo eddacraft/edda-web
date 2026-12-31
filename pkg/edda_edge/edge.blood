@@ -1,0 +1,159 @@
+/// Edge WASM SSR/API service layers (EdgeKv, EdgeEnv, EdgeClock) and zero-socket test providers.
+namespace edda_edge
+
+pub const DEFAULT_FIXED_EPOCH_SECS: u64 = 1_798_492_800u64
+
+@derive(Eq, Show)
+pub struct KvError {
+    pub detail: str
+}
+
+pub service EdgeKv {
+    fn get(key: str) -> Option<str>
+    fn put(key: str, val: str, ttl_secs: u64) -> () fails { KvError }
+    fn delete(key: str) -> bool
+}
+
+priv fn map_get_cloned(m: Map<str, str>, key: str) -> Option<str> {
+    match m.get_view(key) {
+        .Some(v) => .Some(v.to_owned()),
+        .None => .None,
+    }
+}
+
+priv fn build_pair_map(pairs: Vec<(str, str)>) -> Map<str, str> {
+    let m: Map<str, str> = Map.new()
+    for i in 0..pairs.len() {
+        m.insert(pairs[i].0.clone(), pairs[i].1.clone())
+    }
+    move m
+}
+
+priv fn new_seeded_store(pairs: Vec<(str, str)>) -> Shared<Mutex<Map<str, str>>> {
+    Shared.new_mutex<Map<str, str>>(build_pair_map(pairs))
+}
+
+pub layer EdgeKv.Memory: EdgeKv {
+    let store: Shared<Mutex<Map<str, str>>> = Shared.new_mutex<Map<str, str>>(Map.new())
+
+    fn get(key: str) -> Option<str> {
+        Shared.with_mutex(store, { m => map_get_cloned(m, key) })
+    }
+
+    fn put(key: str, val: str, _ttl_secs: u64) -> () fails { KvError } {
+        Shared.with_mutex(store, { mut m =>
+            m.insert(key.clone(), val.clone())
+        })
+    }
+
+    fn delete(key: str) -> bool {
+        Shared.with_mutex(store, { mut m =>
+            m.remove(key).is_some()
+        })
+    }
+}
+
+pub layer EdgeKv.Seeded(initial: Vec<(str, str)>): EdgeKv {
+    let store: Shared<Mutex<Map<str, str>>> = new_seeded_store(initial)
+
+    fn get(key: str) -> Option<str> {
+        Shared.with_mutex(store, { m => map_get_cloned(m, key) })
+    }
+
+    fn put(key: str, val: str, _ttl_secs: u64) -> () fails { KvError } {
+        Shared.with_mutex(store, { mut m =>
+            m.insert(key.clone(), val.clone())
+        })
+    }
+
+    fn delete(key: str) -> bool {
+        Shared.with_mutex(store, { mut m =>
+            m.remove(key).is_some()
+        })
+    }
+}
+
+pub layer EdgeKv.ReadOnly(initial: Vec<(str, str)>): EdgeKv {
+    let store: Shared<Mutex<Map<str, str>>> = new_seeded_store(initial)
+
+    fn get(key: str) -> Option<str> {
+        Shared.with_mutex(store, { m => map_get_cloned(m, key) })
+    }
+
+    fn put(_key: str, _val: str, _ttl_secs: u64) -> () fails { KvError } {
+        fail KvError { detail: "read_only_kv" }
+    }
+
+    fn delete(_key: str) -> bool {
+        false
+    }
+}
+
+pub service EdgeEnv {
+    fn var(key: str) -> Option<str>
+}
+
+pub layer EdgeEnv.Empty: EdgeEnv {
+    fn var(_key: str) -> Option<str> {
+        .None
+    }
+}
+
+pub layer EdgeEnv.FromPairs(pairs: Vec<(str, str)>): EdgeEnv {
+    let store: Shared<Mutex<Map<str, str>>> = new_seeded_store(pairs)
+
+    fn var(key: str) -> Option<str> {
+        Shared.with_mutex(store, { m => map_get_cloned(m, key) })
+    }
+}
+
+pub service EdgeClock default EdgeClock.Default {
+    fn now_epoch_secs() -> u64
+}
+
+pub layer EdgeClock.Default: EdgeClock {
+    fn now_epoch_secs() -> u64 {
+        DEFAULT_FIXED_EPOCH_SECS
+    }
+}
+
+pub layer EdgeClock.Fixed(epoch_secs: u64): EdgeClock {
+    fn now_epoch_secs() -> u64 {
+        epoch_secs
+    }
+}
+
+/// One text KV operation yielded to the Worker.
+@derive(Eq, Show, std.Json)
+pub struct KvCommand {
+    pub op: str
+    pub key: str
+    pub value: str = ""
+    pub ttl_secs: u64 = 0u64
+}
+
+/// Present the route's prefetched keys to its synchronous handler. Capture
+/// mutations in order so the Worker can await them before sending the response.
+pub layer EdgeKv.Staged(initial: Vec<(str, str)>, writes: Shared<Mutex<Vec<KvCommand>>>): EdgeKv {
+    let store: Shared<Mutex<Map<str, str>>> = new_seeded_store(initial)
+
+    fn get(key: str) -> Option<str> {
+        Shared.with_mutex(store, { m => map_get_cloned(m, key) })
+    }
+
+    fn put(key: str, val: str, ttl_secs: u64) -> () fails { KvError } {
+        Shared.with_mutex(store, { mut m =>
+            m.insert(key.clone(), val.clone())
+        })
+        Shared.with_mutex(writes, { mut pending =>
+            pending.push(KvCommand { op: "kv_put", key: key.clone(), value: val.clone(), ttl_secs })
+        })
+    }
+
+    fn delete(key: str) -> bool {
+        Shared.with_mutex(writes, { mut pending =>
+            pending.push(KvCommand { op: "kv_delete", key: key.clone() })
+        })
+        Shared.with_mutex(store, { mut m => m.remove(key).is_some() })
+    }
+}

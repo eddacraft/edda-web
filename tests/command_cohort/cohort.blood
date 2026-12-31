@@ -1,0 +1,80 @@
+/// Real zero-import WASM fixture for the island host contract.
+namespace command_cohort
+
+priv struct State {
+    priv name: str
+    priv replies: str
+}
+
+priv fn render(state: State) -> edda_island.View<u32> {
+    let v = edda_island.View.new<u32>()
+    v.div({ mut el => el.text(state.replies) })
+    for i in 1u32..7u32 {
+        v.on_command(i, i)
+    }
+    if state.replies.is_empty() {
+        v.fetch(1u32, "/${state.name}")
+        v.fetch(2u32, "/late-${state.name}")
+        v.timer(3u32, 5u32)
+        v.timer(4u32, 50u32)
+        v.cancel_timer(4u32)
+        v.on_navigation(5u32)
+        v.push_history(6u32, "/history-${state.name}")
+    }
+    move v
+}
+
+@export("edda_island_open")
+pub fn open(name: [u8], _props: [u8]) -> u64 {
+    let state = State { name: std.text.from_utf8_lossy(name), replies: "" }
+    std.hot.box_new<edda_island.IslandHost<State, u32>>(edda_island.IslandHost.new<State, u32>(move state))
+}
+
+@export("edda_island_hydrate")
+pub fn hydrate(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<edda_island.IslandHost<State, u32>>(handle) else { return 0u32 }
+    let v = render(h.state)
+    let n = h.mount(move v, mut out)
+    let _ = std.hot.try_box_put<edda_island.IslandHost<State, u32>>(handle, move h)
+    n
+}
+
+@export("edda_island_event")
+pub fn event(handle: u64, slot: u32, payload: [u8], mut out: [u8]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<edda_island.IslandHost<State, u32>>(handle) else { return 0u32 }
+    let n = 0u32
+    if h.binding_at(slot) is .Some((id, _kind)) {
+        let text = std.text.from_utf8_lossy(payload)
+        h.state.replies.push("[${id},${text}]\n")
+        let v = render(h.state)
+        n = h.update(move v, mut out)
+    }
+    let _ = std.hot.try_box_put<edda_island.IslandHost<State, u32>>(handle, move h)
+    n
+}
+
+@export("edda_island_flush")
+pub fn flush(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<edda_island.IslandHost<State, u32>>(handle) else { return 0u32 }
+    let n = h.flush(mut out)
+    let _ = std.hot.try_box_put<edda_island.IslandHost<State, u32>>(handle, move h)
+    n
+}
+
+@export("edda_island_close")
+pub fn close(handle: u64) -> u32 {
+    if std.hot.try_box_drop<edda_island.IslandHost<State, u32>>(handle) { 1u32 } else { 0u32 }
+}
+
+@export("edda_island_root")
+pub fn root(flag: u32) -> u32 {
+    if flag != 0u32 {
+        let buf: [u8; 32] = [0u8; 32]
+        let h = open("fixture", "{}")
+        let _ = hydrate(h, mut buf)
+        let _ = event(h, 0u32, "", mut buf)
+        let _ = flush(h, mut buf)
+        let _ = close(h)
+    }
+    0u32
+}

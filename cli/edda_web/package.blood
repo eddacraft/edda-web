@@ -1,0 +1,21 @@
+/// Native Blood CLI for edda-web (`new`, `dev`, `build --target cloudflare`, `verify`).
+Package {
+    name: "edda_web"
+    version: "0.2.0-rc.1"
+    src: "."
+    entry: "edda_web.main"
+    caps: [.Fs, .Net, .Process, .Env, .Stdio, .Clock, .Random, .Scheduler]
+    test_caps: [.Fs, .Net, .Process, .Env, .Stdio, .Clock, .Random, .Scheduler]
+    deps: [
+        Dep { name: "edda_dom", caps: [] }
+        Dep { name: "edda_router", caps: [] }
+        Dep { name: "edda_content", caps: [] }
+        Dep { name: "edda_island", caps: [] }
+        Dep { name: "edda_edge", caps: [] }
+        Dep { name: "edda_verify", caps: [] }
+        Dep { name: "edda_build", caps: [.Fs, .Process, .Env, .Stdio, .Clock] }
+        Dep { name: "eddacraft_public", allow_ffi: true, caps: [] }
+        Dep { name: "toml", source: .Blood }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+}

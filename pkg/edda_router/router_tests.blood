@@ -1,0 +1,186 @@
+namespace edda_router
+
+priv fn mk_spec(id: str, method: HttpMethod, pattern: str, mode: RouteMode) -> RouteSpec {
+    RouteSpec {
+        id: id.clone(),
+        method,
+        pattern: pattern.clone(),
+        mode,
+        expected_tier: .Tier0,
+        summary: "Route ${id}",
+        public_index: true,
+    }
+}
+
+test "basic route mapping" {
+    assert route_to_static_path("/") == "index.html"
+    assert route_to_static_path("") == "index.html"
+    assert route_to_static_path("/docs/architecture") == "docs/architecture/index.html"
+    assert route_to_static_path("/404.html") == "404.html"
+    assert route_to_jsonld_url("/") == "/_edda/ld/index.jsonld"
+    assert route_to_jsonld_url("/docs/architecture") == "/_edda/ld/docs__architecture.jsonld"
+}
+
+test "http method roundtrip parsing and string formatting" {
+    let methods: [HttpMethod; 7] = [.Get, .Post, .Put, .Delete, .Patch, .Head, .Options]
+    let labels: [str; 7] = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"]
+    for i in 0..methods.len() {
+        assert HttpMethod.as_str(methods[i]) == labels[i]
+        assert HttpMethod.from_str(labels[i]) == .Some(methods[i])
+    }
+    assert HttpMethod.from_str(" get ") == .Some(.Get)
+    assert HttpMethod.from_str("post") == .Some(.Post)
+    assert HttpMethod.from_str("TRACE") == .None
+    assert HttpMethod.from_str("") == .None
+}
+
+test "pattern validation rejects invalid patterns and malformed params" {
+    let rt = RouteTable.new("https://eddacraft.ai", "EddaCraft", "Decision Integrity")
+
+    assert (try rt.add(mk_spec("empty", .Get, "", .Static))) == .Err(.EmptyPattern)
+    assert (try rt.add(mk_spec("no_slash", .Get, "docs/intro", .Static)))
+        == .Err(.MissingLeadingSlash { pattern: "docs/intro" })
+    assert (try rt.add(mk_spec("empty_braces", .Get, "/docs/{}", .EdgeSsr)))
+        == .Err(.InvalidParam { segment: "{}" })
+    assert (try rt.add(mk_spec("digit_start", .Get, "/docs/{123}", .EdgeSsr)))
+        == .Err(.InvalidParam { segment: "{123}" })
+    assert (try rt.add(mk_spec("hyphen_ident", .Get, "/docs/{slug-id}", .EdgeSsr)))
+        == .Err(.InvalidParam { segment: "{slug-id}" })
+    assert (try rt.add(mk_spec("partial_brace", .Get, "/docs/pre{id}", .EdgeSsr)))
+        == .Err(.InvalidParam { segment: "pre{id}" })
+    assert (try rt.add(mk_spec("mid_wildcard", .Get, "/files/{*rest}/edit", .EdgeSsr)))
+        == .Err(.InvalidParam { segment: "{*rest}" })
+    assert (try rt.add(mk_spec("empty_wildcard", .Get, "/files/{*}", .EdgeSsr)))
+        == .Err(.InvalidParam { segment: "{*}" })
+    assert (try rt.add(mk_spec("dup_param", .Get, "/orgs/{id}/users/{id}", .EdgeSsr)))
+        == .Err(.InvalidParam { segment: "{id}" })
+    assert (try rt.add(mk_spec("double_slash", .Get, "/docs//intro", .Static)))
+        == .Err(.InvalidParam { segment: "" })
+}
+
+test "structural route conflict detection per method" {
+    let rt = RouteTable.new("https://eddacraft.ai", "EddaCraft", "Decision Integrity")
+    rt.add(mk_spec("doc_by_slug", .Get, "/docs/{slug}", .EdgeSsr))?
+    rt.add(mk_spec("doc_static", .Get, "/docs/overview", .Static))?
+    rt.add(mk_spec("doc_wild", .Get, "/docs/{*rest}", .EdgeSsr))?
+    rt.add(mk_spec("doc_post", .Post, "/docs/{id}", .EdgeApi))?
+
+    assert (try rt.add(mk_spec("doc_by_id", .Get, "/docs/{id}", .EdgeSsr)))
+        == .Err(.DuplicateRoute { method: "GET", pattern: "/docs/{id}" })
+    assert (try rt.add(mk_spec("doc_wild_dup", .Get, "/docs/{*path}", .EdgeSsr)))
+        == .Err(.DuplicateRoute { method: "GET", pattern: "/docs/{*path}" })
+    assert (try rt.add(mk_spec("trailing_dup", .Get, "/docs/overview/", .Static)))
+        == .Err(.DuplicateRoute { method: "GET", pattern: "/docs/overview/" })
+}
+
+test "priority matching exact over parameterized over wildcard and param decoding" {
+    let rt = RouteTable.new("https://eddacraft.ai", "EddaCraft", "Decision Integrity")
+    // Register in reverse priority order (wildcard first, param second, static last)
+    rt.add(mk_spec("wild_docs", .Get, "/docs/{*rest}", .EdgeSsr))?
+    rt.add(mk_spec("param_docs", .Get, "/docs/{slug}", .EdgeSsr))?
+    rt.add(mk_spec("static_arch", .Get, "/docs/architecture", .Static))?
+    rt.add(mk_spec("root", .Get, "/", .Static))?
+
+    // Static beats param and wildcard, including trailing slash + query + fragment
+    let m_static = rt.match_url(.Get, "/docs/architecture/?ref=nav#top")
+    assert m_static.is_some()
+    let .Some(ms) = m_static else { return }
+    assert ms.route_id == "static_arch"
+    assert ms.mode == .Static
+    assert ms.params.is_empty()
+
+    // Parameterized beats wildcard and percent-decodes parameter value
+    let m_param = rt.match_url(.Get, "/docs/hello%20world%2B1?v=2#sec")
+    let .Some(mp) = m_param else {
+        assert false
+        return
+    }
+    assert mp.route_id == "param_docs"
+    assert mp.param("slug") == .Some("hello world+1")
+    assert mp.param("missing") == .None
+
+    // Wildcard matches multi-segment tail with percent-decoding
+    let m_wild = rt.match_url(.Get, "/docs/guides/v1/caf%C3%A9%20spec/")
+    let .Some(mw) = m_wild else {
+        assert false
+        return
+    }
+    assert mw.route_id == "wild_docs"
+    assert mw.param("rest") == .Some("guides/v1/café spec")
+
+    // Root route preserved with query/fragment
+    let m_root = rt.match_url(.Get, "/?utm=agent#hero")
+    let .Some(mr) = m_root else {
+        assert false
+        return
+    }
+    assert mr.route_id == "root"
+}
+
+test "head fallback to get and explicit head override" {
+    let rt = RouteTable.new("https://eddacraft.ai", "EddaCraft", "Decision Integrity")
+    rt.add(mk_spec("get_doc", .Get, "/docs/{slug}", .EdgeSsr))?
+    rt.add(mk_spec("get_ping", .Get, "/api/ping", .EdgeApi))?
+    rt.add(mk_spec("head_ping", .Head, "/api/ping", .EdgeApi))?
+    rt.add(mk_spec("post_only", .Post, "/api/evaluate", .EdgeApi))?
+
+    let fallback = rt.match_url(.Head, "/docs/intro")
+    let .Some(fb) = fallback else {
+        assert false
+        return
+    }
+    assert fb.route_id == "get_doc"
+    assert fb.param("slug") == .Some("intro")
+
+    let explicit = rt.match_url(.Head, "/api/ping")
+    let .Some(ex) = explicit else {
+        assert false
+        return
+    }
+    assert ex.route_id == "head_ping"
+
+    assert rt.match_url(.Head, "/api/evaluate") == .None
+}
+
+test "allowed methods and static vs dynamic route partitioning" {
+    let rt = RouteTable.new("https://eddacraft.ai", "EddaCraft", "Decision Integrity")
+    rt.add(mk_spec("home", .Get, "/", .Static))?
+    rt.add(mk_spec("docs_index", .Get, "/docs", .Static))?
+    rt.add(mk_spec("api_list", .Get, "/api/rules", .EdgeApi))?
+    rt.add(mk_spec("api_create", .Post, "/api/rules", .EdgeApi))?
+    rt.add(mk_spec("api_eval", .Post, "/api/eval", .EdgeApi))?
+    rt.add(mk_spec("doc_slug", .Get, "/docs/{slug}", .EdgeSsr))?
+
+    assert rt.allowed_methods("/api/rules?limit=10") == [.Get, .Head, .Post]
+    assert rt.allowed_methods("/api/eval") == [.Post]
+    assert rt.allowed_methods("/docs/any-topic/") == [.Get, .Head]
+    assert rt.allowed_methods("/nonexistent") == []
+
+    let statics = rt.static_routes()
+    let dynamics = rt.dynamic_routes()
+    assert statics.len() == 2
+    assert statics[0].id == "home"
+    assert statics[1].id == "docs_index"
+    assert dynamics.len() == 4
+}
+
+test "url query splitting parsing and percent decoding" {
+    let (p1, q1) = split_path_and_query("/api/search?q=decision+integrity&tag=a%2Bb#results")
+    assert p1 == "/api/search"
+    assert q1 == "q=decision+integrity&tag=a%2Bb"
+
+    let pairs = parse_query(q1)
+    assert pairs.len() == 2
+    assert query_get(pairs, "q") == .Some("decision integrity")
+    assert query_get(pairs, "tag") == .Some("a+b")
+    assert query_get(pairs, "missing") == .None
+
+    let (p2, q2) = split_path_and_query("https://eddacraft.ai/api/health?verbose#top")
+    assert p2 == "/api/health"
+    assert q2 == "verbose"
+    let pairs2 = parse_query("?verbose&&mode=strict")
+    assert query_get(pairs2, "verbose") == .Some("")
+    assert query_get(pairs2, "mode") == .Some("strict")
+
+    assert percent_decode("c++%20100%25%2G") == "c++ 100%%2G"
+}

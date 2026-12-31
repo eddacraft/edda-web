@@ -1,0 +1,12 @@
+/// Freestanding wasm32-unknown island lifecycle, EDOP binary DOM patch stream, and route-cohort coalescer.
+Package {
+    name: "edda_island"
+    version: "0.2.0-rc.1"
+    src: "."
+    caps: []
+    test_caps: []
+    deps: [
+        Dep { name: "edda_dom", caps: [] }
+        Dep { name: "html", source: .Blood }
+    ]
+}

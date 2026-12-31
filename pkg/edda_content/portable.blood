@@ -1,0 +1,85 @@
+/// Shared public articles use the blodbok heading and sibling filename conventions.
+namespace edda_content
+
+priv fn portable_path(path: str) -> bool {
+    if !is_valid_canonical_path(path) || path.contains("//") || path.contains("\\") {
+        return false
+    }
+    true
+}
+
+/// Work on the renderer's anchor elements so a fenced example or inline
+/// code span keeps its original text. Trusted source only, as for TOML.
+priv fn portable_links(rendered: str, siblings: Vec<(str, str)>) -> str fails { ContentError } {
+    let routes: Map<str, str> = Map.new()
+    for i in 0..siblings.len() {
+        let (name, path) = siblings[i]
+        if !name.ends_with(".md") || name.contains("/") || name.contains("\\") ||
+            name.contains("#") || !portable_path(path) || routes.lookup(name) is .Some(_) {
+            fail .InvalidPortableArticle { detail: "invalid or repeated mapping for $name" }
+        }
+        routes.insert(name.clone(), html.escape_attr(path))
+    }
+    let prefix = "<a href=\""
+    let from = 0u64
+    let out = ""
+    while from < rendered.len() {
+        let open = rendered.find_from(prefix, from) catch { NotFound { .. } => break }
+        let start = open + prefix.len()
+        let end = rendered.find_from("\"", start) catch {
+            NotFound { .. } => fail .InvalidPortableArticle { detail: "unclosed anchor" }
+        }
+        let href = rendered[start..end].clone()
+        out.push(rendered[from..start])
+        if href.starts_with("#") || href.starts_with("https://") || href.starts_with("http://") {
+            out.push(href)
+        } else {
+            let hash = href.find("#") ?? href.len()
+            let name = href[0..hash].clone()
+            let .Some(route) = routes.lookup(name) else {
+                fail .InvalidPortableArticle { detail: "unmapped link $name" }
+            }
+            out.push(route)
+            out.push(href[hash..])
+        }
+        from = end
+    }
+    out.push(rendered[from..])
+    move out
+}
+
+pub struct PortablePage {
+    pub path: str
+    pub description: str
+    pub date: str
+}
+
+/// Render a reviewed, public H1-first article. Both metadata dialects are
+/// deliberately excluded. Keep private articles out of the input list.
+pub fn parse_portable_doc(raw: str, page: PortablePage,
+    siblings: Vec<(str, str)>) -> ContentDoc fails { ContentError } {
+    let body = raw.replace("\r\n", "\n").trim().clone()
+    if !body.starts_with("# ") {
+        fail .InvalidPortableArticle { detail: "expected a public article starting with # Title" }
+    }
+    let (headings, titles) = extract_headings(body)
+    if headings.is_empty() || headings[0].level != 1 {
+        fail .EmptyTitle
+    }
+    if titles != 1 {
+        fail .InvalidPortableArticle { detail: "expected exactly one H1" }
+    }
+    if !portable_path(page.path) {
+        fail .InvalidCanonicalPath { path: page.path.clone() }
+    }
+    let meta = Frontmatter {
+        title: headings[0].title.clone(), description: page.description.clone(), path: page.path.clone(),
+        date: page.date.clone(), section: "docs", schema_type: "TechArticle", draft: false, tags: [],
+    }
+    validate_frontmatter(meta)?
+    let rendered = md.to_html_with(body, md.Options { flavor: .Gfm, heading_ids: true })
+    let linked = portable_links(rendered, siblings)?
+    ContentDoc {
+        meta: move meta, raw_markdown: move body, html_body: move linked, headings: move headings,
+    }
+}

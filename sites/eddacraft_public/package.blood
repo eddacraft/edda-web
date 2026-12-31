@@ -1,0 +1,19 @@
+/// eddacraft public showcase site: Nordic Terminal aesthetic, Tier 0 docs/marketing, Tier 1 CLI docs, Tier 2 anvil policy island, Edge SSR/API.
+Package {
+    name: "eddacraft_public"
+    version: "0.2.0-rc.1"
+    src: "."
+    entry: "eddacraft_public.wasm_root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["edda_*"] }
+    deps: [
+        Dep { name: "edda_dom", caps: [] }
+        Dep { name: "edda_router", caps: [] }
+        Dep { name: "edda_content", caps: [] }
+        Dep { name: "edda_island", caps: [] }
+        Dep { name: "edda_edge", caps: [] }
+        Dep { name: "edda_verify", caps: [] }
+        Dep { name: "eddacraft_islands", allow_ffi: true, caps: [] }
+    ]
+}

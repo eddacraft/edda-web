@@ -1,0 +1,824 @@
+/// Core zero-capability DOM AST, Tier 0/1/2 classifier, and HTML5 document model.
+namespace edda_dom
+
+@derive(Copy, Eq, Hash, Show, std.Json)
+pub enum Tier {
+    /// 0 B JS, 0 B WASM. Pure semantic HTML + CSS.
+    Tier0
+    /// Micro-delegate JS (<3 KB Brotli): copy buttons, theme toggles, tabs, dialogs.
+    Tier1
+    /// Freestanding wasm32-unknown hydrating islands + binary DOM patch buffer.
+    Tier2
+}
+
+pub fn Tier.label(t: Tier) -> str {
+    match t {
+        .Tier0 => "Tier0",
+        .Tier1 => "Tier1",
+        .Tier2 => "Tier2",
+    }
+}
+
+pub fn Tier.max(a: Tier, b: Tier) -> Tier {
+    match (a, b) {
+        (.Tier2, _) => .Tier2,
+        (_, .Tier2) => .Tier2,
+        (.Tier1, _) => .Tier1,
+        (_, .Tier1) => .Tier1,
+        _ => .Tier0,
+    }
+}
+
+@derive(Eq, Show, std.Json)
+pub enum Action {
+    CopyText { target_selector: str }
+    ToggleAttr { target_id: str, attr: str }
+    SwitchTab { group: str, index: u32 }
+    ToggleTheme { storage_key: str }
+    ToggleDialog { dialog_id: str }
+}
+
+@derive(Eq, Show, std.Json)
+pub struct Attr {
+    pub key: str
+    pub val: str
+}
+
+pub fn attr(key: str, val: str) -> Attr {
+    Attr { key: key.clone(), val: val.clone() }
+}
+
+@derive(Copy, Eq, Hash, Show, std.Json)
+pub enum IslandTrigger {
+    Load
+    Idle
+    Visible
+    Interact
+}
+
+pub fn IslandTrigger.as_str(t: IslandTrigger) -> str {
+    match t {
+        .Load => "load",
+        .Idle => "idle",
+        .Visible => "visible",
+        .Interact => "interact",
+    }
+}
+
+@derive(Eq, Show, std.Json)
+pub struct IslandRef {
+    pub module_name: str
+    pub island_id: str
+    pub props_json: str
+    pub trigger: IslandTrigger
+}
+
+pub enum Node {
+    Text(str)
+    RawHtml(str)
+    Fragment(Vec<Node>)
+    Elem {
+        tag: str
+        attrs: Vec<Attr>
+        actions: Vec<Action>
+        children: Vec<Node>
+    }
+    IslandMount {
+        module_name: str
+        island_id: str
+        props_json: str
+        trigger: IslandTrigger
+        ssr_fallback: Box<Node>
+    }
+}
+
+@derive(Eq, Show, std.Json)
+pub struct HeadLink {
+    pub rel: str
+    pub href: str
+    pub media_type: str
+}
+
+@derive(Eq, Show, std.Json)
+pub struct MetaTag {
+    pub name: str
+    pub property: str
+    pub content: str
+}
+
+pub struct Document {
+    pub lang: str
+    pub title: str
+    pub description: str
+    pub canonical_url: str
+    pub stylesheets: Vec<str>
+    pub inline_css: str
+    pub head_links: Vec<HeadLink>
+    pub meta_tags: Vec<MetaTag>
+    pub json_ld_url: str
+    pub cohort_wasm_url: str
+    pub body_attrs: Vec<Attr>
+    pub body: Node
+}
+
+pub fn Document.new(title: str, description: str, canonical_url: str, move body: Node) -> Document {
+    Document {
+        lang: "en",
+        title: title.clone(),
+        description: description.clone(),
+        canonical_url: canonical_url.clone(),
+        stylesheets: [],
+        inline_css: "",
+        head_links: [],
+        meta_tags: [],
+        json_ld_url: "",
+        cohort_wasm_url: "",
+        body_attrs: [],
+        body: move body,
+    }
+}
+
+pub fn compute_tier(node: Node) -> Tier {
+    match node {
+        .Text(_) => .Tier0,
+        .RawHtml(_) => .Tier0,
+        .IslandMount { .. } => .Tier2,
+        .Fragment(children) => {
+            let current = Tier.Tier0
+            for i in 0..children.len() {
+                current = Tier.max(current, compute_tier(children[i]))
+                if current == .Tier2 { return .Tier2 }
+            }
+            current
+        },
+        .Elem { actions, children, .. } => {
+            let current = if actions.is_empty() { Tier.Tier0 } else { Tier.Tier1 }
+            for i in 0..children.len() {
+                current = Tier.max(current, compute_tier(children[i]))
+                if current == .Tier2 { return .Tier2 }
+            }
+            current
+        },
+    }
+}
+
+pub fn collect_islands(node: Node) -> Vec<IslandRef> {
+    let out: Vec<IslandRef> = []
+    collect_islands_into(node, mut out)
+    move out
+}
+
+priv fn collect_islands_into(node: Node, mut out: Vec<IslandRef>) {
+    match node {
+        .Text(_) => {},
+        .RawHtml(_) => {},
+        .Fragment(children) => {
+            for i in 0..children.len() {
+                collect_islands_into(children[i], mut out)
+            }
+        },
+        .Elem { children, .. } => {
+            for i in 0..children.len() {
+                collect_islands_into(children[i], mut out)
+            }
+        },
+        .IslandMount { module_name, island_id, props_json, trigger, ssr_fallback } => {
+            out.push(IslandRef {
+                module_name: module_name.clone(),
+                island_id: island_id.clone(),
+                props_json: props_json.clone(),
+                trigger,
+            })
+            collect_islands_into(ssr_fallback.view(), mut out)
+        },
+    }
+}
+
+pub fn collect_links_and_ids(doc: Document) -> (Vec<str>, Vec<str>) {
+    let links: Vec<str> = []
+    let ids: Vec<str> = []
+    for i in 0..doc.stylesheets.len() {
+        links.push(doc.stylesheets[i].clone())
+    }
+    if !doc.json_ld_url.is_empty() {
+        links.push(doc.json_ld_url.clone())
+    }
+    if !doc.cohort_wasm_url.is_empty() {
+        links.push(doc.cohort_wasm_url.clone())
+    }
+    for i in 0..doc.head_links.len() {
+        if !doc.head_links[i].href.is_empty() {
+            links.push(doc.head_links[i].href.clone())
+        }
+    }
+    for i in 0..doc.body_attrs.len() {
+        if eq_ascii_icase(doc.body_attrs[i].key, "id") && !doc.body_attrs[i].val.is_empty() {
+            ids.push(doc.body_attrs[i].val.clone())
+        }
+    }
+    collect_node_links_and_ids(doc.body, mut links, mut ids)
+    (move links, move ids)
+}
+
+priv fn collect_node_links_and_ids(node: Node, mut links: Vec<str>, mut ids: Vec<str>) {
+    match node {
+        .Text(_) => {},
+        .RawHtml(raw) => {
+            let starts: Vec<u64> = []
+            extract_raw_html_links_and_ids(raw, mut links, mut ids, mut starts)
+        },
+        .Fragment(children) => {
+            for i in 0..children.len() {
+                collect_node_links_and_ids(children[i], mut links, mut ids)
+            }
+        },
+        .Elem { attrs, children, .. } => {
+            for i in 0..attrs.len() {
+                if (eq_ascii_icase(attrs[i].key, "href") || eq_ascii_icase(attrs[i].key, "src")) && !attrs[i].val.is_empty() {
+                    links.push(attrs[i].val.clone())
+                }
+                if eq_ascii_icase(attrs[i].key, "id") && !attrs[i].val.is_empty() {
+                    ids.push(attrs[i].val.clone())
+                }
+            }
+            for i in 0..children.len() {
+                collect_node_links_and_ids(children[i], mut links, mut ids)
+            }
+        },
+        .IslandMount { island_id, ssr_fallback, .. } => {
+            if !island_id.is_empty() {
+                ids.push(island_id.clone())
+            }
+            collect_node_links_and_ids(ssr_fallback.view(), mut links, mut ids)
+        },
+    }
+}
+
+priv fn ascii_lower_byte(c: u8) -> u8 {
+    if c >= 'A' && c <= 'Z' { c + 32u8 } else { c }
+}
+
+priv fn eq_ascii_icase(a: str, b: str) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if ascii_lower_byte(a.byte(i)) != ascii_lower_byte(b.byte(i)) {
+            return false
+        }
+    }
+    true
+}
+
+priv fn is_ascii_alpha(c: u8) -> bool {
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+priv fn is_ascii_ws(c: u8) -> bool {
+    c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 12u8
+}
+
+priv fn is_tag_name_byte(c: u8) -> bool {
+    is_ascii_alpha(c) || (c >= '0' && c <= '9') || c == '-' || c == ':'
+}
+
+priv fn classify_raw_attr(raw: str, start: u64, end: u64) -> u8 {
+    let len = end - start
+    if len == 2u64 {
+        if ascii_lower_byte(raw.byte(start)) == 'i' && ascii_lower_byte(raw.byte(start + 1u64)) == 'd' {
+            return 2u8
+        }
+    } else if len == 3u64 {
+        if ascii_lower_byte(raw.byte(start)) == 's'
+            && ascii_lower_byte(raw.byte(start + 1u64)) == 'r'
+            && ascii_lower_byte(raw.byte(start + 2u64)) == 'c'
+        {
+            return 1u8
+        }
+    } else if len == 4u64 {
+        if ascii_lower_byte(raw.byte(start)) == 'h'
+            && ascii_lower_byte(raw.byte(start + 1u64)) == 'r'
+            && ascii_lower_byte(raw.byte(start + 2u64)) == 'e'
+            && ascii_lower_byte(raw.byte(start + 3u64)) == 'f'
+        {
+            return 1u8
+        }
+    }
+    0u8
+}
+
+priv fn decode_html_attr_slice(raw: str, start: u64, end: u64) -> str {
+    let out = std.bytes.Bytes.with_capacity(end - start)
+    let i = start
+    while i < end {
+        let b = raw.byte(i)
+        if b == '&' {
+            if i + 4u64 < end
+                && raw.byte(i + 1u64) == 'a'
+                && raw.byte(i + 2u64) == 'm'
+                && raw.byte(i + 3u64) == 'p'
+                && raw.byte(i + 4u64) == ';'
+            {
+                out.push_byte('&')
+                i += 5u64
+            } else if i + 5u64 < end
+                && raw.byte(i + 1u64) == 'q'
+                && raw.byte(i + 2u64) == 'u'
+                && raw.byte(i + 3u64) == 'o'
+                && raw.byte(i + 4u64) == 't'
+                && raw.byte(i + 5u64) == ';'
+            {
+                out.push_byte('"')
+                i += 6u64
+            } else if i + 4u64 < end
+                && raw.byte(i + 1u64) == '#'
+                && raw.byte(i + 2u64) == '3'
+                && raw.byte(i + 3u64) == '9'
+                && raw.byte(i + 4u64) == ';'
+            {
+                out.push_byte('\'')
+                i += 5u64
+            } else {
+                out.push_byte(b)
+                i += 1u64
+            }
+        } else {
+            out.push_byte(b)
+            i += 1u64
+        }
+    }
+    out.to_str() ?? ""
+}
+
+// HTML raw text and RCDATA can contain literal examples of markup. Only
+// the matching end tag resumes scanning. Opening attributes still count.
+priv fn after_element_text(raw: str, start: u64, tag: str) -> u64 {
+    if eq_ascii_icase(tag, "plaintext") { return raw.len() }
+    if !(eq_ascii_icase(tag, "textarea") || eq_ascii_icase(tag, "title")
+        || eq_ascii_icase(tag, "script") || eq_ascii_icase(tag, "style")
+        || eq_ascii_icase(tag, "iframe") || eq_ascii_icase(tag, "xmp")
+        || eq_ascii_icase(tag, "noembed") || eq_ascii_icase(tag, "noframes"))
+    {
+        return start
+    }
+    let i = start
+    while i + 2u64 + tag.len() < raw.len() {
+        if raw.byte(i) == '<' && raw.byte(i + 1u64) == '/' {
+            let end = i + 2u64 + tag.len()
+            let c = raw.byte(end)
+            if (c == '>' || c == '/' || is_ascii_ws(c))
+                && eq_ascii_icase(raw[i + 2u64..end], tag)
+            {
+                return i
+            }
+        }
+        i += 1
+    }
+    raw.len()
+}
+
+priv fn extract_raw_html_links_and_ids(raw: str, mut links: Vec<str>, mut ids: Vec<str>, mut starts: Vec<u64>) {
+    let n = raw.len()
+    let i: u64 = 0
+    // Track only namespace transitions. foreignObject resumes HTML
+    // parsing and may contain a nested SVG of its own.
+    let foreign: Vec<bool> = []
+    while i < n {
+        if raw.byte(i) != '<' {
+            i += 1
+            continue
+        }
+        i += 1
+        if i >= n { break }
+        if i + 2u64 < n && raw.byte(i) == '!' && raw.byte(i + 1u64) == '-' && raw.byte(i + 2u64) == '-' {
+            i += 3u64
+            let closed = false
+            while i + 2u64 < n {
+                if raw.byte(i) == '-' && raw.byte(i + 1u64) == '-' && raw.byte(i + 2u64) == '>' {
+                    i += 3u64
+                    closed = true
+                    break
+                }
+                i += 1
+            }
+            if !closed { break }
+            continue
+        }
+        if raw.byte(i) == '/' || raw.byte(i) == '!' || raw.byte(i) == '?' {
+            if !foreign.is_empty() && raw.byte(i) == '/' {
+                let end = i + 1u64
+                while end < n && is_tag_name_byte(raw.byte(end)) { end += 1 }
+                let expected = if foreign[foreign.len() - 1u64] { "svg" } else { "foreignObject" }
+                if eq_ascii_icase(raw[i + 1u64..end], expected) {
+                    let _ = foreign.pop() catch { NotFound { .. } => false }
+                }
+            }
+            while i < n && raw.byte(i) != '>' {
+                i += 1
+            }
+            if i < n { i += 1 }
+            continue
+        }
+        if !is_ascii_alpha(raw.byte(i)) {
+            continue
+        }
+        let tag_start = i
+        while i < n && is_tag_name_byte(raw.byte(i)) {
+            i += 1
+        }
+        let tag_end = i
+        let self_closing = false
+        while i < n {
+            while i < n && (is_ascii_ws(raw.byte(i)) || raw.byte(i) == '/') {
+                if raw.byte(i) == '/' && i + 1u64 < n && raw.byte(i + 1u64) == '>' {
+                    self_closing = true
+                }
+                i += 1
+            }
+            if i >= n { break }
+            if raw.byte(i) == '>' {
+                i += 1
+                break
+            }
+            let name_start = i
+            while i < n
+                && !is_ascii_ws(raw.byte(i))
+                && raw.byte(i) != '='
+                && raw.byte(i) != '>'
+                && raw.byte(i) != '/'
+            {
+                i += 1
+            }
+            let name_end = i
+            if name_end == name_start {
+                i += 1
+                continue
+            }
+            let attr_kind = classify_raw_attr(raw, name_start, name_end)
+            while i < n && is_ascii_ws(raw.byte(i)) {
+                i += 1
+            }
+            if i < n && raw.byte(i) == '=' {
+                i += 1
+                while i < n && is_ascii_ws(raw.byte(i)) {
+                    i += 1
+                }
+                let quote = if i < n && (raw.byte(i) == '"' || raw.byte(i) == '\'') { raw.byte(i) } else { 0u8 }
+                if quote != 0u8 {
+                    i += 1
+                }
+                let val_start = i
+                if quote == 0u8 {
+                    while i < n && !is_ascii_ws(raw.byte(i)) && raw.byte(i) != '>' {
+                        i += 1
+                    }
+                } else {
+                    while i < n && raw.byte(i) != quote {
+                        i += 1
+                    }
+                }
+                let val_end = i
+                if quote != 0u8 && i < n { i += 1 }
+                if attr_kind != 0u8 {
+                    let decoded = decode_html_attr_slice(raw, val_start, val_end)
+                    if !decoded.is_empty() {
+                        if attr_kind == 1u8 {
+                            let offset = val_start
+                            while offset < val_end && is_ascii_ws(raw.byte(offset)) { offset += 1 }
+                            starts.push(offset)
+                            links.push(move decoded)
+                        } else {
+                            ids.push(move decoded)
+                        }
+                    }
+                }
+            }
+        }
+        if tag_end < n && (raw.byte(tag_end) == '>' || raw.byte(tag_end) == '/' || is_ascii_ws(raw.byte(tag_end))) {
+            // Only foreign elements honour a closing slash. In HTML,
+            // <textarea/> still consumes text until its explicit end tag.
+            let in_svg = !foreign.is_empty() && foreign[foreign.len() - 1u64]
+            if !self_closing {
+                if eq_ascii_icase(raw[tag_start..tag_end], "svg") {
+                    foreign.push(true)
+                } else if in_svg && eq_ascii_icase(raw[tag_start..tag_end], "foreignObject") {
+                    foreign.push(false)
+                }
+            }
+            if !in_svg || !self_closing {
+                i = after_element_text(raw, i, raw[tag_start..tag_end])
+            }
+        }
+    }
+}
+
+priv fn hex_nibble(n: u32) -> u8 {
+    let d = (n & 0xFu32).to_u8()
+    if d < 10u8 { '0' + d } else { 'a' + (d - 10u8) }
+}
+
+priv fn u32_to_hex8(v: u32) -> str {
+    let out = std.bytes.Bytes.with_capacity(8u64)
+    out.push_byte(hex_nibble(v >> 28u32))
+    out.push_byte(hex_nibble(v >> 24u32))
+    out.push_byte(hex_nibble(v >> 20u32))
+    out.push_byte(hex_nibble(v >> 16u32))
+    out.push_byte(hex_nibble(v >> 12u32))
+    out.push_byte(hex_nibble(v >> 8u32))
+    out.push_byte(hex_nibble(v >> 4u32))
+    out.push_byte(hex_nibble(v))
+    out.to_str() ?? "00000000"
+}
+
+priv fn fnv1a_hex8(scope_name: str, rule_css: str) -> str {
+    let h = std.hash.Fnv64.new()
+    h.update(scope_name)
+    let sep: [u8; 1] = [0u8]
+    h.update(sep)
+    h.update(rule_css)
+    let digest = h.finish()
+    let folded = ((digest >> 32u64) ^ digest).to_u32()
+    u32_to_hex8(folded)
+}
+
+pub fn scoped_class(scope_name: str, rule_css: str) -> (str, str) {
+    let trimmed = rule_css.trim()
+    let hash = fnv1a_hex8(scope_name, trimmed)
+    let cls = "ed_${hash}"
+    (cls.clone(), ".${cls} { ${trimmed} }")
+}
+
+pub fn is_void_tag(tag: str) -> bool {
+    eq_ascii_icase(tag, "area")
+        || eq_ascii_icase(tag, "base")
+        || eq_ascii_icase(tag, "br")
+        || eq_ascii_icase(tag, "col")
+        || eq_ascii_icase(tag, "embed")
+        || eq_ascii_icase(tag, "hr")
+        || eq_ascii_icase(tag, "img")
+        || eq_ascii_icase(tag, "input")
+        || eq_ascii_icase(tag, "link")
+        || eq_ascii_icase(tag, "meta")
+        || eq_ascii_icase(tag, "source")
+        || eq_ascii_icase(tag, "track")
+        || eq_ascii_icase(tag, "wbr")
+}
+
+priv fn write_tag_attr(mut t: html.Tag, key: str, val: str) {
+    if eq_ascii_icase(key, "style") || eq_ascii_icase(key, "srcset") {
+        t.attrs(html.Attrs.new().raw_trusted(key, val))
+    } else {
+        t.attr(key, val)
+    }
+}
+
+priv fn write_action_attrs(mut t: html.Tag, action: Action) {
+    match action {
+        .CopyText { target_selector } => {
+            t.attr("data-edda-copy", target_selector)
+        },
+        .ToggleAttr { target_id, attr: attr_name } => {
+            t.attr("data-edda-toggle", target_id)
+            t.attr("data-edda-attr", attr_name)
+        },
+        .SwitchTab { group, index } => {
+            t.attr("data-edda-tab", group)
+            t.attr("data-edda-tab-idx", "${index}")
+        },
+        .ToggleTheme { storage_key } => {
+            t.attr("data-edda-theme", storage_key)
+        },
+        .ToggleDialog { dialog_id } => {
+            t.attr("data-edda-dialog", dialog_id)
+        },
+    }
+}
+
+priv fn write_elem_head(mut t: html.Tag, attrs: [Attr], actions: [Action]) {
+    for i in 0..attrs.len() {
+        write_tag_attr(mut t, attrs[i].key, attrs[i].val)
+    }
+    for i in 0..actions.len() {
+        write_action_attrs(mut t, actions[i])
+    }
+}
+
+priv fn render_open_tag(tag: str, attrs: [Attr], actions: [Action]) -> Option<str> {
+    let tmp = html.Buffer.new()
+    tmp.element_with(
+        tag,
+        { mut t => write_elem_head(mut t, attrs, actions) },
+        { _ => {} },
+    )
+    let full = tmp.to_str()
+    let close_len = tag.len() + 3u64
+    if full.is_empty() || full.len() <= close_len {
+        return .None
+    }
+    .Some(full[0u64..(full.len() - close_len)].clone())
+}
+
+priv fn render_node_into(node: Node, mut b: html.Buffer) {
+    match node {
+        .Text(s) => b.text(s),
+        .RawHtml(s) => b.raw_trusted(s),
+        .Fragment(children) => {
+            for i in 0..children.len() {
+                render_node_into(children[i], mut b)
+            }
+        },
+        .Elem { tag, attrs, actions, children } => {
+            if is_void_tag(tag) {
+                b.void_element_with(tag, { mut t =>
+                    write_elem_head(mut t, attrs, actions)
+                })
+            } else if render_open_tag(tag, attrs, actions) is .Some(open_tag) {
+                b.raw_trusted(open_tag)
+                for i in 0..children.len() {
+                    render_node_into(children[i], mut b)
+                }
+                b.raw_trusted("</${tag}>")
+            }
+        },
+        .IslandMount { module_name, island_id, trigger, ssr_fallback, .. } => {
+            let mount_attrs = [
+                attr("id", island_id),
+                attr("data-edda-island", module_name),
+                attr("data-edda-trigger", IslandTrigger.as_str(trigger)),
+            ]
+            if render_open_tag("div", mount_attrs, []) is .Some(open_div) {
+                b.raw_trusted(open_div)
+                render_node_into(ssr_fallback.view(), mut b)
+                b.raw_trusted("</div>")
+            }
+        },
+    }
+}
+
+pub fn escape_script_json(raw_json: str) -> str {
+    let src = if raw_json.is_empty() { "{}" } else { raw_json }
+    if !src.contains("<") {
+        return src.clone()
+    }
+    src.replace("<", "\\u003c")
+}
+
+pub fn render_node(node: Node) -> str {
+    let b = html.Buffer.new()
+    render_node_into(node, mut b)
+    b.to_str()
+}
+
+pub fn render_document(doc: Document) -> str {
+    let tier = compute_tier(doc.body)
+    let b = html.Buffer.new()
+    b.doctype()
+    b.open("html", [("lang", doc.lang.clone())])
+    b.open("head", [])
+    b.void_element("meta", [("charset", "utf-8")])
+    b.void_element("meta", [("name", "viewport"), ("content", "width=device-width, initial-scale=1")])
+    b.element("title", [], doc.title)
+    if !doc.description.is_empty() {
+        b.void_element("meta", [("name", "description"), ("content", doc.description.clone())])
+    }
+    if !doc.canonical_url.is_empty() {
+        b.void_element_with("link", { mut t =>
+            t.attr("rel", "canonical")
+            t.attr("href", doc.canonical_url)
+        })
+    }
+    for i in 0..doc.meta_tags.len() {
+        let m = doc.meta_tags[i]
+        b.void_element_with("meta", { mut t =>
+            if !m.name.is_empty() {
+                t.attr("name", m.name)
+            }
+            if !m.property.is_empty() {
+                t.attr("property", m.property)
+            }
+            t.attr("content", m.content)
+        })
+    }
+    for i in 0..doc.head_links.len() {
+        let lnk = doc.head_links[i]
+        b.void_element_with("link", { mut t =>
+            t.attr("rel", lnk.rel)
+            t.attr("href", lnk.href)
+            if !lnk.media_type.is_empty() {
+                t.attr("type", lnk.media_type)
+            }
+        })
+    }
+    if !doc.json_ld_url.is_empty() {
+        b.void_element_with("link", { mut t =>
+            t.attr("rel", "alternate")
+            t.attr("type", "application/ld+json")
+            t.attr("href", doc.json_ld_url)
+        })
+    }
+    for i in 0..doc.stylesheets.len() {
+        b.void_element_with("link", { mut t =>
+            t.attr("rel", "stylesheet")
+            t.attr("href", doc.stylesheets[i])
+        })
+    }
+    if !doc.inline_css.is_empty() {
+        b.style(html.Css.raw_trusted(doc.inline_css.clone()))
+    }
+    // Let the first activated island fetch the cohort. A separate preload
+    // can duplicate the transfer and downloads code for inactive islands.
+    b.close("head")
+    let body_open = render_open_tag("body", doc.body_attrs, []) ?? "<body>"
+    b.raw_trusted(body_open)
+    render_node_into(doc.body, mut b)
+    match tier {
+        .Tier0 => {},
+        .Tier1 => {
+            b.raw_trusted("<script type=\"module\" src=\"/_edda/dom.min.js\"></script>")
+        },
+        .Tier2 => {
+            let islands = collect_islands(doc.body)
+            for i in 0..islands.len() {
+                let isl = islands[i]
+                let safe_id = html.escape_attr("__edda_props_${isl.island_id}")
+                let safe_json = escape_script_json(isl.props_json)
+                b.raw_trusted("<script type=\"application/json\" id=\"${safe_id}\">${safe_json}</script>")
+            }
+            let wasm_url = if doc.cohort_wasm_url.is_empty() {
+                "/_edda/islands/main.wasm"
+            } else {
+                doc.cohort_wasm_url.clone()
+            }
+            let safe_wasm = html.escape_attr(wasm_url)
+            b.raw_trusted("<script type=\"module\" src=\"/_edda/island.min.js\" data-edda-wasm=\"${safe_wasm}\"></script>")
+        },
+    }
+    b.raw_trusted("</body>")
+    b.close("html")
+    b.to_str()
+}
+
+/// Prefix only path-relative attributes. A document-wide base would also
+/// change fragment links, form submission and the address of the current page.
+pub fn document_directory(route: str) -> str {
+    if !route.starts_with("/") || route.starts_with("//") || route.contains("\\")
+        || route.contains("\r") || route.contains("\n") || route.contains("\t") {
+        return "/"
+    }
+    let end = route.len()
+    while end > 0u64 && route.byte(end - 1u64) != '/' {
+        end -= 1u64
+    }
+    route[0u64..end].clone()
+}
+
+priv fn relative_reference(link: str) -> bool {
+    if link.is_empty() || link.starts_with("/") || link.starts_with("#") || link.starts_with("?") {
+        return false
+    }
+    for i in 0..link.len() {
+        let c = link.byte(i)
+        if c == ':' { return false }
+        if c == '/' || c == '?' || c == '#' { break }
+    }
+    true
+}
+
+pub fn site_url(directory: str, link: str) -> str {
+    let trimmed = link.trim()
+    if relative_reference(trimmed) { "${directory}${trimmed}" } else { link.clone() }
+}
+
+pub fn site_attrs(directory: str, attrs: [Attr]) -> Vec<Attr> {
+    let out: Vec<Attr> = Vec.with_capacity<Attr>(attrs.len())
+    for i in 0..attrs.len() {
+        let a = attrs[i]
+        if eq_ascii_icase(a.key, "href") || eq_ascii_icase(a.key, "src") {
+            out.push(attr(a.key, site_url(directory, a.val)))
+        } else {
+            out.push(a.clone())
+        }
+    }
+    move out
+}
+
+/// Keep a trusted HTML fragment's quoting, escaping and text intact. Reuse
+/// the verification scanner to insert the directory at URL value offsets.
+pub fn site_html(directory: str, raw: str) -> str {
+    let links: Vec<str> = []
+    let ids: Vec<str> = []
+    let starts: Vec<u64> = []
+    extract_raw_html_links_and_ids(raw, mut links, mut ids, mut starts)
+    let out = std.bytes.Bytes.new()
+    let prev = 0u64
+    let prefix = html.escape_attr(directory).replace(" ", "%20")
+    for i in 0..links.len() {
+        if relative_reference(links[i].trim()) {
+            let next = starts[i]
+            out.push_str(raw[prev..next].clone())
+            out.push_str(prefix)
+            prev = next
+        }
+    }
+    if prev == 0u64 { return raw.clone() }
+    out.push_str(raw[prev..raw.len()].clone())
+    std.text.from_utf8_lossy(out.view_of())
+}

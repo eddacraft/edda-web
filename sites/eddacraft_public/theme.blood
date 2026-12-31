@@ -1,0 +1,698 @@
+/// Nordic Terminal design system, brand tokens, scoped CSS stylesheet, and shared page chrome.
+namespace eddacraft_public
+
+pub struct Theme {
+    pub shell_cls: str
+    pub header_cls: str
+    pub main_cls: str
+    pub footer_cls: str
+    pub hero_cls: str
+    pub card_cls: str
+    pub badge_edda_cls: str
+    pub badge_anvil_cls: str
+    pub css_text: str
+}
+
+priv fn base_nordic_css() -> str {
+    r##":root {
+  --void: #0D0D0F;
+  --structure: #2A2A2E;
+  --text: #EBEBEB;
+  --edda: #1F6F5C;
+  --edda-text: #63C3A6;
+  --anvil-text: #F28D58;
+  --anvil: #C2410C;
+  --surface: #141417;
+  --muted: #8A8A93;
+  --warn: #D08C38;
+  --block: #CF5E5E;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Geist Sans", "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  border-radius: 0px;
+  box-shadow: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--void);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--edda);
+  text-underline-offset: 4px;
+}
+
+a:hover {
+  color: #FFFFFF;
+  border-color: var(--edda);
+}
+
+:focus-visible {
+  outline: 2px solid var(--edda-text);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 8px 14px;
+  background-color: var(--edda);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-decoration: none;
+  border: 1px solid var(--structure);
+}
+
+.skip-link:focus {
+  left: 12px;
+  top: 12px;
+}
+
+.machine-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 24px;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--structure);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.machine-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.machine-links a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.machine-links a:hover {
+  color: var(--text);
+}
+
+.header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 24px;
+}
+
+.brand-mark {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  padding: 6px 10px;
+  border: 1px solid var(--structure);
+  border-left: 3px solid var(--anvil);
+  background-color: var(--surface);
+}
+
+.primary-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nav-link {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-decoration: none;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  color: var(--muted);
+}
+
+.nav-link:hover {
+  color: var(--text);
+  border-color: var(--structure);
+}
+
+.nav-link.is-active {
+  color: var(--text);
+  background-color: var(--surface);
+  border-color: var(--structure);
+  border-bottom: 2px solid var(--edda);
+}
+
+.eyebrow {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 4px 8px;
+  border: 1px solid var(--structure);
+  background-color: var(--surface);
+  margin-bottom: 14px;
+}
+
+.hero-title {
+  font-family: var(--font-mono);
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 0 14px 0;
+}
+
+.hero-lead {
+  font-size: 19px;
+  color: var(--muted);
+  max-width: 780px;
+  margin: 0 0 24px 0;
+}
+
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.btn-primary, .btn-secondary, .tab-btn, .copy-btn, .drawer-btn, .preset-btn {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 10px 16px;
+  border: 1px solid var(--structure);
+  background-color: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-primary {
+  border-left: 3px solid var(--anvil);
+}
+
+.btn-secondary {
+  border-left: 3px solid var(--edda);
+}
+
+.tab-btn[data-active="true"], .preset-btn[data-active="true"] {
+  border-color: var(--edda);
+  border-bottom: 2px solid var(--edda);
+  color: #FFFFFF;
+}
+
+.copy-btn[data-edda-copied="true"] {
+  border-color: var(--edda);
+  color: var(--edda-text);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 24px 0;
+}
+
+@media (min-width: 600px) {
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1152px) {
+  .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.grid-4 > article {
+  display: flex;
+  flex-direction: column;
+}
+
+.grid-4 .section-title {
+  font-size: 18px;
+  text-wrap: balance;
+}
+
+.grid-4 > article > a {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.section-block {
+  margin: 40px 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--structure);
+}
+
+.section-title {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  margin: 0 0 12px 0;
+}
+
+.mono-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.site-main {
+  overflow-wrap: anywhere;
+  outline-offset: -4px;
+}
+
+table, .edda-table {
+  overflow-wrap: normal;
+  width: 100%;
+  border-collapse: collapse;
+  margin: 20px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep wide data grids scrollable without widening the page. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+th, td {
+  border: 1px solid var(--structure);
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background-color: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+pre, code {
+  font-family: var(--font-mono);
+}
+
+pre {
+  background-color: var(--surface);
+  border: 1px solid var(--structure);
+  padding: 14px 16px;
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 12px 0;
+}
+
+code {
+  background-color: var(--surface);
+  padding: 2px 5px;
+  border: 1px solid var(--structure);
+  font-size: 0.9em;
+}
+
+pre code {
+  border: none;
+  padding: 0;
+  background: transparent;
+}
+
+.docs-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 250px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 820px) {
+  .docs-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.toc-sidebar {
+  background-color: var(--surface);
+  border: 1px solid var(--structure);
+  padding: 16px;
+}
+
+.toc-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0 0;
+}
+
+.toc-list li {
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.edda-prose h1, .edda-prose h2, .edda-prose h3 {
+  font-family: var(--font-mono);
+  margin-top: 28px;
+  margin-bottom: 12px;
+}
+
+.field-group {
+  margin: 14px 0;
+}
+
+.field-group label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.terminal-input, .terminal-textarea {
+  width: 100%;
+  background-color: var(--void);
+  color: var(--text);
+  border: 1px solid var(--structure);
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.terminal-textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 14px 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.verdict-box {
+  border: 1px solid var(--structure);
+  background-color: var(--void);
+  padding: 16px;
+  margin-top: 16px;
+}
+
+.verdict-box[data-decision="ALLOW"] {
+  border-left: 4px solid var(--edda);
+}
+
+.verdict-box[data-decision="WARN"] {
+  border-left: 4px solid var(--warn);
+}
+
+.verdict-box[data-decision="BLOCK"] {
+  border-left: 4px solid var(--anvil);
+}
+
+.verdict-pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 3px 8px;
+  border: 1px solid var(--structure);
+}
+
+.verdict-pill[data-decision="ALLOW"] {
+  color: var(--edda-text);
+  border-color: var(--edda);
+}
+
+.verdict-pill[data-decision="WARN"] {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.verdict-pill[data-decision="BLOCK"] {
+  color: var(--block);
+  border-color: var(--anvil);
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px 24px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}"##
+}
+
+pub fn build_theme() -> Theme {
+    let sheet = edda_dom.StyleSheet.new()
+    sheet.add_raw(base_nordic_css())
+
+    let shell_cls = sheet.scope(
+        "nordic_shell",
+        "min-height: 100vh; display: flex; flex-direction: column; background-color: var(--void); color: var(--text);",
+    )
+    let header_cls = sheet.scope(
+        "nordic_header",
+        "border-bottom: 1px solid var(--structure); background-color: var(--void);",
+    )
+    let main_cls = sheet.scope(
+        "nordic_main",
+        "flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 32px 24px 56px 24px;",
+    )
+    let footer_cls = sheet.scope(
+        "nordic_footer",
+        "border-top: 1px solid var(--structure); background-color: var(--surface);",
+    )
+    let hero_cls = sheet.scope(
+        "nordic_hero",
+        "padding: 28px; border: 1px solid var(--structure); border-left: 3px solid var(--edda); background-color: var(--surface);",
+    )
+    let card_cls = sheet.scope(
+        "nordic_card",
+        "padding: 18px; border: 1px solid var(--structure); background-color: var(--surface);",
+    )
+    let badge_edda_cls = sheet.scope(
+        "badge_edda",
+        "display: inline-block; font-family: var(--font-mono); font-size: 12px; padding: 3px 8px; border: 1px solid var(--edda); color: var(--edda-text);",
+    )
+    let badge_anvil_cls = sheet.scope(
+        "badge_anvil",
+        "display: inline-block; font-family: var(--font-mono); font-size: 12px; padding: 3px 8px; border: 1px solid var(--anvil); color: var(--anvil-text);",
+    )
+
+    let css_text = sheet.render()
+    Theme {
+        shell_cls: move shell_cls,
+        header_cls: move header_cls,
+        main_cls: move main_cls,
+        footer_cls: move footer_cls,
+        hero_cls: move hero_cls,
+        card_cls: move card_cls,
+        badge_edda_cls: move badge_edda_cls,
+        badge_anvil_cls: move badge_anvil_cls,
+        css_text: move css_text,
+    }
+}
+
+priv fn nav_item(href: str, label: str, active_route: str) -> edda_dom.Node {
+    let is_active = href == active_route
+    let attrs: Vec<edda_dom.Attr> = [
+        edda_dom.attr("href", href),
+        edda_dom.attr("class", if is_active { "nav-link is-active" } else { "nav-link" }),
+    ]
+    if is_active {
+        attrs.push(edda_dom.attr("aria-current", "page"))
+    }
+    edda_dom.a(move attrs, [edda_dom.text(label)])
+}
+
+pub fn render_shell(
+    theme: Theme,
+    active_route: str,
+    tier_badge: str,
+    move content_node: edda_dom.Node,
+) -> edda_dom.Node {
+    let skip = edda_dom.a(
+        [edda_dom.attr("class", "skip-link"), edda_dom.attr("href", "#main-content")],
+        [edda_dom.text("Skip to main content")],
+    )
+
+    let machine_bar = edda_dom.div(
+        [edda_dom.attr("class", "machine-strip")],
+        [
+            edda_dom.span([], [edda_dom.text("edda-web // Blood v0.0.28 · caps: []")]),
+            edda_dom.nav(
+                [edda_dom.attr("class", "machine-links"), edda_dom.attr("aria-label", "Agent machine surfaces")],
+                [
+                    edda_dom.a([edda_dom.attr("href", "/llms.txt")], [edda_dom.text("/llms.txt")]),
+                    edda_dom.a([edda_dom.attr("href", "/llms-full.txt")], [edda_dom.text("/llms-full.txt")]),
+                    edda_dom.a([edda_dom.attr("href", "/sitemap.xml")], [edda_dom.text("/sitemap.xml")]),
+                    edda_dom.a([edda_dom.attr("href", "/_edda/routes.json")], [edda_dom.text("/_edda/routes.json")]),
+                ],
+            ),
+        ],
+    )
+
+    let top_header = edda_dom.header(
+        [edda_dom.attr("class", "site-header ${theme.header_cls}")],
+        [
+            move machine_bar,
+            edda_dom.div(
+                [edda_dom.attr("class", "header-bar")],
+                [
+                    edda_dom.a(
+                        [edda_dom.attr("class", "brand-mark"), edda_dom.attr("href", "/")],
+                        [edda_dom.text("eddacraft // edda-web")],
+                    ),
+                    edda_dom.nav(
+                        [edda_dom.attr("class", "primary-nav"), edda_dom.attr("aria-label", "Primary navigation")],
+                        [
+                            nav_item("/", "Overview", active_route),
+                            nav_item("/docs", "Docs", active_route),
+                            nav_item("/docs/architecture", "Architecture", active_route),
+                            nav_item("/docs/policy-packs", "Policy Packs", active_route),
+                            nav_item("/docs/edda-web", "edda-web", active_route),
+                            nav_item("/cli", "CLI", active_route),
+                            nav_item("/playground", "Playground", active_route),
+                            nav_item("/status", "Edge Status", active_route),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    let main_region = edda_dom.main_el(
+        [
+            edda_dom.attr("id", "main-content"),
+            edda_dom.attr("tabindex", "-1"),
+            edda_dom.attr("class", "site-main ${theme.main_cls}"),
+        ],
+        [move content_node],
+    )
+
+    let bottom_footer = edda_dom.footer(
+        [edda_dom.attr("class", "site-footer ${theme.footer_cls}")],
+        [
+            edda_dom.div(
+                [edda_dom.attr("class", "footer-inner")],
+                [
+                    edda_dom.div(
+                        [],
+                        [
+                            edda_dom.span(
+                                [edda_dom.attr("class", theme.badge_edda_cls)],
+                                [edda_dom.text(tier_badge)],
+                            ),
+                            edda_dom.span(
+                                [edda_dom.attr("style", "margin-left: 10px;")],
+                                [edda_dom.text("PACKAGE PROOF: caps: [] · test_caps: []")],
+                            ),
+                        ],
+                    ),
+                    edda_dom.div(
+                        [edda_dom.attr("class", "machine-links")],
+                        [
+                            edda_dom.a([edda_dom.attr("href", "/docs")], [edda_dom.text("Docs")]),
+                            edda_dom.a([edda_dom.attr("href", "/llms.txt")], [edda_dom.text("llms.txt")]),
+                            edda_dom.a([edda_dom.attr("href", "/sitemap.xml")], [edda_dom.text("sitemap.xml")]),
+                            edda_dom.a([edda_dom.attr("href", "/_edda/routes.json")], [edda_dom.text("routes.json")]),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    edda_dom.div(
+        [edda_dom.attr("class", theme.shell_cls)],
+        [move skip, move top_header, move main_region, move bottom_footer],
+    )
+}
+
+pub struct DocumentMeta {
+    pub title: str
+    pub description: str
+    pub route: str
+    pub cohort_wasm_url: str
+    pub include_json_ld: bool
+}
+
+pub fn wrap_document(
+    meta: DocumentMeta,
+    move body: edda_dom.Node,
+) -> edda_dom.Document {
+    let canonical = if meta.route == "/" {
+        "https://eddacraft.ai/"
+    } else {
+        "https://eddacraft.ai${meta.route}"
+    }
+    let doc = edda_dom.Document.new(meta.title, meta.description, canonical, move body)
+    doc.stylesheets = ["/assets/site.css"]
+    if meta.include_json_ld {
+        doc.json_ld_url = edda_router.route_to_jsonld_url(meta.route)
+    }
+    doc.cohort_wasm_url = meta.cohort_wasm_url.clone()
+    doc.head_links = [
+        edda_dom.HeadLink {
+            rel: "alternate",
+            href: "/llms.txt",
+            media_type: "text/plain",
+        },
+    ]
+    doc.meta_tags = [
+        edda_dom.MetaTag {
+            name: "theme-color",
+            property: "",
+            content: "#0D0D0F",
+        },
+        edda_dom.MetaTag {
+            name: "",
+            property: "og:site_name",
+            content: "eddacraft",
+        },
+        edda_dom.MetaTag {
+            name: "",
+            property: "og:title",
+            content: meta.title.clone(),
+        },
+    ]
+    move doc
+}

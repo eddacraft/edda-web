@@ -1,0 +1,12 @@
+Package {
+    name: "guide_site_runner"
+    src: "."
+    entry: "guide_site_runner.main"
+    caps: [.Fs, .Stdio, .Env, .Clock, .Process]
+    deps: [
+        Dep { name: "edda_content", caps: [] }
+        Dep { name: "guide_site", allow_ffi: true, caps: [] }
+        Dep { name: "edda_edge", caps: [] }
+        Dep { name: "edda_build", caps: [.Fs, .Process, .Env, .Stdio, .Clock] }
+    ]
+}

@@ -1,0 +1,17 @@
+namespace guide_site
+
+pub fn guide_document(article: edda_content.ContentDoc) -> edda_dom.Document {
+    let body = edda_dom.main_el([], [
+        edda_dom.h1([edda_dom.attr("id", "guide")], [edda_dom.text(article.meta.title)]),
+        edda_dom.raw_html(article.html_body),
+    ])
+    edda_dom.Document.new(article.meta.title, article.meta.description,
+        "https://example.com${article.meta.path}", move body)
+}
+
+pub fn tutorial_document(article: edda_content.ContentDoc) -> edda_dom.Document {
+    // The portable article already contains its own H1.
+    let body = edda_dom.main_el([], [edda_dom.raw_html(article.html_body)])
+    edda_dom.Document.new(article.meta.title, article.meta.description,
+        "https://example.com${article.meta.path}", move body)
+}

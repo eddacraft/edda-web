@@ -1,0 +1,407 @@
+/// EDOP v1 binary DOM patch stream encoder and deterministic frame decoder.
+namespace edda_island
+
+pub const EDOP_MAGIC_0: u8 = 0x45u8
+pub const EDOP_MAGIC_1: u8 = 0x44u8
+pub const EDOP_MAGIC_2: u8 = 0x4Fu8
+pub const EDOP_MAGIC_3: u8 = 0x50u8
+pub const EDOP_VERSION: u8 = 1u8
+pub const EDOP_HEADER_LEN: u64 = 9u64
+
+pub const ROOT_NODE_ID: u32 = 0u32
+
+pub const OP_CREATE_EL: u8 = 1u8
+pub const OP_CREATE_TEXT: u8 = 2u8
+pub const OP_SET_TEXT: u8 = 3u8
+pub const OP_SET_ATTR: u8 = 4u8
+pub const OP_REMOVE_ATTR: u8 = 5u8
+pub const OP_APPEND: u8 = 6u8
+pub const OP_REMOVE: u8 = 7u8
+pub const OP_BIND_EVENT: u8 = 8u8
+pub const OP_CLEAR_CHILDREN: u8 = 9u8
+pub const OP_SET_PROP_VALUE: u8 = 10u8
+pub const OP_SET_PROP_CHECKED: u8 = 11u8
+pub const OP_ADOPT_SSR: u8 = 12u8
+pub const OP_FETCH: u8 = 13u8
+pub const OP_TIMER: u8 = 14u8
+pub const OP_CANCEL_TIMER: u8 = 15u8
+pub const OP_PUSH_HISTORY: u8 = 16u8
+pub const OP_NAVIGATION: u8 = 17u8
+pub const COMMAND_BIT: u32 = 0x80000000u32
+
+pub const EVENT_CLICK: u8 = 1u8
+pub const EVENT_INPUT: u8 = 2u8
+pub const EVENT_CHANGE: u8 = 3u8
+pub const EVENT_SUBMIT: u8 = 4u8
+pub const EVENT_KEYDOWN: u8 = 5u8
+
+/// Reusable encoder for `EDOP` v1 binary DOM patch frames.
+pub struct OpBuf {
+    pub bytes: std.bytes.Bytes
+    pub op_count: u32
+}
+
+pub fn OpBuf.new() -> OpBuf {
+    OpBuf {
+        bytes: std.bytes.Bytes.new(),
+        op_count: 0u32,
+    }
+}
+
+pub fn OpBuf.clear(mut b: OpBuf) {
+    b.bytes.clear()
+    b.op_count = 0u32
+}
+
+pub fn OpBuf.is_empty(b: OpBuf) -> bool {
+    b.op_count == 0u32
+}
+
+pub fn OpBuf.encoded_len(b: OpBuf) -> u64 {
+    EDOP_HEADER_LEN + b.bytes.len()
+}
+
+priv fn OpBuf.push_str_field(mut b: OpBuf, s: str) {
+    b.bytes.push_u32_le(s.len().to_u32())
+    b.bytes.push_str(s)
+}
+
+pub fn OpBuf.create_el(mut b: OpBuf, node_id: u32, tag: str) {
+    b.bytes.push_byte(OP_CREATE_EL)
+    b.bytes.push_u32_le(node_id)
+    b.push_str_field(tag)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.create_text(mut b: OpBuf, node_id: u32, text: str) {
+    b.bytes.push_byte(OP_CREATE_TEXT)
+    b.bytes.push_u32_le(node_id)
+    b.push_str_field(text)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.set_text(mut b: OpBuf, node_id: u32, text: str) {
+    b.bytes.push_byte(OP_SET_TEXT)
+    b.bytes.push_u32_le(node_id)
+    b.push_str_field(text)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.set_attr(mut b: OpBuf, node_id: u32, key: str, val: str) {
+    b.bytes.push_byte(OP_SET_ATTR)
+    b.bytes.push_u32_le(node_id)
+    b.push_str_field(key)
+    b.push_str_field(val)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.remove_attr(mut b: OpBuf, node_id: u32, key: str) {
+    b.bytes.push_byte(OP_REMOVE_ATTR)
+    b.bytes.push_u32_le(node_id)
+    b.push_str_field(key)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.append(mut b: OpBuf, parent_id: u32, child_id: u32) {
+    b.bytes.push_byte(OP_APPEND)
+    b.bytes.push_u32_le(parent_id)
+    b.bytes.push_u32_le(child_id)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.remove(mut b: OpBuf, node_id: u32) {
+    b.bytes.push_byte(OP_REMOVE)
+    b.bytes.push_u32_le(node_id)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.bind_event(mut b: OpBuf, node_id: u32, event_kind: u8, slot: u32) {
+    b.bytes.push_byte(OP_BIND_EVENT)
+    b.bytes.push_u32_le(node_id)
+    b.bytes.push_byte(event_kind)
+    b.bytes.push_u32_le(slot)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.clear_children(mut b: OpBuf, node_id: u32) {
+    b.bytes.push_byte(OP_CLEAR_CHILDREN)
+    b.bytes.push_u32_le(node_id)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.set_prop_value(mut b: OpBuf, node_id: u32, val: str) {
+    b.bytes.push_byte(OP_SET_PROP_VALUE)
+    b.bytes.push_u32_le(node_id)
+    b.push_str_field(val)
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.set_prop_checked(mut b: OpBuf, node_id: u32, checked: bool) {
+    b.bytes.push_byte(OP_SET_PROP_CHECKED)
+    b.bytes.push_u32_le(node_id)
+    b.bytes.push_byte(if checked { 1u8 } else { 0u8 })
+    b.op_count += 1u32
+}
+
+pub fn OpBuf.adopt_ssr(mut b: OpBuf, node_id: u32, edda_idx: u32) {
+    b.bytes.push_byte(OP_ADOPT_SSR)
+    b.bytes.push_u32_le(node_id)
+    b.bytes.push_u32_le(edda_idx)
+    b.op_count += 1u32
+}
+
+/// Returns an owned `Vec<u8>` containing the complete `EDOP` v1 frame (9-byte header + op stream).
+pub fn OpBuf.finish_bytes(b: OpBuf) -> Vec<u8> {
+    let out = std.bytes.Bytes.with_capacity(b.encoded_len())
+    out.push_byte(EDOP_MAGIC_0)
+    out.push_byte(EDOP_MAGIC_1)
+    out.push_byte(EDOP_MAGIC_2)
+    out.push_byte(EDOP_MAGIC_3)
+    out.push_byte(EDOP_VERSION)
+    out.push_u32_le(b.op_count)
+    out.push_bytes(b.bytes.view_of())
+    std.bytes.Bytes.into_vec(move out)
+}
+
+/// Writes the framed `EDOP` v1 bytes into `out`.
+/// Returns total byte length needed; if `> out.len()`, writes nothing so the caller can grow `out` and `flush`.
+pub fn OpBuf.write_into(b: OpBuf, mut out: [u8]) -> u32 {
+    let total = b.encoded_len()
+    if out.len() < total {
+        return total.to_u32()
+    }
+    out[0u64] = EDOP_MAGIC_0
+    out[1u64] = EDOP_MAGIC_1
+    out[2u64] = EDOP_MAGIC_2
+    out[3u64] = EDOP_MAGIC_3
+    out[4u64] = EDOP_VERSION
+    put_u32_le(mut out, 5u64, b.op_count)
+    let _ = std.slice.copy_bytes(mut out[EDOP_HEADER_LEN..total], b.bytes.view_of())
+    total.to_u32()
+}
+
+priv fn put_u32_le(mut out: [u8], at: u64, v: u32) {
+    out[at] = (v & 255u32).to_u8()
+    out[at + 1u64] = ((v >> 8u32) & 255u32).to_u8()
+    out[at + 2u64] = ((v >> 16u32) & 255u32).to_u8()
+    out[at + 3u64] = ((v >> 24u32) & 255u32).to_u8()
+}
+
+@derive(Copy, Eq, Show)
+pub enum DecodeError {
+    TruncatedHeader { actual_len: u64 }
+    BadMagic
+    UnsupportedVersion { version: u8 }
+    UnexpectedEof { at: u64, op_index: u32 }
+    UnknownOpcode { opcode: u8, at: u64 }
+    InvalidEventKind { kind: u8, at: u64 }
+    InvalidBoolByte { value: u8, at: u64 }
+    InvalidUtf8 { at: u64 }
+    TrailingBytes { remaining: u64 }
+}
+
+@derive(Eq, Show)
+pub enum DecodedOp {
+    CreateEl { node_id: u32, tag: str }
+    CreateText { node_id: u32, text: str }
+    SetText { node_id: u32, text: str }
+    SetAttr { node_id: u32, key: str, val: str }
+    RemoveAttr { node_id: u32, key: str }
+    Append { parent_id: u32, child_id: u32 }
+    Remove { node_id: u32 }
+    BindEvent { node_id: u32, event_kind: u8, slot: u32 }
+    ClearChildren { node_id: u32 }
+    SetPropValue { node_id: u32, val: str }
+    SetPropChecked { node_id: u32, checked: bool }
+    AdoptSsr { node_id: u32, edda_idx: u32 }
+    Fetch { slot: u32, url: str }
+    Timer { slot: u32, ms: u32 }
+    CancelTimer { slot: u32 }
+    PushHistory { slot: u32, url: str }
+    Navigation { slot: u32 }
+}
+
+priv fn read_u8_or_eof(mut r: std.bytes.Reader, op_index: u32) -> u8 fails { DecodeError } {
+    let at = r.pos()
+    let .Some(b) = r.u8() else {
+        fail .UnexpectedEof { at, op_index }
+    }
+    b
+}
+
+priv fn read_u32_or_eof(mut r: std.bytes.Reader, op_index: u32) -> u32 fails { DecodeError } {
+    let at = r.pos()
+    let .Some(v) = r.u32_le() else {
+        fail .UnexpectedEof { at, op_index }
+    }
+    v
+}
+
+priv fn read_str_or_eof(mut r: std.bytes.Reader, op_index: u32) -> str fails { DecodeError } {
+    let len = read_u32_or_eof(mut r, op_index)?.to_u64()
+    let str_at = r.pos()
+    let .Some(raw) = r.take(len) else {
+        fail .UnexpectedEof { at: str_at, op_index }
+    }
+    let decoded = std.bytes.to_str(raw) catch {
+        std.Malformed { .. } => fail .InvalidUtf8 { at: str_at }
+    }
+    move decoded
+}
+
+/// Decodes an `EDOP` v1 binary DOM patch frame into a `Vec<DecodedOp>` for deterministic test verification.
+pub fn decode_ops(frame: [u8]) -> Vec<DecodedOp> fails { DecodeError } {
+    if frame.len() < EDOP_HEADER_LEN {
+        fail .TruncatedHeader { actual_len: frame.len() }
+    }
+    if frame[0u64] != EDOP_MAGIC_0 || frame[1u64] != EDOP_MAGIC_1 || frame[2u64] != EDOP_MAGIC_2 || frame[3u64] != EDOP_MAGIC_3 {
+        fail .BadMagic
+    }
+    if frame[4u64] != EDOP_VERSION {
+        fail .UnsupportedVersion { version: frame[4u64] }
+    }
+    let r = std.bytes.Reader.new(frame)
+    let _ = r.skip(5u64)
+    let op_count = read_u32_or_eof(mut r, 0u32)?
+    let out: Vec<DecodedOp> = Vec.with_capacity<DecodedOp>(op_count.to_u64())
+    for i in 0u32..op_count {
+        let op_at = r.pos()
+        let opcode = read_u8_or_eof(mut r, i)?
+        let decoded = match opcode {
+            1u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                let tag = read_str_or_eof(mut r, i)?
+                DecodedOp.CreateEl { node_id, tag: move tag }
+            },
+            2u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                let text = read_str_or_eof(mut r, i)?
+                DecodedOp.CreateText { node_id, text: move text }
+            },
+            3u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                let text = read_str_or_eof(mut r, i)?
+                DecodedOp.SetText { node_id, text: move text }
+            },
+            4u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                let key = read_str_or_eof(mut r, i)?
+                let val = read_str_or_eof(mut r, i)?
+                DecodedOp.SetAttr { node_id, key: move key, val: move val }
+            },
+            5u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                let key = read_str_or_eof(mut r, i)?
+                DecodedOp.RemoveAttr { node_id, key: move key }
+            },
+            6u8 => {
+                let parent_id = read_u32_or_eof(mut r, i)?
+                let child_id = read_u32_or_eof(mut r, i)?
+                DecodedOp.Append { parent_id, child_id }
+            },
+            7u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                DecodedOp.Remove { node_id }
+            },
+            8u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                let kind_at = r.pos()
+                let event_kind = read_u8_or_eof(mut r, i)?
+                if event_kind < EVENT_CLICK || event_kind > EVENT_KEYDOWN {
+                    fail .InvalidEventKind { kind: event_kind, at: kind_at }
+                }
+                let slot = read_u32_or_eof(mut r, i)?
+                DecodedOp.BindEvent { node_id, event_kind, slot }
+            },
+            9u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                DecodedOp.ClearChildren { node_id }
+            },
+            10u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                let val = read_str_or_eof(mut r, i)?
+                DecodedOp.SetPropValue { node_id, val: move val }
+            },
+            11u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                let bool_at = r.pos()
+                let raw_checked = read_u8_or_eof(mut r, i)?
+                if raw_checked > 1u8 {
+                    fail .InvalidBoolByte { value: raw_checked, at: bool_at }
+                }
+                DecodedOp.SetPropChecked { node_id, checked: raw_checked == 1u8 }
+            },
+            12u8 => {
+                let node_id = read_u32_or_eof(mut r, i)?
+                let edda_idx = read_u32_or_eof(mut r, i)?
+                DecodedOp.AdoptSsr { node_id, edda_idx }
+            },
+            13u8 => DecodedOp.Fetch {
+                slot: read_u32_or_eof(mut r, i)?,
+                url: read_str_or_eof(mut r, i)?,
+            },
+            14u8 => DecodedOp.Timer {
+                slot: read_u32_or_eof(mut r, i)?,
+                ms: read_u32_or_eof(mut r, i)?,
+            },
+            15u8 => DecodedOp.CancelTimer { slot: read_u32_or_eof(mut r, i)? },
+            16u8 => DecodedOp.PushHistory {
+                slot: read_u32_or_eof(mut r, i)?,
+                url: read_str_or_eof(mut r, i)?,
+            },
+            17u8 => DecodedOp.Navigation { slot: read_u32_or_eof(mut r, i)? },
+            _ => fail .UnknownOpcode { opcode, at: op_at },
+        }
+        out.push(move decoded)
+    }
+    if r.remaining() != 0u64 {
+        fail .TrailingBytes { remaining: r.remaining() }
+    }
+    move out
+}
+
+pub fn OpBuf.append_commands(mut b: OpBuf, commands: OpBuf) {
+    b.bytes.push_bytes(commands.bytes.view_of())
+    b.op_count += commands.op_count
+}
+
+priv fn command_slot(id: u32) -> u32 {
+    assert id < COMMAND_BIT
+    id | COMMAND_BIT
+}
+
+/// Register the reply message on each view that should accept this command.
+/// Emit commands only on the initiating render. Replies use JSON payloads
+/// delivered through the existing island event ABI with event kind zero.
+pub fn View.on_command<Msg>(mut v: View<Msg>, id: u32, move msg: Msg) {
+    v.replies.push((command_slot(id), move msg))
+}
+
+priv fn OpBuf.command(mut b: OpBuf, op: u8, id: u32) {
+    b.bytes.push_byte(op)
+    b.bytes.push_u32_le(command_slot(id))
+    b.op_count += 1u32
+}
+
+pub fn View.fetch<Msg>(mut v: View<Msg>, id: u32, url: str) {
+    v.commands.command(OP_FETCH, id)
+    v.commands.push_str_field(url)
+}
+
+pub fn View.timer<Msg>(mut v: View<Msg>, id: u32, ms: u32) {
+    v.commands.command(OP_TIMER, id)
+    v.commands.bytes.push_u32_le(ms)
+}
+
+pub fn View.cancel_timer<Msg>(mut v: View<Msg>, id: u32) {
+    v.commands.command(OP_CANCEL_TIMER, id)
+}
+
+pub fn View.push_history<Msg>(mut v: View<Msg>, id: u32, url: str) {
+    v.commands.command(OP_PUSH_HISTORY, id)
+    v.commands.push_str_field(url)
+}
+
+pub fn View.on_navigation<Msg>(mut v: View<Msg>, id: u32) {
+    v.commands.command(OP_NAVIGATION, id)
+}

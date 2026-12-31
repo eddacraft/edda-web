@@ -1,0 +1,336 @@
+namespace edda_dom
+
+test "tier 0 document emits full head metadata and zero script tags" {
+    let body = main_el(
+        [attr("id", "content"), attr("class", "nordic-terminal")],
+        [
+            header([], [h1([], [text("EddaCraft — Decision Integrity")])]),
+            section([], [
+                p([], [text("Zero-JS static architecture with <0 B> runtime tax.")]),
+                a([attr("href", "/docs/anvil")], [text("Read Anvil Docs")]),
+            ]),
+            footer([], [span([], [text("© EddaCraft")])]),
+        ],
+    )
+    assert compute_tier(body) == .Tier0
+
+    let doc = Document.new(
+        "EddaCraft <Agent Delivery>",
+        "Trust infrastructure and deterministic Decision Integrity for AI coding agents.",
+        "https://eddacraft.ai/",
+        move body,
+    )
+    doc.stylesheets.push("/_edda/theme.css")
+    doc.inline_css = ":root { --void: #0D0D0F; }"
+    doc.json_ld_url = "/_edda/ld/index.jsonld"
+    doc.cohort_wasm_url = "/_edda/islands/unused_on_tier0.wasm"
+    doc.head_links.push(HeadLink {
+        rel: "alternate",
+        href: "/llms.txt",
+        media_type: "text/plain",
+    })
+    doc.meta_tags.push(MetaTag {
+        name: "robots",
+        property: "",
+        content: "index, follow",
+    })
+    doc.meta_tags.push(MetaTag {
+        name: "",
+        property: "og:title",
+        content: "EddaCraft",
+    })
+    doc.body_attrs.push(attr("data-surface", "marketing"))
+
+    let out = render_document(doc)
+    assert out.starts_with("<!DOCTYPE html><html lang=\"en\"><head>")
+    assert out.contains("<meta charset=\"utf-8\">")
+    assert out.contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+    assert out.contains("<title>EddaCraft &lt;Agent Delivery&gt;</title>")
+    assert out.contains("<meta name=\"description\" content=\"Trust infrastructure and deterministic Decision Integrity for AI coding agents.\">")
+    assert out.contains("<link rel=\"canonical\" href=\"https://eddacraft.ai/\">")
+    assert out.contains("<meta name=\"robots\" content=\"index, follow\">")
+    assert out.contains("<meta property=\"og:title\" content=\"EddaCraft\">")
+    assert out.contains("<link rel=\"alternate\" href=\"/llms.txt\" type=\"text/plain\">")
+    assert out.contains("<link rel=\"alternate\" type=\"application/ld+json\" href=\"/_edda/ld/index.jsonld\">")
+    assert out.contains("<link rel=\"stylesheet\" href=\"/_edda/theme.css\">")
+    assert out.contains("<style>:root { --void: #0D0D0F; }</style>")
+    // Tier 0 MUST NOT preload WASM and MUST emit 0 <script tags even when json_ld_url is set
+    assert !out.contains("rel=\"preload\"")
+    assert !out.contains("<script")
+    assert out.contains("<body data-surface=\"marketing\">")
+    assert out.contains("&lt;0 B&gt;")
+}
+
+test "tier 1 actions serialize data-edda attributes and emit only dom.min.js" {
+    let body = div(
+        [attr("class", "toolbar")],
+        [
+            button_action([], Action.CopyText { target_selector: "#install-cmd" }, [text("Copy")]),
+            button_action([], Action.ToggleAttr { target_id: "drawer", attr: "hidden" }, [text("Menu")]),
+            button_action([], Action.SwitchTab { group: "install", index: 2u32 }, [text("Linux")]),
+            button_action([], Action.ToggleTheme { storage_key: "edda-theme" }, [text("Theme")]),
+            button_action([], Action.ToggleDialog { dialog_id: "search-modal" }, [text("Search")]),
+        ],
+    )
+    assert compute_tier(body) == .Tier1
+    assert Tier.label(compute_tier(body)) == "Tier1"
+
+    let doc = Document.new("Docs", "Interactive Tier 1 documentation page with copy, tabs, and theme.", "/docs", move body)
+    let out = render_document(doc)
+
+    assert out.contains("data-edda-copy=\"#install-cmd\"")
+    assert out.contains("data-edda-toggle=\"drawer\" data-edda-attr=\"hidden\"")
+    assert out.contains("data-edda-tab=\"install\" data-edda-tab-idx=\"2\"")
+    assert out.contains("data-edda-theme=\"edda-theme\"")
+    assert out.contains("data-edda-dialog=\"search-modal\"")
+    assert out.contains("<script type=\"module\" src=\"/_edda/dom.min.js\"></script>")
+    assert !out.contains("island.min.js")
+    assert !out.contains("__edda_props_")
+}
+
+test "tier 2 coalesced islands defer the wasm fetch to the loader, escape </script> in JSON props, and emit island.min.js" {
+    let dangerous_props = "{\"rule\":\"</script><script>alert('xss')</script><!--\",\"limit\":42}"
+    let body = section(
+        [],
+        [
+            button_action([], Action.ToggleTheme { storage_key: "edda-theme" }, [text("Theme")]),
+            island_mount(
+                "anvil_eval",
+                "eval_1",
+                dangerous_props,
+                .Visible,
+                div([attr("data-ei", "0")], [text("Evaluating policy...")]),
+            ),
+            island_mount(
+                "log_viewer",
+                "logs_2",
+                "{\"tail\":10}",
+                .Interact,
+                p([], [text("Logs ready")]),
+            ),
+        ],
+    )
+    assert compute_tier(body) == .Tier2
+    let islands = collect_islands(body)
+    assert islands.len() == 2u64
+    assert islands[0u64].module_name == "anvil_eval"
+    assert islands[1u64].trigger == .Interact
+
+    let doc = Document.new("Playground", "Interactive Anvil policy evaluator island running in freestanding WASM.", "/playground", move body)
+    doc.cohort_wasm_url = "/_edda/islands/anvil_eval_log_viewer.wasm"
+    let out = render_document(doc)
+
+    // The runtime loads the shared cohort on first activation. A separate
+    // preload causes WebKit to transfer the whole module a second time.
+    assert !out.contains("rel=\"preload\"")
+    // Island mount wrapper tags
+    assert out.contains("<div id=\"eval_1\" data-edda-island=\"anvil_eval\" data-edda-trigger=\"visible\"><div data-ei=\"0\">Evaluating policy...</div></div>")
+    assert out.contains("<div id=\"logs_2\" data-edda-island=\"log_viewer\" data-edda-trigger=\"interact\"><p>Logs ready</p></div>")
+    // JSON props script must escape `<` as `\u003c` so `</script>` cannot break out!
+    assert !out.contains("</script><script>alert")
+    assert out.contains("<script type=\"application/json\" id=\"__edda_props_eval_1\">{\"rule\":\"\\u003c/script>\\u003cscript>alert('xss')\\u003c/script>\\u003c!--\",\"limit\":42}</script>")
+    assert out.contains("<script type=\"application/json\" id=\"__edda_props_logs_2\">{\"tail\":10}</script>")
+    // Single module runtime loading island.min.js (NOT dom.min.js as well!)
+    assert out.contains("<script type=\"module\" src=\"/_edda/island.min.js\" data-edda-wasm=\"/_edda/islands/anvil_eval_log_viewer.wasm\"></script>")
+    assert !out.contains("dom.min.js")
+}
+
+test "html5 void elements omit closing tags and escape untrusted attributes" {
+    let all_voids = fragment([
+        void_el("area", [attr("alt", "zone")]),
+        void_el("base", [attr("href", "https://eddacraft.ai/")]),
+        void_el("br", []),
+        void_el("col", []),
+        void_el("embed", [attr("src", "/demo.wasm")]),
+        void_el("hr", []),
+        void_el("img", [attr("src", "/logo.svg"), attr("alt", "a \"quoted\" & <escaped> logo")]),
+        void_el("input", [attr("type", "text"), attr("value", "1\" onclick=\"alert(1)")]),
+        void_el("link", [attr("rel", "icon"), attr("href", "/favicon.svg")]),
+        void_el("meta", [attr("name", "author"), attr("content", "EddaCraft")]),
+        void_el("source", [attr("src", "/clip.webm")]),
+        void_el("track", [attr("src", "/captions.vtt")]),
+        void_el("wbr", []),
+    ])
+    let rendered = render_node(all_voids)
+    assert !rendered.contains("</area>")
+    assert !rendered.contains("</base>")
+    assert !rendered.contains("</br>")
+    assert !rendered.contains("</col>")
+    assert !rendered.contains("</embed>")
+    assert !rendered.contains("</hr>")
+    assert !rendered.contains("</img>")
+    assert !rendered.contains("</input>")
+    assert !rendered.contains("</link>")
+    assert !rendered.contains("</meta>")
+    assert !rendered.contains("</source>")
+    assert !rendered.contains("</track>")
+    assert !rendered.contains("</wbr>")
+    assert rendered.contains("alt=\"a &quot;quoted&quot; &amp; &lt;escaped&gt; logo\"")
+    assert rendered.contains("value=\"1&quot; onclick=&quot;alert(1)\"")
+
+    // Inline on* handlers and javascript: URLs are stripped by pkg/html policy
+    let attempted_xss = a(
+        [attr("href", "javascript:alert(1)"), attr("onclick", "evil()"), attr("class", "safe")],
+        [text("Click")],
+    )
+    let safe_a = render_node(attempted_xss)
+    assert safe_a == "<a class=\"safe\">Click</a>"
+}
+
+test "builders construct semantic HTML tables, lists, code blocks, and raw html" {
+    let view_tree = article(
+        [attr("style", "--accent: #1F6F5C")],
+        [
+            nav([], [ul([], [li([], [a([attr("href", "#spec")], [text("Spec")])])])]),
+            aside([], [ol([], [li([], [h2([attr("id", "spec")], [text("Specification")])])])]),
+            h3([], [text("Details")]),
+            h4([], [text("Matrix")]),
+            pre([], [code_el([], [text("blood check --all-errors")])]),
+            table(
+                [],
+                [
+                    thead([], [tr([], [th([], [text("Tier")]), th([], [text("Budget")])])]),
+                    tbody([], [tr([], [td([], [text("Tier 0")]), td([], [text("0 B")])])]),
+                ],
+            ),
+            button([attr("type", "button")], [text("Plain")]),
+            el("blockquote", [raw_html("<strong>Trusted GFM</strong>")]),
+        ],
+    )
+    let html_out = render_node(view_tree)
+    assert html_out.contains("<article style=\"--accent: #1F6F5C\">")
+    assert html_out.contains("<table><thead><tr><th>Tier</th><th>Budget</th></tr></thead><tbody><tr><td>Tier 0</td><td>0 B</td></tr></tbody></table>")
+    assert html_out.contains("<blockquote><strong>Trusted GFM</strong></blockquote>")
+}
+
+test "collect_links_and_ids extracts href, src, and id from AST nodes and RawHtml fragments" {
+    let md_fragment = raw_html(
+        "<!-- <a href=\"/ignored-comment\" id=\"ghost\">x</a> -->\n",
+    )
+    let md_content = raw_html(
+        "<h2 id=\"overview\">Overview</h2><p>Read <a class=\"doc\" href=\"/docs/intro#setup\">setup</a> &amp; <a href='/api?v=1&amp;fmt=json'>API</a>.</p><img src=\"/img/diagram.svg\" alt=\"arch\"><pre><code>&lt;a href=\"/not-a-tag\"&gt; id=\"not-an-id\"</code></pre>"
+    )
+    let body = div(
+        [attr("id", "page-shell")],
+        [
+            md_fragment,
+            md_content,
+            a([attr("href", "/pricing")], [text("Pricing")]),
+            island_mount("counter", "isl_counter", "{}", .Load, span([attr("id", "fallback-span")], [text("0")])),
+        ],
+    )
+    let doc = Document.new("Test", "Link and anchor extraction across AST and Markdown RawHtml.", "/test", move body)
+    doc.stylesheets.push("/_edda/base.css")
+    doc.json_ld_url = "/_edda/ld/test.jsonld"
+    doc.body_attrs.push(attr("id", "root-body"))
+
+    let (links, ids) = collect_links_and_ids(doc)
+    assert links.contains("/_edda/base.css")
+    assert links.contains("/_edda/ld/test.jsonld")
+    assert links.contains("/docs/intro#setup")
+    assert links.contains("/api?v=1&fmt=json")
+    assert links.contains("/img/diagram.svg")
+    assert links.contains("/pricing")
+    assert !links.contains("/ignored-comment")
+    assert !links.contains("/not-a-tag")
+
+    assert ids.contains("root-body")
+    assert ids.contains("page-shell")
+    assert ids.contains("overview")
+    assert ids.contains("isl_counter")
+    assert ids.contains("fallback-span")
+    assert !ids.contains("ghost")
+    assert !ids.contains("not-an-id")
+}
+
+test "scoped_class and StyleSheet produce deterministic ed_<8-hex> classes and deduplicate rules" {
+    let (c1, r1) = scoped_class("card", "background: #0D0D0F; border: 1px solid #2A2A2E;")
+    let (c2, r2) = scoped_class("card", "  background: #0D0D0F; border: 1px solid #2A2A2E;  ")
+    let (c3, _) = scoped_class("card_alt", "background: #0D0D0F; border: 1px solid #2A2A2E;")
+
+    assert c1 == c2
+    assert r1 == r2
+    assert c1 != c3
+    assert c1.starts_with("ed_")
+    assert c1.len() == 11u64
+    for i in 3u64..11u64 {
+        let ch = c1.byte(i)
+        let is_hex = (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')
+        assert is_hex
+    }
+    assert r1 == ".${c1} { background: #0D0D0F; border: 1px solid #2A2A2E; }"
+
+    let sheet = StyleSheet.new()
+    assert sheet.is_empty()
+    sheet.add_raw(":root { --void: #0D0D0F; }")
+    sheet.add_raw(":root { --void: #0D0D0F; }")
+    let sc_a = sheet.scope("btn", "color: #EBEBEB;")
+    let sc_b = sheet.scope("btn", "color: #EBEBEB;")
+    let sc_hover = sheet.scope_selector("btn", ":hover", "color: #1F6F5C;")
+    assert sc_a == sc_b
+    assert sheet.rule_count() == 3u64
+    let css_text = sheet.render()
+    assert css_text.contains(":root { --void: #0D0D0F; }")
+    assert css_text.contains(".${sc_a} { color: #EBEBEB; }")
+    assert css_text.contains(".${sc_hover}:hover { color: #1F6F5C; }")
+}
+
+test "embedded minified runtime assets are non-empty and within raw budget ceilings" {
+    let dom_js = tier1_dom_min_js()
+    let island_js = tier2_island_min_js()
+    assert dom_js.len() > 400u64 && dom_js.len() < 3072u64
+    assert dom_js.contains("data-edda-copy")
+    assert dom_js.contains("data-edda-dialog")
+
+    assert island_js.len() > 1000u64 && island_js.len() < 8192u64
+    assert island_js.contains("edda_island_open")
+    assert island_js.contains("edda_island_hydrate")
+    assert island_js.contains("edda_island_flush")
+    assert island_js.contains("edda_island_event")
+    assert island_js.contains("data-ei=")
+}
+
+test "document-relative path prefixes leave same-page, external and query links unchanged" {
+    let dir = document_directory("/docs/start")
+    assert dir == "/docs/"
+    assert document_directory("/docs/start/") == "/docs/start/"
+    assert document_directory("/start") == "/"
+    assert site_url(dir, "../guide#id") == "/docs/../guide#id"
+    assert site_url(dir, "next?time=12:30#part") == "/docs/next?time=12:30#part"
+    let keep = ["#here", "?page=2", "/asset.css", "//site.test/", "https://site.test/", "mailto:info@example.org"]
+    for i in 0..keep.len() {
+        assert site_url(dir, keep[i]) == keep[i]
+    }
+    let raw = r##"<!-- <a href=skip> --><a id="local" href="#here">same</a><a href=' next?a=1&amp;b=2'>go</a><img SRC=logo.png>"##
+    assert site_html(dir, raw) == r##"<!-- <a href=skip> --><a id="local" href="#here">same</a><a href=' /docs/next?a=1&amp;b=2'>go</a><img SRC=/docs/logo.png>"##
+}
+
+test "raw text and escapable raw text preserve samples without inventing links or anchors" {
+    let sample = r##"<TeXtArEa id="example"><a href="next" id="sample">Read</a></textarea-other><img src=ignore></TEXTAREA ><title><a href=ignore></title><style>p::after{content:'<a href=ignore>'}</style><script>const txt = '<a href=ignore>'</script>"##
+    let real = r##"<script src=script.js></script><a href="#sample">Jump</a><a href="next">Next</a>"##
+    let raw = "${sample}${real}"
+    let body = raw_html(raw)
+    let doc = Document.new("Read", "Text examples", "/docs/start", move body)
+    let (links, ids) = collect_links_and_ids(doc)
+    assert ids.contains("example")
+    assert !ids.contains("sample")
+    assert !links.contains("ignore")
+    assert links.contains("#sample") && links.contains("next") && links.contains("script.js")
+    let rewritten = r##"<script src=/docs/script.js></script><a href="#sample">Jump</a><a href="/docs/next">Next</a>"##
+    assert site_html("/docs/", raw) == "${sample}${rewritten}"
+    assert site_html("/docs/", "<textarea><img src=example>") == "<textarea><img src=example>"
+}
+
+test "inline SVG text elements do not hide real links in the surrounding HTML" {
+    let image = r##"<svg><title/><style /><svg><script/></svg><foreignObject><textarea/><a href=skip id=hidden>Sample</a></textarea><svg><title/></svg></foreignObject><title/></svg>"##
+    let sibling = r##"<a href="next" id="sibling">Next</a>"##
+    // HTML ignores the trailing slash on textarea. Its example stays literal.
+    let literal = r##"<textarea/><a href=skip id=hidden>Code</a></textarea>"##
+    let raw = "${image}${literal}${sibling}"
+    let doc = Document.new("Read", "SVG", "/docs/start", raw_html(raw))
+    let (links, ids) = collect_links_and_ids(doc)
+    assert ids.contains("sibling") && !ids.contains("hidden")
+    assert links.contains("next") && !links.contains("skip")
+    let next = r##"<a href="/docs/next" id="sibling">Next</a>"##
+    assert site_html("/docs/", raw) == "${image}${literal}${next}"
+}

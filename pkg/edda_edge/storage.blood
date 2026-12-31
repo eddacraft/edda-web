@@ -1,0 +1,84 @@
+/// Request-scoped storage continuations for the Worker's begin/resume/flush/close ABI.
+namespace edda_edge
+
+/// The ABI buffers whole R2 objects and represents their bytes as JSON arrays.
+pub const MAX_R2_OBJECT_BYTES: u64 = 65_536u64
+
+/// Bind these separately from the prepared SQL statement.
+@derive(std.Json)
+@std.Json(tag: "kind")
+pub enum D1Param {
+    Integer { value: i64 }
+    Text { value: str }
+}
+
+/// A handler either finishes the response or asks the Worker to await one command.
+@derive(std.Json)
+@std.Json(tag: "op")
+pub enum StorageStep {
+    D1Query { sql: str, params: Vec<D1Param> }
+    D1Execute { sql: str, params: Vec<D1Param> }
+    R2Put { key: str, bytes: Vec<u8> }
+    R2Get { key: str }
+    R2Delete { key: str }
+    Respond { response: EdgeResponse }
+}
+
+/// Match one result at a time. Decode D1 rows as Vec<YourRow> with std.json.decode.
+@derive(std.Json)
+@std.Json(tag: "kind")
+pub enum StorageResult {
+    Start
+    D1Rows { @std.Json(raw) rows: str }
+    D1Missing
+    D1Changes { count: u64 }
+    R2Stored
+    R2Deleted
+    R2Object { bytes: Vec<u8> }
+    R2Missing
+    Error { detail: str }
+}
+
+pub struct StorageRequest<State> {
+    priv state: State
+    priv cache: LastReplyCache
+}
+
+pub fn StorageRequest.new<State>(move initial: State) -> StorageRequest<State> {
+    StorageRequest { state: move initial, cache: LastReplyCache.new() }
+}
+
+priv fn storage_result(first: bool, result: [u8]) -> StorageResult {
+    if first && result.len() == 0u64 {
+        return .Start
+    }
+    let reply = std.json.decode_bytes<StorageResult>(result) catch {
+        std.json.Bad { .. } => return .Error("invalid_storage_result"),
+    }
+    if first || reply is .Start {
+        return .Error("invalid_storage_result")
+    }
+    move reply
+}
+
+/// Start with empty input. Only resume after the host completes the previous command.
+@inline
+pub fn StorageRequest.resume<State>(
+    mut req: StorageRequest<State>,
+    result: [u8],
+    mut out: [u8],
+    handler: (mut State, move StorageResult) -> StorageStep,
+) -> u32 {
+    let reply = storage_result(req.cache.cached_len() == 0u32, result)
+    let step = handler(mut req.state, move reply)
+    let payload = match step {
+        .Respond(response) => encode_response(response),
+        _ => std.json.encode(step),
+    }
+    req.cache.store_and_write(payload, mut out)
+}
+
+/// Retry an undersized output buffer without repeating the state transition.
+pub fn StorageRequest.flush<State>(req: StorageRequest<State>, mut out: [u8]) -> u32 {
+    req.cache.flush(mut out)
+}

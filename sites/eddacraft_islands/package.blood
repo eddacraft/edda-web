@@ -1,0 +1,14 @@
+/// Pure zero-capability freestanding wasm32-unknown coalesced islands for EddaCraft (`anvil_policy_eval` + `anvil_receipt_inspector`).
+Package {
+    name: "eddacraft_islands"
+    version: "0.2.0-rc.1"
+    src: "."
+    entry: "eddacraft_islands.island_root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["edda_*"] }
+    deps: [
+        Dep { name: "edda_dom", caps: [] }
+        Dep { name: "edda_island", caps: [] }
+    ]
+}

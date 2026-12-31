@@ -1,0 +1,1113 @@
+/// Native Blood CLI for edda-web (`new`, `dev`, `build --target cloudflare`, `verify`).
+namespace edda_web
+
+pub const DEV_RELOAD_TOPIC: str = "edda-reload"
+
+priv const DEV_RELOAD_SNIPPET: str = r#"<script data-edda-dev-reload>(function(){if(typeof EventSource!=="undefined"){var es=new EventSource("/_edda/reload");es.addEventListener("reload",function(){location.reload()});}})()</script>"#
+
+priv fn write_stdout(msg: str) needs { std.sys.Stdio } {
+    let _ = std.sys.Stdio.write_out(msg) ?? ()
+}
+
+priv fn write_stderr(msg: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(msg)
+}
+
+priv fn print_help() needs { std.sys.Stdio } {
+    let out = std.bytes.Bytes.new()
+    let version = edda_content.FRAMEWORK_VERSION
+    out.push_str("edda-web v${version} — Blood sites, islands and Cloudflare Workers\n\n")
+    out.push_str("USAGE:\n")
+    out.push_str("  edda-web build  [--target cloudflare|static] [--out-dir DIR] [--worker-name NAME]\n")
+    out.push_str("  edda-web dev    [--port PORT] [--out-dir DIR]\n")
+    out.push_str("  edda-web verify [--out-dir DIR]\n")
+    out.push_str("  edda-web new    <DIR>\n")
+    out.push_str("  edda-web --version\n")
+    out.push_str("  edda-web help\n")
+    write_stdout(std.text.from_utf8_lossy(out.view_of()))
+}
+
+priv fn lookup_expected_tier(
+    rt: edda_router.RouteTable,
+    route_path: str,
+    doc: edda_dom.Document,
+) -> edda_dom.Tier {
+    if rt.match_url(.Get, route_path) is .Some(matched) {
+        for i in 0..rt.routes.len() {
+            if rt.routes[i].id == matched.route_id {
+                return rt.routes[i].expected_tier
+            }
+        }
+    }
+    edda_dom.compute_tier(doc.body)
+}
+
+pub fn site_input_from_eddacraft() -> edda_build.BuildSiteInput {
+    let bundle = eddacraft_public.build_site_bundle()
+    let pages: Vec<edda_build.BuildPageInput> = Vec.with_capacity<edda_build.BuildPageInput>(bundle.static_pages.len())
+    for i in 0..bundle.static_pages.len() {
+        let sp = bundle.static_pages[i]
+        let expected = lookup_expected_tier(bundle.route_table, sp.route, sp.doc)
+        pages.push(edda_build.BuildPageInput {
+            route: sp.route.clone(),
+            expected_tier: expected,
+            doc: clone_doc(sp.doc),
+            content_doc: sp.content_doc.clone(),
+        })
+    }
+    edda_build.BuildSiteInput {
+        route_table: bundle.route_table,
+        pages: move pages,
+        content_docs: bundle.content_docs,
+        css_text: bundle.css_text,
+        island_wasm_entry: "eddacraft_islands.island_root",
+        edge_wasm_entry: "eddacraft_public.wasm_root",
+    }
+}
+
+priv fn clone_doc(src: edda_dom.Document) -> edda_dom.Document {
+    edda_dom.Document {
+        lang: src.lang.clone(),
+        title: src.title.clone(),
+        description: src.description.clone(),
+        canonical_url: src.canonical_url.clone(),
+        stylesheets: src.stylesheets.clone(),
+        inline_css: src.inline_css.clone(),
+        head_links: src.head_links.clone(),
+        meta_tags: src.meta_tags.clone(),
+        json_ld_url: src.json_ld_url.clone(),
+        cohort_wasm_url: src.cohort_wasm_url.clone(),
+        body_attrs: src.body_attrs.clone(),
+        body: clone_node(src.body),
+    }
+}
+
+priv fn clone_node(node: edda_dom.Node) -> edda_dom.Node {
+    match node {
+        .Text(s) => edda_dom.Node.Text(s.clone()),
+        .RawHtml(s) => edda_dom.Node.RawHtml(s.clone()),
+        .Fragment(children) => {
+            let out: Vec<edda_dom.Node> = Vec.with_capacity<edda_dom.Node>(children.len())
+            for i in 0..children.len() {
+                out.push(clone_node(children[i]))
+            }
+            edda_dom.Node.Fragment(move out)
+        },
+        .Elem { tag, attrs, actions, children } => {
+            let out: Vec<edda_dom.Node> = Vec.with_capacity<edda_dom.Node>(children.len())
+            for i in 0..children.len() {
+                out.push(clone_node(children[i]))
+            }
+            edda_dom.Node.Elem {
+                tag: tag.clone(),
+                attrs: attrs.clone(),
+                actions: actions.clone(),
+                children: move out,
+            }
+        },
+        .IslandMount { module_name, island_id, props_json, trigger, ssr_fallback } => {
+            edda_dom.Node.IslandMount {
+                module_name: module_name.clone(),
+                island_id: island_id.clone(),
+                props_json: props_json.clone(),
+                trigger,
+                ssr_fallback: Box.new(clone_node(ssr_fallback.view())),
+            }
+        },
+    }
+}
+
+priv fn pad_right(s: str, width: u64) -> str {
+    if s.len() >= width {
+        return s.clone()
+    }
+    let out = std.bytes.Bytes.with_capacity(width)
+    out.push_str(s)
+    for _i in s.len()..width {
+        out.push_byte(' ')
+    }
+    out.to_str() ?? s.clone()
+}
+
+priv fn pad_left(s: str, width: u64) -> str {
+    if s.len() >= width {
+        return s.clone()
+    }
+    let out = std.bytes.Bytes.with_capacity(width)
+    for _i in s.len()..width {
+        out.push_byte(' ')
+    }
+    out.push_str(s)
+    out.to_str() ?? s.clone()
+}
+
+pub fn format_build_receipt(receipt: edda_build.BuildReceipt) -> str {
+    let target_name = match receipt.target {
+        .Cloudflare => "cloudflare",
+        .Static => "static",
+        .Development => "development",
+    }
+    let out = std.bytes.Bytes.new()
+    out.push_str("┌──────────────────────────────────────────────────────────────────────────────┐\n")
+    out.push_str("│ edda-web build receipt                                                       │\n")
+    out.push_str("└──────────────────────────────────────────────────────────────────────────────┘\n")
+    out.push_str("  target       : ${target_name}\n")
+    out.push_str("  static dir   : ${receipt.static_dir}\n")
+    out.push_str("  css bundle   : ${receipt.css_url}\n")
+    if receipt.target == .Cloudflare {
+        out.push_str("  edge worker  : ${receipt.worker_mjs_path} -> ${receipt.edge_wasm_path} (${receipt.edge_wasm_raw_bytes} B raw / ${receipt.edge_wasm_brotli_bytes} B br)\n")
+        out.push_str("  wrangler     : ${receipt.wrangler_toml_path}\n")
+    }
+    out.push_str("\n  ROUTES\n")
+    out.push_str("  ")
+    out.push_str(pad_right("ROUTE", 26u64))
+    out.push_str(pad_right("TIER", 8u64))
+    out.push_str(pad_left("HTML RAW", 11u64))
+    out.push_str(pad_left("HTML BR", 10u64))
+    out.push_str(pad_left("JS BR", 10u64))
+    out.push_str(pad_left("WASM BR", 11u64))
+    out.push_byte('\n')
+    out.push_str("  ────────────────────────────────────────────────────────────────────────────\n")
+
+    for i in 0..receipt.pages.len() {
+        let p = receipt.pages[i]
+        out.push_str("  ")
+        out.push_str(pad_right(p.route, 26u64))
+        out.push_str(pad_right(edda_dom.Tier.label(p.tier), 8u64))
+        out.push_str(pad_left("${p.html_raw_bytes} B", 11u64))
+        out.push_str(pad_left("${p.html_brotli_bytes} B", 10u64))
+        out.push_str(pad_left("${p.js_brotli_bytes} B", 10u64))
+        out.push_str(pad_left("${p.wasm_brotli_bytes} B", 11u64))
+        out.push_byte('\n')
+    }
+
+    if !receipt.cohorts.is_empty() {
+        out.push_str("\n  COALESCED ISLAND COHORTS\n")
+        for i in 0..receipt.cohorts.len() {
+            let c = receipt.cohorts[i]
+            let routes_joined = std.text.join(c.routes, ", ")
+            out.push_str("  - ${c.cohort_id}: ${c.wasm_url} <- [${routes_joined}]\n")
+        }
+    }
+
+    out.push_str("\n  AGENT DELIVERY SURFACES\n")
+    let surface_urls: [str; 6] = [
+        "/llms.txt",
+        "/llms-full.txt",
+        "/sitemap.xml",
+        "/robots.txt",
+        "/_edda/routes.json",
+        "/_edda/openapi.json",
+    ]
+    for s in 0..surface_urls.len() {
+        let surl = surface_urls[s]
+        for a in 0..receipt.assets.len() {
+            if receipt.assets[a].url == surl {
+                let am = receipt.assets[a]
+                out.push_str("  - ")
+                out.push_str(pad_right(surl, 24u64))
+                out.push_str("${am.raw_bytes} B raw / ${am.brotli_bytes} B br\n")
+                break
+            }
+        }
+    }
+
+    out.push_str("\n  VERIFICATION : PASS (0 link/tier/budget violations)\n")
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+priv fn format_build_error(err: edda_build.BuildError) -> str {
+    match err {
+        .Io { path, detail } => "edda-web error: I/O failure at '${path}': ${detail}",
+        .MissingTool { tool, detail } => "edda-web error: missing required tool '${tool}': ${detail}",
+        .AccessPolicy { detail } => "edda-web error: ${detail}",
+        .WasmCompileFailed { entry, stderr } => "edda-web error: wasm32-unknown compile failed for '${entry}':\n${stderr}",
+        .BrotliFailed { asset_url, detail } => "edda-web error: Brotli measurement failed for '${asset_url}': ${detail}",
+        .VerificationFailed { violations } => {
+            let out = std.bytes.Bytes.new()
+            out.push_str("edda-web error: build verification failed (${violations.len()} violations):\n")
+            for i in 0..violations.len() {
+                let v = violations[i]
+                out.push_str("  - [${v.kind}] ${v.route}: ${v.detail}\n")
+            }
+            std.text.from_utf8_lossy(out.view_of())
+        },
+    }
+}
+
+priv fn parse_flag_eq(arg: str, flag: str) -> Option<str> {
+    let prefix = "${flag}="
+    if arg.starts_with(prefix) {
+        return .Some(arg[prefix.len()..arg.len()].clone())
+    }
+    .None
+}
+
+priv struct SiteError {
+    detail: str
+}
+
+priv fn runner_entry() -> str needs { std.sys.Fs } fails { SiteError } {
+    let src = (try std.sys.Fs.read_text("edda.toml")).ok() ?? fail SiteError {
+        detail: "cannot read edda.toml as UTF-8",
+    }
+    let config = toml.parse(src) catch {
+        err => fail SiteError { detail: "invalid edda.toml: ${err.msg}" },
+    }
+    let entry = config.get_str("runner") ?? ""
+    if !entry.ends_with(".main") || entry.len() <= 5u64 {
+        fail SiteError { detail: "edda.toml: expected runner = \"package.main\"" }
+    }
+    let name = entry[0..entry.len() - 5u64].clone()
+    if sanitize_pkg_ident(name) != name {
+        fail SiteError { detail: "edda.toml: invalid runner package '${name}'" }
+    }
+    move entry
+}
+
+priv fn run_checked(cmd: std.sys.Command, phase: str) -> str needs { std.sys.Process } fails { SiteError } {
+    let result = std.sys.Process.run_status(cmd) catch {
+        err => fail SiteError { detail: "${phase}: ${std.text.show(err)}" },
+    }
+    if result.status != (std.sys.Exit.Code { code: 0u8 }) {
+        let diagnostic = if result.stderr.is_empty() { result.stdout.clone() } else { result.stderr.clone() }
+        fail SiteError { detail: "${phase} failed (${std.text.show(result.status)}):\n${diagnostic}" }
+    }
+    result.stdout
+}
+
+// The runner owns the typed site bundle. Transfer the build receipt (including
+// verification inputs) so both build paths share CLI reporting and proofs.
+priv fn build_selected_site(
+    move opts: edda_build.BuildOptions,
+) -> (edda_build.BuildReceipt, Option<str>) needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock,
+} fails { SiteError } {
+    if !(std.sys.Fs.exists("edda.toml") ?? true) {
+        if !is_regular_file("sites/eddacraft_public/package.blood") || !is_regular_file("cli/edda_web/package.blood") {
+            fail SiteError { detail: "edda-web: missing edda.toml. Run from the site root or use edda-web new <DIR>." }
+        }
+        if opts.worker_name.is_empty() {
+            opts.worker_name = "eddacraft-web"
+        }
+        let site = site_input_from_eddacraft()
+        if opts.target == .Static {
+            site.pages.push(edda_build.BuildPageInput.new("/status", .Tier0, eddacraft_public.static_status_document(), .None))
+        }
+        let receipt = edda_build.build_site(site, opts) catch {
+            err => fail SiteError { detail: format_build_error(err) },
+        }
+        return (move receipt, .None)
+    }
+    let entry = runner_entry()?
+    if opts.worker_name.is_empty() {
+        let package_name = entry.strip_suffix(".main") ?? entry.clone()
+        let site_name = package_name.strip_suffix("_runner") ?? package_name.clone()
+        opts.worker_name = site_name.replace("_", "-")
+    }
+    let runner = "target/${entry}"
+    let compiler = std.sys.command(edda_build.discover_blood_bin() ?? "blood")
+    compiler.args = ["build", entry.clone(), "-o", runner.clone()]
+    let _ = run_checked(compiler, "compiling site runner '${entry}'")?
+    let cmd = std.sys.command(runner)
+    cmd.args = ["build", std.json.encode(opts)]
+    let json = run_checked(cmd, "site runner build")?
+    let receipt = std.json.decode<edda_build.BuildReceipt>(json) catch {
+        _ => fail SiteError { detail: "site runner build: expected a JSON build receipt on stdout" },
+    }
+    (move receipt, .Some(move runner))
+}
+
+priv fn cmd_build(
+    args: [str],
+) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock } {
+    let target = edda_build.BuildTarget.Cloudflare
+    let out_dir = "dist"
+    let worker_name = ""
+
+    let i: u64 = 0u64
+    while i < args.len() {
+        let arg = args[i]
+        if arg == "--help" || arg == "-h" {
+            print_help()
+            return 0u8
+        } else if arg == "--target" {
+            if i + 1u64 >= args.len() {
+                write_stderr("edda-web build: missing value after --target")
+                return 1u8
+            }
+            let val = args[i + 1u64]
+            if val == "cloudflare" {
+                target = .Cloudflare
+            } else if val == "static" {
+                target = .Static
+            } else {
+                write_stderr("edda-web build: unsupported --target '${val}' (expected cloudflare|static)")
+                return 1u8
+            }
+            i += 2u64
+        } else if parse_flag_eq(arg, "--target") is .Some(val) {
+            if val == "cloudflare" {
+                target = .Cloudflare
+            } else if val == "static" {
+                target = .Static
+            } else {
+                write_stderr("edda-web build: unsupported --target '${val}' (expected cloudflare|static)")
+                return 1u8
+            }
+            i += 1u64
+        } else if arg == "--out-dir" {
+            if i + 1u64 >= args.len() {
+                write_stderr("edda-web build: missing value after --out-dir")
+                return 1u8
+            }
+            out_dir = args[i + 1u64].clone()
+            i += 2u64
+        } else if parse_flag_eq(arg, "--out-dir") is .Some(val) {
+            out_dir = move val
+            i += 1u64
+        } else if arg == "--worker-name" {
+            if i + 1u64 >= args.len() {
+                write_stderr("edda-web build: missing value after --worker-name")
+                return 1u8
+            }
+            worker_name = args[i + 1u64].clone()
+            i += 2u64
+        } else if parse_flag_eq(arg, "--worker-name") is .Some(val) {
+            worker_name = move val
+            i += 1u64
+        } else {
+            write_stderr("edda-web build: unknown flag '${arg}'")
+            return 1u8
+        }
+    }
+
+    let opts = edda_build.BuildOptions {
+        out_dir: move out_dir,
+        target,
+        worker_name: move worker_name,
+        compat_date: "2026-12-28",
+    }
+    let built = try build_selected_site(move opts)
+    match move built {
+        .Ok((receipt, _)) => {
+            write_stdout(format_build_receipt(receipt))
+            0u8
+        },
+        .Err(err) => {
+            write_stderr(err.detail)
+            1u8
+        },
+    }
+}
+
+priv fn cmd_verify(
+    args: [str],
+) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock } {
+    let custom_out_dir: Option<str> = .None
+    let i: u64 = 0u64
+    while i < args.len() {
+        let arg = args[i]
+        if arg == "--help" || arg == "-h" {
+            print_help()
+            return 0u8
+        } else if arg == "--out-dir" {
+            if i + 1u64 >= args.len() {
+                write_stderr("edda-web verify: missing value after --out-dir")
+                return 1u8
+            }
+            custom_out_dir = .Some(args[i + 1u64].clone())
+            i += 2u64
+        } else if parse_flag_eq(arg, "--out-dir") is .Some(val) {
+            custom_out_dir = .Some(move val)
+            i += 1u64
+        } else {
+            write_stderr("edda-web verify: unknown flag '${arg}'")
+            return 1u8
+        }
+    }
+
+    let cleanup_tmp = custom_out_dir.is_none()
+    let pid = std.sys.Process.pid()
+    let ts_ns = std.sys.Clock.now()
+    let verify_dir = match move custom_out_dir {
+        .Some(d) => move d,
+        .None => "target/.edda-verify-${pid}-${ts_ns}",
+    }
+    defer {
+        if cleanup_tmp && (std.sys.Fs.exists(verify_dir) ?? false) {
+            std.sys.Fs.remove_tree(verify_dir) ?? ()
+        }
+    }
+
+    let (receipt, _) = build_selected_site(edda_build.BuildOptions.development(verify_dir)) catch {
+        err => {
+            write_stderr(err.detail)
+            return 1u8
+        },
+    }
+
+    let budget = edda_verify.BudgetConfig.default()
+    let violations = edda_verify.check_full_build(receipt.verification_input, budget)
+    let nav_summary = edda_verify.explore_site_navigation(receipt.verification_input, budget)
+    let nav_proved = edda_verify.prove_site_navigation(receipt.verification_input, budget)
+
+    if !violations.is_empty() || !nav_proved {
+        write_stderr("edda-web verify: FAILED (violations=${violations.len()}, nav_proved=${nav_proved})")
+        return 1u8
+    }
+
+    let out = std.bytes.Bytes.new()
+    out.push_str("edda-web verify — PASS\n")
+    out.push_str("  static pages : ${receipt.pages.len()}\n")
+    out.push_str("  assets       : ${receipt.assets.len()}\n")
+    out.push_str("  model proof  : Proved (states=${nav_summary.states}, edges=${nav_summary.edges}, depth=${nav_summary.depth})\n")
+    out.push_str("  violations   : 0\n")
+    write_stdout(std.text.from_utf8_lossy(out.view_of()))
+    0u8
+}
+
+priv fn sanitize_pkg_ident(dir_path: str) -> str {
+    let norm = std.path.normalize(dir_path)
+    let base_start = match (try norm.find("/")).ok() {
+        .Some(_) => {
+            let k = norm.len()
+            while k > 0u64 && norm.byte(k - 1u64) != '/' {
+                k -= 1u64
+            }
+            k
+        },
+        .None => 0u64,
+    }
+    let leaf = norm[base_start..norm.len()].clone()
+    let out = std.bytes.Bytes.new()
+    let prev_under = true
+    for i in 0..leaf.len() {
+        let b = leaf.byte(i)
+        if (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') {
+            if out.is_empty() && b >= '0' && b <= '9' {
+                out.push_str("site_")
+            }
+            out.push_byte(b)
+            prev_under = false
+        } else if b >= 'A' && b <= 'Z' {
+            out.push_byte(b + 32u8)
+            prev_under = false
+        } else if !prev_under {
+            out.push_byte('_')
+            prev_under = true
+        }
+    }
+    let cleaned = std.text.from_utf8_lossy(out.view_of()).trim_matches("_")
+    if cleaned.is_empty() { "edda_starter" } else { move cleaned }
+}
+
+priv fn sdk_root() -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    if std.sys.Env.var("EDDA_WEB_ROOT") is .Some(root) {
+        return move root
+    }
+    // Installed as <root>/target/edda-web. Blood tests may run elsewhere.
+    let exe = std.sys.Process.self_path() ?? ""
+    let root = std.path.parent(std.path.parent(exe) ?? "") ?? ""
+    if is_regular_file(std.path.join(root, "cli/edda_web/starter/site.blood.in")) {
+        return move root
+    }
+    "."
+}
+
+priv fn scaffold(root: str, dir: str, name: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Fs.make_dir_all(std.path.join(dir, "runner"))?
+    // Single words can be Blood keywords or standard packages. Keep the
+    // public name, but avoid collisions with those and our vendored edda_*.
+    let package_id = if !name.contains("_") || name.starts_with("edda_") {
+        "site_${name}"
+    } else {
+        name.clone()
+    }
+    let templates: [str; 7] = [
+        "package.blood", "workspace.blood", "site.blood", "site_tests.blood",
+        "runner/package.blood", "runner/runner.blood", "wasm.blood",
+    ]
+    for i in 0..templates.len() {
+        let file = templates[i]
+        let src = std.sys.Fs.read_text(std.path.join(root, "cli/edda_web/starter/${file}.in"))?
+        std.sys.write_text(std.path.join(dir, file), src.replace("__PACKAGE__", package_id).replace("__SITE__", name))?
+    }
+
+    // Keep attribution alongside the vendored sources. The site owner
+    // chooses the licence for their own application.
+    std.sys.Fs.make_dir_all(std.path.join(dir, "pkg/notices/blood"))?
+    let notices: [str; 5] = [
+        "LICENSE", "ACKNOWLEDGEMENTS.md", "notices/blood/LICENSE",
+        "notices/blood/THIRD-PARTY-NOTICES.md", "notices/blood/UNICODE-LICENSE.txt",
+    ]
+    for i in 0..notices.len() {
+        let file = notices[i]
+        let _ = std.sys.Fs.copy_file(std.path.join(root, file), std.path.join(dir, "pkg/${file}"))?
+    }
+
+    // Vendor library sources only. No links back to the CLI or the showcase.
+    let packages: [str; 7] = [
+        "edda_dom", "edda_router", "edda_content", "edda_edge",
+        "edda_island", "edda_verify", "edda_build",
+    ]
+    for i in 0..packages.len() {
+        let pkg = "pkg/${packages[i]}"
+        let src = std.path.join(root, pkg)
+        let dest = std.path.join(dir, pkg)
+        std.sys.Fs.make_dir_all(dest)?
+        let files = std.sys.Fs.list(src)?
+        for j in 0..files.len() {
+            let file = files[j].name
+            if file.ends_with(".blood") && !file.ends_with("_tests.blood") {
+                let _ = std.sys.Fs.copy_file(std.path.join(src, file), std.path.join(dest, file))?
+            }
+        }
+    }
+    std.sys.write_text(std.path.join(dir, "edda.toml"), "runner = \"${name}_runner.main\"\n")?
+}
+
+priv fn cmd_new(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env } {
+    if args.is_empty() {
+        write_stderr("edda-web new: missing target directory (usage: edda-web new <DIR>)")
+        return 1u8
+    }
+    if args[0u64] == "--help" || args[0u64] == "-h" {
+        print_help()
+        return 0u8
+    }
+    let target_dir = args[0u64]
+    let pkg_name = sanitize_pkg_ident(target_dir)
+    let root = sdk_root()
+    if !is_regular_file(std.path.join(root, "cli/edda_web/starter/site.blood.in")) {
+        write_stderr("edda-web new: set EDDA_WEB_ROOT to the framework directory containing cli/edda_web/starter and pkg")
+        return 1u8
+    }
+    if (std.sys.Fs.exists(target_dir) ?? true) {
+        let entries = (try std.sys.Fs.list(target_dir)).ok()
+        if !entries.is_some() || !(entries ?? []).is_empty() {
+            write_stderr("edda-web new: expected an empty or new directory '${target_dir}'")
+            return 1u8
+        }
+    }
+    scaffold(root, target_dir, pkg_name) catch {
+        std.sys.IoError { path, .. } => {
+            write_stderr("edda-web new: failed copying the starter at '${path}'")
+            return 1u8
+        },
+        std.Malformed { .. } => {
+            write_stderr("edda-web new: starter in '${root}' is not UTF-8")
+            return 1u8
+        },
+    }
+    let lock = std.sys.command(edda_build.discover_blood_bin() ?? "blood")
+    lock.cwd = target_dir.clone()
+    lock.args = ["pkg", "lock", "--offline"]
+    let result = std.sys.Process.run_status(lock) catch {
+        err => {
+            write_stderr("edda-web new: blood pkg lock could not start: ${std.text.show(err)}")
+            return 1u8
+        },
+    }
+    if result.status != (std.sys.Exit.Code { code: 0u8 }) {
+        write_stderr("edda-web new: run blood pkg lock in '${target_dir}' to resolve dependencies:\n${result.stderr}")
+        return 1u8
+    }
+    write_stdout("edda-web new: scaffolded zero-capability site '${pkg_name}' in ${target_dir}\n")
+    0u8
+}
+
+pub fn inject_dev_reload_html(html_body: str) -> str {
+    if html_body.contains("data-edda-dev-reload") {
+        return html_body.clone()
+    }
+    match (try html_body.find("</body>")).ok() {
+        .Some(idx) => {
+            let head = html_body[0u64..idx].clone()
+            let tail = html_body[idx..html_body.len()].clone()
+            "${head}${DEV_RELOAD_SNIPPET}${tail}"
+        },
+        .None => "${html_body}${DEV_RELOAD_SNIPPET}",
+    }
+}
+
+priv fn is_safe_url_path(path_str: str) -> bool {
+    if path_str.is_empty() || !path_str.starts_with("/") {
+        return false
+    }
+    if path_str.contains("..") || path_str.contains("\\") || path_str.contains("\0") {
+        return false
+    }
+    true
+}
+
+priv fn is_regular_file(disk_path: str) -> bool needs { std.sys.Fs } {
+    match (try std.sys.Fs.stat(disk_path)).ok() {
+        .Some(st) => st.kind == std.sys.FileKind.File,
+        .None => false,
+    }
+}
+
+priv fn guess_media_type(disk_path: str) -> (str, bool) {
+    if disk_path.ends_with(".html") {
+        ("text/html; charset=utf-8", true)
+    } else if disk_path.ends_with(".css") {
+        ("text/css; charset=utf-8", false)
+    } else if disk_path.ends_with(".js") || disk_path.ends_with(".mjs") {
+        ("text/javascript; charset=utf-8", false)
+    } else if disk_path.ends_with(".wasm") {
+        ("application/wasm", false)
+    } else if disk_path.ends_with(".jsonld") {
+        ("application/ld+json; charset=utf-8", false)
+    } else if disk_path.ends_with(".json") {
+        ("application/json; charset=utf-8", false)
+    } else if disk_path.ends_with(".xml") {
+        ("application/xml; charset=utf-8", false)
+    } else if disk_path.ends_with(".svg") {
+        ("image/svg+xml", false)
+    } else if disk_path.ends_with(".txt") {
+        ("text/plain; charset=utf-8", false)
+    } else {
+        ("application/octet-stream", false)
+    }
+}
+
+priv fn resolve_static_candidate(static_dir: str, url_path: str) -> Option<(str, str, bool)> needs { std.sys.Fs } {
+    if url_path != "/" {
+        let rel = url_path[1u64..url_path.len()].clone()
+        let direct = std.path.join(static_dir, rel)
+        if is_regular_file(direct) {
+            let (ct, is_html) = guess_media_type(direct)
+            return .Some((move direct, ct, is_html))
+        }
+    }
+    let html_rel = edda_router.route_to_static_path(url_path)
+    let html_candidate = std.path.join(static_dir, html_rel)
+    if is_regular_file(html_candidate) {
+        return .Some((move html_candidate, "text/html; charset=utf-8", true))
+    }
+    .None
+}
+
+priv fn http_method_str(m: http.Method) -> str {
+    match m {
+        .Get => "GET",
+        .Head => "HEAD",
+        .Post => "POST",
+        .Put => "PUT",
+        .Delete => "DELETE",
+        .Patch => "PATCH",
+        .Options => "OPTIONS",
+        _ => "GET",
+    }
+}
+
+priv fn collect_forwarded_headers(req: http.Request) -> Vec<edda_edge.HeaderPair> {
+    let names: [str; 7] = [
+        "accept",
+        "content-type",
+        "authorization",
+        "user-agent",
+        "cookie",
+        "if-none-match",
+        "x-requested-with",
+    ]
+    let out: Vec<edda_edge.HeaderPair> = []
+    for i in 0..names.len() {
+        let key = names[i]
+        if req.header(key) is .Some(val) {
+            out.push(edda_edge.HeaderPair {
+                name: key.clone(),
+                value: move val,
+            })
+        }
+    }
+    move out
+}
+
+// One trusted native child per request. Use stdin so headers and bodies never
+// appear in process arguments. Keep a failed child from stalling live reload.
+priv fn request_site(runner: str, req: edda_edge.EdgeRequest) -> edda_edge.EdgeResponse needs {
+    std.sys.Process,
+} fails { std.sys.IoError, SiteError } {
+    let cmd = std.sys.command(runner)
+    cmd.args = ["fetch"]
+    cmd.timeout_ns = 10_000_000_000u64
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+    child.write_all(std.bytes.of_str(edda_edge.encode_request(req))) catch {
+        err => {
+            child.abort()
+            fail err
+        },
+    }
+    let output = child.close()?
+    if output.status != (std.sys.Exit.Code { code: 0u8 }) {
+        fail SiteError { detail: "site runner fetch failed: ${std.text.show(output.status)}" }
+    }
+    edda_edge.decode_response(output.stdout) catch {
+        _ => fail SiteError { detail: "site runner fetch: invalid response JSON" },
+    }
+}
+
+pub layer DevExchange(static_dir: str, runner: Option<str>): http.Exchange needs {
+    std.sys.Process,
+    http.SseHub,
+    std.sys.Fs,
+    edda_edge.EdgeKv,
+    edda_edge.EdgeEnv,
+} {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add_stream(http.Method.Get, "/_edda/reload", 1u32)?
+    }
+
+    fn handle(meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        if req.route_id() == 1u32 {
+            let _ = http.SseHub.subscribe(meta.conn_id, DEV_RELOAD_TOPIC)
+            return http.Outcome.Sse { head: http.ResponseHead.sse() }
+        }
+
+        let path_str = std.text.from_utf8_lossy(req.path())
+        let query_str = std.text.from_utf8_lossy(req.query())
+
+        if (req.method() == http.Method.Get || req.method() == http.Method.Head) && is_safe_url_path(path_str) {
+            if resolve_static_candidate(static_dir, path_str) is .Some((disk_path, ct, is_html)) {
+                if (try std.sys.Fs.read(disk_path)).ok() is .Some(raw_bytes) {
+                    if is_html {
+                        let html_str = std.text.from_utf8_lossy(raw_bytes)
+                        let with_reload = inject_dev_reload_html(html_str)
+                        return http.Outcome.Reply(
+                            http.Response.text(200u16, move with_reload)
+                                .with_content_type(ct)
+                                .with_header("Cache-Control", "no-store"),
+                        )
+                    }
+                    return http.Outcome.Reply(
+                        http.Response.bytes(200u16, move raw_bytes)
+                            .with_content_type(ct)
+                            .with_header("Cache-Control", "no-store"),
+                    )
+                }
+            }
+        }
+
+        let full_url = if query_str.is_empty() {
+            "http://127.0.0.1${path_str}"
+        } else {
+            "http://127.0.0.1${path_str}?${query_str}"
+        }
+        let edge_req = edda_edge.EdgeRequest {
+            method: http_method_str(req.method()),
+            url: move full_url,
+            path: path_str,
+            query: query_str,
+            headers: collect_forwarded_headers(req),
+            body: std.text.from_utf8_lossy(req.body_bytes()),
+        }
+        let edge_resp = match runner {
+            .None => eddacraft_public.handle_edge(edge_req),
+            .Some(path) => request_site(path, edge_req) catch {
+                SiteError { detail } => edda_edge.EdgeResponse.text(502u16, detail),
+                std.sys.IoError { .. } => edda_edge.EdgeResponse.text(502u16, "site runner fetch: failed to communicate with '${path}'"),
+            },
+        }
+        let is_edge_html = match edge_resp.header("content-type") {
+            .Some(ct) => ct.contains("text/html"),
+            .None => false,
+        }
+        let final_body = if is_edge_html {
+            inject_dev_reload_html(edge_resp.body)
+        } else {
+            edge_resp.body.clone()
+        }
+
+        let hresp = http.Response.text(edge_resp.status, move final_body)
+        for i in 0..edge_resp.headers.len() {
+            let hp = edge_resp.headers[i]
+            if std.text.eq_fold(hp.name, "content-type") {
+                hresp = hresp.with_content_type(hp.value)
+            } else {
+                hresp = hresp.with_header(hp.name, hp.value)
+            }
+        }
+        http.Outcome.Reply(move hresp)
+    }
+}
+
+priv fn hash_u64_into(mut h: std.hash.Fnv64, val: u64) {
+    let buf: [u8; 8] = [
+        (val & 0xFFu64).to_u8(),
+        ((val >> 8u64) & 0xFFu64).to_u8(),
+        ((val >> 16u64) & 0xFFu64).to_u8(),
+        ((val >> 24u64) & 0xFFu64).to_u8(),
+        ((val >> 32u64) & 0xFFu64).to_u8(),
+        ((val >> 40u64) & 0xFFu64).to_u8(),
+        ((val >> 48u64) & 0xFFu64).to_u8(),
+        ((val >> 56u64) & 0xFFu64).to_u8(),
+    ]
+    h.update(buf)
+}
+
+priv fn fingerprint_dir_into(dir_path: str, depth: u64, mut h: std.hash.Fnv64) needs { std.sys.Fs } {
+    if depth > 4u64 {
+        return
+    }
+    let .Some(entries) = (try std.sys.Fs.list(dir_path)).ok() else { return }
+    let names: Vec<str> = Vec.with_capacity<str>(entries.len())
+    for i in 0..entries.len() {
+        names.push(entries[i].name.clone())
+    }
+    names.sort()
+    for i in 0..names.len() {
+        let name = names[i]
+        let child = std.path.join(dir_path, name)
+        h.update(std.bytes.of_str(child))
+        if (try std.sys.Fs.stat(child)).ok() is .Some(st) {
+            if st.kind == std.sys.FileKind.Dir {
+                fingerprint_dir_into(child, depth + 1u64, mut h)
+            } else {
+                hash_u64_into(mut h, st.len)
+                hash_u64_into(mut h, st.modified.ns.to_u64())
+            }
+        }
+    }
+}
+
+pub fn compute_watch_fingerprint(watch_dir: str) -> u64 needs { std.sys.Fs } {
+    let h = std.hash.Fnv64.new()
+    fingerprint_dir_into(watch_dir, 0u64, mut h)
+    h.finish()
+}
+
+pub layer DevWatcherTicker(watch_dir: str): http.Ticker needs { http.SseHub, std.sys.Fs } {
+    let last_fp: std.sync.Atomic<u64> = std.sync.Atomic.new<u64>(0u64)
+    let initialized: std.sync.Atomic<u8> = std.sync.Atomic.new<u8>(0u8)
+
+    fn on_tick(_now_ms: u64) -> http.TickAction {
+        let fp = compute_watch_fingerprint(watch_dir)
+        if initialized.load(std.sync.Ordering.Acquire) == 0u8 {
+            last_fp.store(fp, std.sync.Ordering.Release)
+            initialized.store(1u8, std.sync.Ordering.Release)
+        } else if fp != last_fp.load(std.sync.Ordering.Acquire) {
+            last_fp.store(fp, std.sync.Ordering.Release)
+            let _ = http.SseHub.publish(
+                DEV_RELOAD_TOPIC,
+                http.SseFrame { event: "reload", data: "changed" },
+            )
+        }
+        http.TickAction.Continue
+    }
+}
+
+pub fn bind_dev_server(
+    port: u16,
+    tick_ms: u64,
+    drain_ms: u64,
+) -> (http.BoundServer, http.ServerHandle) needs { std.sys.Net } fails { std.sys.IoError } {
+    http.BoundServer.bind(http.ServerConfig {
+        addr: http.LOOPBACK,
+        port,
+        tick_ms: .Some(tick_ms),
+        drain_ms,
+    })?
+}
+
+priv fn run_bound_dev_server(
+    move srv: http.BoundServer,
+    static_dir: str,
+) -> () needs {
+    std.sys.Process,
+    std.sys.Fs,
+    std.sys.Net,
+    std.sys.Poll,
+    std.sys.Clock,
+} fails { std.sys.IoError, http.RouteConflict } {
+    let hub_key = std.crypto.SipKey.from_bytes([0x45u8; 16])
+    provide {
+        edda_edge.EdgeKv.Memory,
+        edda_edge.EdgeEnv.Empty,
+        http.SseHub.MemoryWithKey(hub_key, http.SseHubConfig {}),
+        http.WorkerLane.None,
+        http.PipeLane.None,
+        DevWatcherTicker(static_dir),
+        DevExchange(static_dir, .None),
+    } {
+        srv.run()?
+    }
+}
+
+priv fn serve_dev_interactive(
+    port: u16,
+    static_dir: str,
+    runner: Option<str>,
+) -> () needs {
+    std.sys.Process,
+    std.sys.Fs,
+    std.sys.Stdio,
+    std.sys.Clock,
+    std.sys.Net,
+    std.sys.Poll,
+    std.sys.Signals,
+    std.sys.Random,
+} fails { std.sys.IoError, http.RouteConflict } {
+    provide {
+        edda_edge.EdgeKv.Memory,
+        edda_edge.EdgeEnv.Empty,
+        http.SseHub.Memory(http.SseHubConfig {}),
+        http.WorkerLane.None,
+        http.PipeLane.None,
+        DevWatcherTicker(static_dir),
+        DevExchange(static_dir, runner),
+    } {
+        let (srv, handle) = bind_dev_server(port, 250u64, 1000u64)?
+        defer handle.release()
+        let signals = std.sys.Signals.open([.Int, .Term]) catch {
+            e => {
+                srv.close()
+                fail e
+            },
+        }
+        defer { signals.close() ?? () }
+
+        write_stdout("edda-web dev listening on http://127.0.0.1:${srv.port()} (SSE live-reload at /_edda/reload)\n")
+        srv.run_on_signals(signals)?
+    }
+}
+
+priv fn cmd_dev(
+    args: [str],
+) -> u8 needs {
+    std.sys.Fs,
+    std.sys.Process,
+    std.sys.Env,
+    std.sys.Stdio,
+    std.sys.Clock,
+    std.sys.Net,
+    std.sys.Poll,
+    std.sys.Signals,
+    std.sys.Random,
+} {
+    let port: u16 = 4173u16
+    let out_dir = "target/dev-dist"
+
+    let i: u64 = 0u64
+    while i < args.len() {
+        let arg = args[i]
+        if arg == "--help" || arg == "-h" {
+            print_help()
+            return 0u8
+        } else if arg == "--port" {
+            if i + 1u64 >= args.len() {
+                write_stderr("edda-web dev: missing value after --port")
+                return 1u8
+            }
+            let parsed = (try std.num.parse_u64(args[i + 1u64])).ok() ?? 99999u64
+            if parsed == 0u64 || parsed > 65535u64 {
+                write_stderr("edda-web dev: invalid --port '${args[i + 1u64]}'")
+                return 1u8
+            }
+            port = parsed.to_u16()
+            i += 2u64
+        } else if parse_flag_eq(arg, "--port") is .Some(val) {
+            let parsed = (try std.num.parse_u64(val)).ok() ?? 99999u64
+            if parsed == 0u64 || parsed > 65535u64 {
+                write_stderr("edda-web dev: invalid --port '${val}'")
+                return 1u8
+            }
+            port = parsed.to_u16()
+            i += 1u64
+        } else if arg == "--out-dir" {
+            if i + 1u64 >= args.len() {
+                write_stderr("edda-web dev: missing value after --out-dir")
+                return 1u8
+            }
+            out_dir = args[i + 1u64].clone()
+            i += 2u64
+        } else if parse_flag_eq(arg, "--out-dir") is .Some(val) {
+            out_dir = move val
+            i += 1u64
+        } else {
+            write_stderr("edda-web dev: unknown flag '${arg}'")
+            return 1u8
+        }
+    }
+
+    let static_dir = std.path.join(out_dir, "static")
+    let (receipt, runner) = build_selected_site(edda_build.BuildOptions.development(static_dir)) catch {
+        err => {
+            write_stderr(err.detail)
+            return 1u8
+        },
+    }
+
+    if receipt.requires_access {
+        write_stderr("edda-web dev: Access-protected sites require the generated Worker. Local serving refused.")
+        return 1u8
+    }
+    let served: Option<()> = try serve_dev_interactive(port, static_dir, runner)
+    if served.is_none() {
+        write_stderr("edda-web dev: server terminated with error on 127.0.0.1:${port}")
+        return 1u8
+    }
+    0u8
+}
+
+pub fn run_args(
+    args: [str],
+) -> u8 needs {
+    std.sys.Fs,
+    std.sys.Process,
+    std.sys.Env,
+    std.sys.Stdio,
+    std.sys.Clock,
+    std.sys.Net,
+    std.sys.Poll,
+    std.sys.Signals,
+    std.sys.Random,
+} {
+    if args.is_empty() || args[0u64] == "--help" || args[0u64] == "-h" || args[0u64] == "help" {
+        print_help()
+        return 0u8
+    }
+    let sub = args[0u64]
+    let rest = args[1u64..args.len()]
+    if sub == "--version" && rest.is_empty() {
+        let version = edda_content.FRAMEWORK_VERSION
+        write_stdout("edda-web v${version}\n")
+        return 0u8
+    }
+    if sub == "build" {
+        return cmd_build(rest)
+    }
+    if sub == "verify" {
+        return cmd_verify(rest)
+    }
+    if sub == "dev" {
+        return cmd_dev(rest)
+    }
+    if sub == "new" {
+        return cmd_new(rest)
+    }
+    write_stderr("edda-web: unknown command '${sub}' (run 'edda-web --help' for usage)")
+    1u8
+}
+
+pub fn run_from_env() -> u8 needs {
+    std.sys.Fs,
+    std.sys.Process,
+    std.sys.Env,
+    std.sys.Stdio,
+    std.sys.Clock,
+    std.sys.Net,
+    std.sys.Poll,
+    std.sys.Signals,
+    std.sys.Random,
+} {
+    let args = std.os.args()
+    run_args(args)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        run_from_env()
+    }
+}

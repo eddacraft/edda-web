@@ -1,0 +1,54 @@
+/// Synchronous Worker ABI. Store the encoded reply for output-buffer growth.
+namespace __PACKAGE__
+
+priv fn reply_handle() -> u64 {
+    // latch_process_seed forces bit zero, so use only an odd handle.
+    let unused: Vec<u64> = []
+    let selected = 0u64
+    for _ in 0..8 {
+        let h = std.hot.box_new_shared<edda_edge.LastReplyCache>(edda_edge.LastReplyCache.new())
+        if (h & 1u64) == 1u64 {
+            selected = std.sync.latch_process_seed(h)
+            if selected != h {
+                let _ = std.hot.try_box_drop<edda_edge.LastReplyCache>(h)
+            }
+            break
+        }
+        unused.push(h)
+    }
+    for i in 0..unused.len() {
+        let _ = std.hot.try_box_drop<edda_edge.LastReplyCache>(unused[i])
+    }
+    selected
+}
+
+@export("edda_edge_fetch")
+pub fn edda_edge_fetch(req_bytes: [u8], mut out: [u8]) -> u32 {
+    let h = reply_handle()
+    let .Some(cache) = std.hot.try_box_take<edda_edge.LastReplyCache>(h) else { return 0u32 }
+    let n = provide { edda_edge.EdgeKv.Memory, edda_edge.EdgeEnv.Empty } {
+        edda_edge.dispatch_raw_cached(req_bytes, mut out, mut cache, { req => handle_edge(req) })
+    }
+    let _ = std.hot.try_box_put<edda_edge.LastReplyCache>(h, move cache)
+    n
+}
+
+@export("edda_edge_flush")
+pub fn edda_edge_flush(mut out: [u8]) -> u32 {
+    let h = reply_handle()
+    let .Some(cache) = std.hot.try_box_take<edda_edge.LastReplyCache>(h) else { return 0u32 }
+    let n = cache.flush(mut out)
+    let _ = std.hot.try_box_put<edda_edge.LastReplyCache>(h, move cache)
+    n
+}
+
+@export("edda_wasm_root")
+pub fn wasm_root(flag: u32) -> u32 {
+    if flag == 0x4544_4441u32 {
+        let req: [u8; 2] = ['{', '}']
+        let out: [u8; 256] = [0u8; 256]
+        let _ = edda_edge_fetch(req, mut out)
+        let _ = edda_edge_flush(mut out)
+    }
+    0x4544_4441u32
+}

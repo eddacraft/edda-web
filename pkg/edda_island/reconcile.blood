@@ -1,0 +1,648 @@
+/// Pure `std.Storable` virtual DOM reconciler and `IslandHost<State, Msg>` lifecycle state machine.
+namespace edda_island
+
+@derive(Copy)
+priv struct LiveBind {
+    priv event_kind: u8
+    priv slot: u32
+}
+
+priv struct LiveNode {
+    priv dom_id: u32
+    priv binds: Vec<LiveBind>
+}
+
+@derive(Copy)
+priv struct IdCounters {
+    priv next_dom_id: u32
+    priv next_slot: u32
+}
+
+priv fn IdCounters.alloc_dom_id(mut c: IdCounters) -> u32 {
+    let id = c.next_dom_id
+    c.next_dom_id += 1u32
+    id
+}
+
+priv fn IdCounters.alloc_slot(mut c: IdCounters) -> u32 {
+    let slot = c.next_slot
+    c.next_slot += 1u32
+    slot
+}
+
+/// Stateful DOM reconciler tracking live node IDs and event slots without bare `fn` pointers (`std.Storable`).
+pub struct Reconciler<Msg> {
+    pub current: View<Msg>
+    priv live_nodes: Vec<LiveNode>
+    priv next_dom_id: u32
+    priv next_slot: u32
+    priv mounted: bool
+}
+
+pub fn Reconciler.new<Msg>() -> Reconciler<Msg> {
+    Reconciler {
+        current: View.new<Msg>(),
+        live_nodes: [],
+        next_dom_id: 1u32,
+        next_slot: 0u32,
+        mounted: false,
+    }
+}
+
+priv fn alloc_empty_live(count: u64) -> Vec<LiveNode> {
+    let out: Vec<LiveNode> = Vec.with_capacity<LiveNode>(count)
+    for _ in 0..count {
+        out.push(LiveNode {
+            dom_id: 0u32,
+            binds: [],
+        })
+    }
+    move out
+}
+
+priv fn mount_node_at<Msg>(
+    mut ids: IdCounters,
+    nodes: [VNode<Msg>],
+    idx: u32,
+    mut live_out: Vec<LiveNode>,
+    mut ops: OpBuf,
+) -> u32 {
+    let ni = idx.to_u64()
+    let node = nodes[ni]
+    match node.kind {
+        .Text => {
+            let id = ids.alloc_dom_id()
+            ops.create_text(id, node.value)
+            live_out[ni] = LiveNode {
+                dom_id: id,
+                binds: [],
+            }
+            id
+        },
+        .Elem => {
+            let id = ids.alloc_dom_id()
+            ops.create_el(id, node.value)
+            for i in 0..node.attrs.len() {
+                ops.set_attr(id, node.attrs[i].key, node.attrs[i].val)
+            }
+            let live_binds: Vec<LiveBind> = Vec.with_capacity<LiveBind>(node.bindings.len())
+            for i in 0..node.bindings.len() {
+                let slot = ids.alloc_slot()
+                let kind = node.bindings[i].event_kind
+                ops.bind_event(id, kind, slot)
+                live_binds.push(LiveBind { event_kind: kind, slot })
+            }
+            for i in 0..node.children.len() {
+                let cid = mount_node_at(mut ids, nodes, node.children[i], mut live_out, mut ops)
+                ops.append(id, cid)
+            }
+            if node.value_prop is .Some(val) {
+                ops.set_prop_value(id, val)
+            }
+            if node.checked_prop is .Some(chk) {
+                ops.set_prop_checked(id, chk)
+            }
+            live_out[ni] = LiveNode {
+                dom_id: id,
+                binds: move live_binds,
+            }
+            id
+        },
+    }
+}
+
+priv fn hydrate_node_at<Msg>(
+    mut ids: IdCounters,
+    nodes: [VNode<Msg>],
+    idx: u32,
+    mut next_ei: u32,
+    mut live_out: Vec<LiveNode>,
+    mut ops: OpBuf,
+) {
+    let ni = idx.to_u64()
+    let node = nodes[ni]
+    match node.kind {
+        .Text => {
+            live_out[ni] = LiveNode {
+                dom_id: 0u32,
+                binds: [],
+            }
+        },
+        .Elem => {
+            let id = ids.alloc_dom_id()
+            let ei = next_ei
+            next_ei += 1u32
+            ops.adopt_ssr(id, ei)
+            let live_binds: Vec<LiveBind> = Vec.with_capacity<LiveBind>(node.bindings.len())
+            for i in 0..node.bindings.len() {
+                let slot = ids.alloc_slot()
+                let kind = node.bindings[i].event_kind
+                ops.bind_event(id, kind, slot)
+                live_binds.push(LiveBind { event_kind: kind, slot })
+            }
+            live_out[ni] = LiveNode {
+                dom_id: id,
+                binds: move live_binds,
+            }
+            for i in 0..node.children.len() {
+                hydrate_node_at(mut ids, nodes, node.children[i], mut next_ei, mut live_out, mut ops)
+            }
+        },
+    }
+}
+
+/// Clears `ROOT_NODE_ID`, mounts `v` fresh into `ROOT_NODE_ID`, and binds all event slots.
+pub fn Reconciler.mount<Msg>(mut r: Reconciler<Msg>, move v: View<Msg>, mut ops: OpBuf) {
+    let ids = IdCounters {
+        next_dom_id: 1u32,
+        next_slot: 0u32,
+    }
+    let live_out = alloc_empty_live(v.nodes.len())
+    ops.clear_children(ROOT_NODE_ID)
+    for i in 0..v.roots.len() {
+        let root_dom_id = mount_node_at(mut ids, v.nodes, v.roots[i], mut live_out, mut ops)
+        ops.append(ROOT_NODE_ID, root_dom_id)
+    }
+    r.next_dom_id = ids.next_dom_id
+    r.next_slot = ids.next_slot
+    r.live_nodes = move live_out
+    ops.append_commands(v.commands)
+    r.current = move v
+    r.mounted = true
+}
+
+/// Adopts existing `[data-ei="{idx}"]` SSR elements in-place and binds event slots without destroying DOM nodes.
+pub fn Reconciler.hydrate<Msg>(mut r: Reconciler<Msg>, move v: View<Msg>, mut ops: OpBuf) {
+    let ids = IdCounters {
+        next_dom_id: 1u32,
+        next_slot: 0u32,
+    }
+    let next_ei: u32 = 0u32
+    let live_out = alloc_empty_live(v.nodes.len())
+    for i in 0..v.roots.len() {
+        hydrate_node_at(mut ids, v.nodes, v.roots[i], mut next_ei, mut live_out, mut ops)
+    }
+    r.next_dom_id = ids.next_dom_id
+    r.next_slot = ids.next_slot
+    r.live_nodes = move live_out
+    ops.append_commands(v.commands)
+    r.current = move v
+    r.mounted = true
+}
+
+/// Diffs the currently active virtual tree against `next` and emits incremental `EDOP` v1 ops.
+pub fn Reconciler.update<Msg>(mut r: Reconciler<Msg>, move next: View<Msg>, mut ops: OpBuf) {
+    if !r.mounted {
+        r.mount(move next, mut ops)
+        return
+    }
+    let ids = IdCounters {
+        next_dom_id: r.next_dom_id,
+        next_slot: r.next_slot,
+    }
+    let live_out = alloc_empty_live(next.nodes.len())
+    diff_index_list(
+        mut ids,
+        ROOT_NODE_ID,
+        r.current.nodes,
+        r.live_nodes,
+        r.current.roots,
+        next.nodes,
+        next.roots,
+        mut live_out,
+        mut ops,
+    )
+    r.next_dom_id = ids.next_dom_id
+    r.next_slot = ids.next_slot
+    r.live_nodes = move live_out
+    ops.append_commands(next.commands)
+    r.current = move next
+}
+
+priv fn find_attr_val(attrs: [VAttr], key: str) -> Option<str> {
+    for i in 0..attrs.len() {
+        if attrs[i].key == key {
+            return .Some(attrs[i].val.clone())
+        }
+    }
+    .None
+}
+
+priv fn find_live_slot(binds: [LiveBind], event_kind: u8) -> Option<u32> {
+    for i in 0..binds.len() {
+        if binds[i].event_kind == event_kind {
+            return .Some(binds[i].slot)
+        }
+    }
+    .None
+}
+
+priv fn can_patch_in_place<Msg>(prev: VNode<Msg>, prev_live: LiveNode, next: VNode<Msg>) -> bool {
+    if prev.kind != next.kind {
+        return false
+    }
+    match prev.kind {
+        .Elem => prev.value == next.value && prev_live.dom_id != 0u32,
+        .Text => prev.value == next.value || prev_live.dom_id != 0u32,
+    }
+}
+
+priv fn can_reuse_after_clear<Msg>(prev: VNode<Msg>, prev_live: LiveNode, next: VNode<Msg>) -> bool {
+    if prev_live.dom_id == 0u32 || prev.kind != next.kind {
+        return false
+    }
+    match prev.kind {
+        .Elem => prev.value == next.value,
+        .Text => true,
+    }
+}
+
+priv fn patch_matching_at<Msg>(
+    mut ids: IdCounters,
+    prev_nodes: [VNode<Msg>],
+    prev_live: [LiveNode],
+    prev_idx: u32,
+    next_nodes: [VNode<Msg>],
+    next_idx: u32,
+    mut live_out: Vec<LiveNode>,
+    mut ops: OpBuf,
+) -> u32 {
+    let pi = prev_idx.to_u64()
+    let ni = next_idx.to_u64()
+    let prev = prev_nodes[pi]
+    let plive = prev_live[pi]
+    let next = next_nodes[ni]
+    match next.kind {
+        .Text => {
+            if prev.value != next.value && plive.dom_id != 0u32 {
+                ops.set_text(plive.dom_id, next.value)
+            }
+            live_out[ni] = LiveNode {
+                dom_id: plive.dom_id,
+                binds: [],
+            }
+            plive.dom_id
+        },
+        .Elem => {
+            let id = plive.dom_id
+            for i in 0..prev.attrs.len() {
+                if find_attr_val(next.attrs, prev.attrs[i].key).is_none() {
+                    ops.remove_attr(id, prev.attrs[i].key)
+                }
+            }
+            for i in 0..next.attrs.len() {
+                let changed = match find_attr_val(prev.attrs, next.attrs[i].key) {
+                    .Some(old_val) => old_val != next.attrs[i].val,
+                    .None => true,
+                }
+                if changed {
+                    ops.set_attr(id, next.attrs[i].key, next.attrs[i].val)
+                }
+            }
+            match next.value_prop {
+                .Some(v) => {
+                    if prev.value_prop != next.value_prop {
+                        ops.set_prop_value(id, v)
+                    }
+                },
+                .None => {
+                    if prev.value_prop.is_some() {
+                        ops.set_prop_value(id, "")
+                    }
+                },
+            }
+            match next.checked_prop {
+                .Some(c) => {
+                    if prev.checked_prop != next.checked_prop {
+                        ops.set_prop_checked(id, c)
+                    }
+                },
+                .None => {
+                    if prev.checked_prop == .Some(true) {
+                        ops.set_prop_checked(id, false)
+                    }
+                },
+            }
+            let next_binds: Vec<LiveBind> = Vec.with_capacity<LiveBind>(next.bindings.len())
+            for i in 0..next.bindings.len() {
+                let kind = next.bindings[i].event_kind
+                let slot = match find_live_slot(plive.binds, kind) {
+                    .Some(existing) => existing,
+                    .None => {
+                        let fresh = ids.alloc_slot()
+                        ops.bind_event(id, kind, fresh)
+                        fresh
+                    },
+                }
+                next_binds.push(LiveBind { event_kind: kind, slot })
+            }
+            live_out[ni] = LiveNode {
+                dom_id: id,
+                binds: move next_binds,
+            }
+            diff_index_list(
+                mut ids,
+                id,
+                prev_nodes,
+                prev_live,
+                prev.children,
+                next_nodes,
+                next.children,
+                mut live_out,
+                mut ops,
+            )
+            id
+        },
+    }
+}
+
+priv fn has_keys<Msg>(nodes: [VNode<Msg>], children: [u32]) -> bool {
+    for i in 0..children.len() {
+        if nodes[children[i].to_u64()].key.is_some() {
+            return true
+        }
+    }
+    false
+}
+
+/// Keep the longest already-ordered prefix. OP_APPEND moves the remaining
+/// existing nodes to the tail in target order without allocating new IDs.
+priv fn diff_keyed<Msg>(
+    mut ids: IdCounters,
+    parent: u32,
+    prev_nodes: [VNode<Msg>],
+    prev_live: [LiveNode],
+    prev: [u32],
+    next_nodes: [VNode<Msg>],
+    next: [u32],
+    mut live_out: Vec<LiveNode>,
+    mut ops: OpBuf,
+) {
+    let positions: Map<str, u64> = Map.new()
+    let used = Vec.filled(prev.len(), false)
+    let append_tail = false
+    for i in 0..prev.len() {
+        let pi = prev[i].to_u64()
+        if prev_nodes[pi].key is .Some(key) {
+            if positions.lookup(key).is_none() {
+                positions.insert(key.clone(), i)
+            }
+        }
+        // SSR text siblings have no adoption ID. Reattach the surviving
+        // elements and recreate just the unaddressable text.
+        if prev_live[pi].dom_id == 0u32 {
+            append_tail = true
+        }
+    }
+    if append_tail {
+        ops.clear_children(parent)
+    }
+    let cursor = 0u64
+    for i in 0..next.len() {
+        let ni = next[i].to_u64()
+        let j = match next_nodes[ni].key {
+            .Some(key) => positions.remove(key) ?? prev.len(),
+            .None => i,
+        }
+        if j < prev.len() && !used[j] {
+            let pi = prev[j].to_u64()
+            if prev_nodes[pi].key == next_nodes[ni].key
+                && can_reuse_after_clear(prev_nodes[pi], prev_live[pi], next_nodes[ni])
+            {
+                used[j] = true
+                let id = patch_matching_at(
+                    mut ids, prev_nodes, prev_live, prev[j], next_nodes, next[i], mut live_out, mut ops,
+                )
+                if j < cursor {
+                    append_tail = true
+                }
+                if append_tail {
+                    ops.append(parent, id)
+                }
+                cursor = j + 1u64
+                continue
+            }
+        }
+        let id = mount_node_at(mut ids, next_nodes, next[i], mut live_out, mut ops)
+        ops.append(parent, id)
+        append_tail = true
+    }
+    for i in 0..prev.len() {
+        let id = prev_live[prev[i].to_u64()].dom_id
+        if !used[i] && id != 0u32 {
+            ops.remove(id)
+        }
+    }
+}
+
+priv fn diff_index_list<Msg>(
+    mut ids: IdCounters,
+    parent_dom_id: u32,
+    prev_nodes: [VNode<Msg>],
+    prev_live: [LiveNode],
+    prev_children: [u32],
+    next_nodes: [VNode<Msg>],
+    next_children: [u32],
+    mut live_out: Vec<LiveNode>,
+    mut ops: OpBuf,
+) {
+    let plen = prev_children.len()
+    let nlen = next_children.len()
+
+    if plen == 0u64 && nlen == 0u64 {
+        return
+    }
+
+    // Fast path for single-text-child elements (covers both `mount` text nodes and `hydrate` adopted SSR elements).
+    if parent_dom_id != ROOT_NODE_ID && plen == 1u64 && nlen == 1u64 {
+        let p0 = prev_children[0u64].to_u64()
+        let n0 = next_children[0u64].to_u64()
+        if prev_nodes[p0].kind == .Text && next_nodes[n0].kind == .Text {
+            let child_dom_id = prev_live[p0].dom_id
+            if prev_nodes[p0].value != next_nodes[n0].value {
+                let target_id = if child_dom_id != 0u32 { child_dom_id } else { parent_dom_id }
+                ops.set_text(target_id, next_nodes[n0].value)
+            }
+            live_out[n0] = LiveNode {
+                dom_id: child_dom_id,
+                binds: [],
+            }
+            return
+        }
+    }
+
+    if nlen == 0u64 {
+        let p0 = prev_children[0u64].to_u64()
+        if plen == 1u64 && prev_live[p0].dom_id != 0u32 {
+            ops.remove(prev_live[p0].dom_id)
+        } else {
+            ops.clear_children(parent_dom_id)
+        }
+        return
+    }
+
+    if plen == 0u64 {
+        for i in 0..nlen {
+            let cid = mount_node_at(mut ids, next_nodes, next_children[i], mut live_out, mut ops)
+            ops.append(parent_dom_id, cid)
+        }
+        return
+    }
+
+    if has_keys(prev_nodes, prev_children) || has_keys(next_nodes, next_children) {
+        diff_keyed(
+            mut ids, parent_dom_id, prev_nodes, prev_live, prev_children,
+            next_nodes, next_children, mut live_out, mut ops,
+        )
+        return
+    }
+
+    let shared = if plen < nlen { plen } else { nlen }
+    let prefix: u64 = 0u64
+    while prefix < shared {
+        let pi = prev_children[prefix].to_u64()
+        let ni = next_children[prefix].to_u64()
+        if !can_patch_in_place(prev_nodes[pi], prev_live[pi], next_nodes[ni]) {
+            break
+        }
+        prefix += 1u64
+    }
+
+    let removable_tail = for i in prefix..plen {
+        let pi = prev_children[i].to_u64()
+        if prev_live[pi].dom_id == 0u32 {
+            break false
+        }
+    } else {
+        true
+    }
+
+    if removable_tail && (prefix == shared || prefix + 1u64 == nlen) {
+        for i in 0..prefix {
+            let _ = patch_matching_at(
+                mut ids,
+                prev_nodes,
+                prev_live,
+                prev_children[i],
+                next_nodes,
+                next_children[i],
+                mut live_out,
+                mut ops,
+            )
+        }
+        for i in prefix..plen {
+            let pi = prev_children[i].to_u64()
+            ops.remove(prev_live[pi].dom_id)
+        }
+        for i in prefix..nlen {
+            let cid = mount_node_at(mut ids, next_nodes, next_children[i], mut live_out, mut ops)
+            ops.append(parent_dom_id, cid)
+        }
+        return
+    }
+
+    ops.clear_children(parent_dom_id)
+    for i in 0..nlen {
+        let reused = if i < plen {
+            let pi = prev_children[i].to_u64()
+            let ni = next_children[i].to_u64()
+            can_reuse_after_clear(prev_nodes[pi], prev_live[pi], next_nodes[ni])
+        } else {
+            false
+        }
+        if reused {
+            let did = patch_matching_at(
+                mut ids,
+                prev_nodes,
+                prev_live,
+                prev_children[i],
+                next_nodes,
+                next_children[i],
+                mut live_out,
+                mut ops,
+            )
+            ops.append(parent_dom_id, did)
+        } else {
+            let cid = mount_node_at(mut ids, next_nodes, next_children[i], mut live_out, mut ops)
+            ops.append(parent_dom_id, cid)
+        }
+    }
+}
+
+/// Resolves an event `slot` emitted in `OP_BIND_EVENT` to `(Msg, event_kind)`.
+pub fn Reconciler.binding_at<Msg: std.Clone>(r: Reconciler<Msg>, slot: u32) -> Option<(Msg, u8)> {
+    if slot >= COMMAND_BIT {
+        for i in 0..r.current.replies.len() {
+            if r.current.replies[i].0 == slot {
+                return .Some((r.current.replies[i].1.clone(), 0u8))
+            }
+        }
+        return .None
+    }
+    let n = if r.current.nodes.len() < r.live_nodes.len() {
+        r.current.nodes.len()
+    } else {
+        r.live_nodes.len()
+    }
+    for i in 0..n {
+        let vnode = r.current.nodes[i]
+        let lnode = r.live_nodes[i]
+        let bcount = if vnode.bindings.len() < lnode.binds.len() {
+            vnode.bindings.len()
+        } else {
+            lnode.binds.len()
+        }
+        for j in 0..bcount {
+            if lnode.binds[j].slot == slot {
+                return .Some((vnode.bindings[j].msg.clone(), lnode.binds[j].event_kind))
+            }
+        }
+    }
+    .None
+}
+
+/// Freestanding `wasm32-unknown` & native island state machine (`std.Storable` for `std.hot`).
+pub struct IslandHost<State, Msg> {
+    pub state: State
+    pub reconciler: Reconciler<Msg>
+    pub ops: OpBuf
+}
+
+pub fn IslandHost.new<State, Msg>(move initial_state: State) -> IslandHost<State, Msg> {
+    IslandHost {
+        state: move initial_state,
+        reconciler: Reconciler.new<Msg>(),
+        ops: OpBuf.new(),
+    }
+}
+
+/// Clears `ROOT_NODE_ID`, mounts `v`, caches the `EDOP` v1 frame for retry-safe `flush`, and writes into `out`.
+pub fn IslandHost.mount<State, Msg>(mut h: IslandHost<State, Msg>, move v: View<Msg>, mut out: [u8]) -> u32 {
+    h.ops.clear()
+    h.reconciler.mount(move v, mut h.ops)
+    h.ops.write_into(mut out)
+}
+
+/// Hydrates SSR DOM elements in-place via `OP_ADOPT_SSR` + `OP_BIND_EVENT`, caches frame, and writes into `out`.
+pub fn IslandHost.hydrate<State, Msg>(mut h: IslandHost<State, Msg>, move v: View<Msg>, mut out: [u8]) -> u32 {
+    h.ops.clear()
+    h.reconciler.hydrate(move v, mut h.ops)
+    h.ops.write_into(mut out)
+}
+
+/// Diffs the active virtual tree against `next`, caches the `EDOP` v1 frame, and writes into `out`.
+pub fn IslandHost.update<State, Msg>(mut h: IslandHost<State, Msg>, move next: View<Msg>, mut out: [u8]) -> u32 {
+    h.ops.clear()
+    h.reconciler.update(move next, mut h.ops)
+    h.ops.write_into(mut out)
+}
+
+/// Resolves an event `slot` to `(Msg, event_kind)` from the currently mounted/hydrated virtual tree.
+pub fn IslandHost.binding_at<State, Msg: std.Clone>(h: IslandHost<State, Msg>, slot: u32) -> Option<(Msg, u8)> {
+    h.reconciler.binding_at(slot)
+}
+
+/// Copies the last encoded `EDOP` v1 frame into `out` without re-running state transitions.
+pub fn IslandHost.flush<State, Msg>(h: IslandHost<State, Msg>, mut out: [u8]) -> u32 {
+    h.ops.write_into(mut out)
+}

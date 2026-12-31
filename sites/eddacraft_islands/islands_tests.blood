@@ -1,0 +1,12 @@
+namespace eddacraft_islands
+
+test "coalesced island package opens, hydrates, and closes both modules" {
+    let h1 = open_island("anvil_policy_eval", "{}")
+    let h2 = open_island("anvil_receipt_inspector", "{}")
+    assert h1 != 0u64 && h2 != 0u64 && h1 != h2
+    let out: Vec<u8> = Vec.filled(2048u64, 0u8)
+    assert hydrate_island(h1, mut out.items.slice_mut(0u64, out.len())) > 9u32
+    assert hydrate_island(h2, mut out.items.slice_mut(0u64, out.len())) > 9u32
+    assert close_island(h1) == 1u32
+    assert close_island(h2) == 1u32
+}
