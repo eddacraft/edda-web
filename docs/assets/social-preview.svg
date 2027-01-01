@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+<title>edda-web — A Blood-native web framework</title>
+<rect width="1280" height="640" fill="#081925"/>
+<g font-family="DejaVu Sans Mono" font-size="24">
+<text x="70" y="76" fill="#fff6df">eddacraft<tspan fill="#8299a9"> / </tspan>edda-web</text>
+<text x="1210" y="76" text-anchor="end" fill="#ffc091">github.com</text>
+</g>
+<g transform="translate(0 120) scale(1.06666667)">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-labelledby="title">
+  <title id="title">edda-web — A Blood-native web framework</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#14223b"/><stop offset=".54" stop-color="#8c556a"/><stop offset=".8" stop-color="#ff9563"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#fff2b2"/><stop offset="1" stop-color="#ff754a"/>
+    </linearGradient>
+    <linearGradient id="shade">
+      <stop stop-color="#081925"/><stop offset=".35" stop-color="#081925" stop-opacity=".98"/><stop offset=".64" stop-color="#081925" stop-opacity="0"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-6 21 3-1-8 16 5-2-10 18 7-3-12 20 9-4-13 22 22-6v18h6V81l22 6-13-22 9 4-12-20 7 3-10-18 5 2-8-16 3 1Z"/>
+    <path id="star" d="M0-6 1-1 5 0 1 1 0 6-1 1-5 0-1-1Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1200v300H0z"/>
+  <g fill="#fff2c6">
+    <use xlink:href="#star" x="663" y="72"/><use xlink:href="#star" x="1031" y="42"/>
+    <path d="M571 47h2v2h-2zM731 28h2v2h-2zM769 95h3v3h-3zM950 23h2v2h-2zM1114 69h2v2h-2zM814 44h2v2h-2zM630 112h2v2h-2z"/>
+  </g>
+  <circle cx="898" cy="144" r="98" fill="url(#sun)"/>
+  <path stroke="#612f40" stroke-linecap="round" stroke-linejoin="round" stroke-width="9" fill="none" d="m867 104-24 21 24 21m62-42 24 21-24 21m-21-51-20 60"/>
+  <path fill="#fdac79" d="m694 121 134-3-14 4zm273-35 132-3-73 4zm-39 82 139-6-27 5zm-189-10 105-5 23 4z"/>
+  <path fill="#774558" d="m452 135 106-36 127 62 69-19 69 37 31-8 68 30 53-23 48 11 97-61 80 6v116H452Z"/>
+  <path fill="#363451" d="m450 130 178-35 37 39 38-12 115 73 51 13 38 17 45-16 61-53 32-4 59-61 25 12 71-48v193H450Z"/>
+  <path fill="#df8380" d="m628 95 37 39 38-12 49 31-49-20-8 9-17-4-13 9zm476-4-59 61-32 4-36 32 42-27 32-2 20-16-6 10 26-20-11 3z"/>
+  <path fill="#19293e" d="m416 83 207 52 102 63 121 25H416zm528 143 85-36 63-12 108-82v130Z"/>
+  <path fill="#48506a" d="M480 221h720v79H480z"/>
+  <path fill="#f99b75" d="M742 221h335l-196 4 89 3-165 2 77-4zm90 14 125-2-49 4zm30 7 70-2-8 3zm-39 6 78-2-6 3zm54 6 72-2-44 4zm-48 10 78-3-23 4zm-15 11 142-3-34 4z"/>
+  <g fill="#081925">
+    <path d="M0 152h506l124 46 54 4 88 39 74 16-138-1 82 16 102 28H0zm1200 10-94 28-47 36-92 14 102 2-64 25-81 21-22 12h298Z"/>
+    <use xlink:href="#pine" transform="translate(582 88) scale(1.4)"/><use xlink:href="#pine" transform="translate(630 132) scale(.95)"/>
+    <use xlink:href="#pine" transform="translate(666 121) scale(1.2)"/><use xlink:href="#pine" transform="translate(695 174) scale(.6)"/>
+    <use xlink:href="#pine" transform="translate(721 164) scale(.82)"/><use xlink:href="#pine" transform="translate(751 205) scale(.45)"/>
+    <use xlink:href="#pine" transform="translate(1070 178) scale(.6)"/><use xlink:href="#pine" transform="translate(1102 132) scale(1.05)"/>
+    <use xlink:href="#pine" transform="translate(1130 150) scale(.83)"/><use xlink:href="#pine" transform="translate(1174 42) scale(1.8)"/>
+  </g>
+  <path fill="url(#shade)" d="M0 0h1200v300H0z"/>
+  <text x="60" y="159" font-family="DejaVu Sans, sans-serif" font-weight="700" font-size="94" letter-spacing="-5" fill="#fff6df">edda-web</text>
+  <text x="66" y="212" font-family="DejaVu Sans, sans-serif" font-size="28" fill="#ffc091">A Blood-native web framework</text>
+</svg>
+</g>
+<g font-family="DejaVu Sans" fill="#fff6df" font-size="34" font-weight="bold">
+<text x="70" y="532">Static HTML</text>
+<text x="441" y="532">WebAssembly</text>
+<text x="873" y="532">Cloudflare</text>
+</g>
+<g font-family="DejaVu Sans" fill="#ffc091" font-size="26">
+<text x="70" y="579">by default</text>
+<text x="441" y="579">for interactive islands</text>
+<text x="873" y="579">for Worker routes</text>
+</g>
+</svg>
