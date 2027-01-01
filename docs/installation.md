@@ -50,21 +50,27 @@ commands themselves on PATH for the scripts.
 
 ## Choose an archive
 
-Select a successful [main CI run](https://github.com/eddacraft/edda-web/actions/workflows/ci.yml)
-for the reviewed commit. Download the artifact named
-`edda-web-<full SHA>-<attempt>`, retained for three days. Candidate
-archives are published from verified CI runs rather than a Git release
-tag. Check the run and commit in GitHub before executing anything.
-`SHA256SUMS` detects damaged files. It cannot authenticate an archive
-obtained from an untrusted source.
+Download the verified archives, build metadata and checksums from the
+[v0.2.0-rc.1 GitHub prerelease](https://github.com/eddacraft/edda-web/releases/tag/v0.2.0-rc.1).
+Successful
+[main CI runs](https://github.com/eddacraft/edda-web/actions/workflows/ci.yml)
+also retain `edda-web-<full SHA>-<attempt>` bundles for three days when
+evaluating a newer commit on `main`. Check the release or run and commit
+in GitHub before executing anything. `SHA256SUMS` detects damaged files.
+It cannot authenticate an archive obtained from an untrusted source.
 
-From the directory containing the downloaded files, compare the `commit`
-line in `BUILD.txt` with the selected main revision. Compare the listed
-glibc requirements with your host. Extract **one** archive in an empty
-directory. Both use the same top-level name.
+Download the Linux x86-64 SDK (or the source archive below), provenance
+record and checksum manifest into an empty directory, compare the
+`commit` line in `BUILD.txt` with the release revision, and compare the
+listed glibc requirements with your host. Extract **one** archive in an
+empty directory. Both use the same top-level name.
 
 ```sh
-sha256sum --check SHA256SUMS
+base=https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1
+curl -fsSLO "$base/edda-web-0.2.0-rc.1-linux-x86_64.tar.gz"
+curl -fsSLO "$base/BUILD.txt"
+curl -fsSLO "$base/SHA256SUMS"
+sha256sum --ignore-missing --check SHA256SUMS
 cat BUILD.txt
 getconf GNU_LIBC_VERSION
 tar -xzf edda-web-0.2.0-rc.1-linux-x86_64.tar.gz
@@ -82,10 +88,15 @@ Unset a previous `EDDA_WEB_ROOT` before switching SDKs.
 ### Build from source
 
 Use the source archive when rebuilding for your host. Check its checksum
-and revision as above. From a directory containing the archives, run the
-following in place of the binary extraction.
+and revision as above. From an empty directory, download and verify the
+source archive in place of the binary extraction.
 
 ```sh
+base=https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1
+curl -fsSLO "$base/edda-web-0.2.0-rc.1-source.tar.gz"
+curl -fsSLO "$base/BUILD.txt"
+curl -fsSLO "$base/SHA256SUMS"
+sha256sum --ignore-missing --check SHA256SUMS
 tar -xzf edda-web-0.2.0-rc.1-source.tar.gz
 export sdk="$PWD/edda-web-0.2.0-rc.1"
 (cd "$sdk" && blood pkg fetch && blood build --release -o target/edda-web)

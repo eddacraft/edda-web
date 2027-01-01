@@ -2,7 +2,10 @@
 
 Build a website in Blood. Start with HTML, add interactive components
 where you need them, and use a Cloudflare Worker for requests that need
-server code. This release candidate is for evaluation with trusted inputs.
+server code. Try the
+[live Cloudflare showcase](https://edda-web-preview.anvil-spikes.workers.dev)
+to inspect the running routes before installing the toolchain. This
+release candidate is for evaluation with trusted inputs.
 
 ## Build your first site
 

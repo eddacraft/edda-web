@@ -367,6 +367,7 @@ test "render_worker_mjs and render_wrangler_toml satisfy Cloudflare Workers prod
     assert toml.contains("[assets]")
     assert toml.contains("directory = \"./dist/static\"")
     assert toml.contains("binding = \"ASSETS\"")
+    assert toml.contains("html_handling = \"drop-trailing-slash\"")
     assert toml.contains("not_found_handling = \"none\"")
     assert toml.contains("[observability]")
     assert toml.contains("[observability.traces]")

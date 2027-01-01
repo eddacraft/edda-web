@@ -7,12 +7,27 @@ WebAssembly islands only on pages that declare them, and add Cloudflare
 Worker routes for server rendering, APIs, storage and authenticated
 requests.
 
-**v0.2.0-rc.1 is a release candidate for evaluation.** Read the
-[readiness assessment](docs/readiness.md), [changelog](CHANGELOG.md),
-[installation guide](docs/installation.md) and
-[upgrade guide](docs/migration.md) before adopting it. General `v0.2.0`
-release and authenticated production portals still require the hosted
-PR preview and live Cloudflare Access operator checks.
+Explore the
+**[live Cloudflare Worker showcase](https://edda-web-preview.anvil-spikes.workers.dev)**
+— zero-script documentation at `/docs`, Tier 1 keyboard tabs at `/cli`,
+two coalesced WASM islands at `/playground`, Edge WASM SSR at `/status`
+and JSON health at `/api/health` (hosted in an isolated preview account
+with `ASSETS` only and no `KV` binding).
+
+**v0.2.0-rc.1 is a release candidate for evaluation.** Download the
+verified
+[Linux x86-64 SDK](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/edda-web-0.2.0-rc.1-linux-x86_64.tar.gz),
+[source archive](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/edda-web-0.2.0-rc.1-source.tar.gz),
+[build provenance](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/BUILD.txt)
+and
+[SHA-256 checksums](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/SHA256SUMS)
+from the
+[v0.2.0-rc.1 GitHub prerelease](https://github.com/eddacraft/edda-web/releases/tag/v0.2.0-rc.1),
+and read the [readiness assessment](docs/readiness.md),
+[changelog](CHANGELOG.md), [installation guide](docs/installation.md)
+and [upgrade guide](docs/migration.md) before adopting it. General
+`v0.2.0` release and authenticated production portals still require
+the hosted PR preview and live Cloudflare Access operator checks.
 
 ## Choose a project
 
@@ -58,9 +73,11 @@ leaves vendored libraries unchanged.
 
 ## Run the showcase
 
-From a trusted framework checkout with a fresh `dist/`, build the CLI
-and serve the bundled showcase locally. The Cloudflare build also writes
-`wrangler.toml` in the checkout root.
+Browse the deployed edition at
+[edda-web-preview.anvil-spikes.workers.dev](https://edda-web-preview.anvil-spikes.workers.dev),
+or build the CLI and serve the bundled showcase locally from a trusted
+framework checkout with a fresh `dist/`. The Cloudflare build also
+writes `wrangler.toml` in the checkout root.
 
 ```sh
 blood pkg fetch

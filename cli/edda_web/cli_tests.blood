@@ -102,6 +102,27 @@ test "edda-web build and verify commands succeed in TempDir" {
         assert std.sys.Fs.exists(std.path.join(tmp.path(), "wrangler.toml"))?
         let worker_home = std.sys.Fs.read_text(std.path.join(cf_out, "static/index.html"))?
         assert worker_home.contains("Workers show live status. Static builds explain where to find it.")
+
+        let preview_origin = "https://edda-web-preview.anvil-spikes.workers.dev"
+        let origin_out = std.path.join(tmp.path(), "origin_static")
+        assert run_args(["build", "--target", "static", "--origin", "${preview_origin}/", "--out-dir", origin_out.clone()]) == 0u8
+        let origin_home = std.sys.Fs.read_text(std.path.join(origin_out, "index.html"))?
+        let origin_play = std.sys.Fs.read_text(std.path.join(origin_out, "playground/index.html"))?
+        let origin_status = std.sys.Fs.read_text(std.path.join(origin_out, "status/index.html"))?
+        let origin_sitemap = std.sys.Fs.read_text(std.path.join(origin_out, "sitemap.xml"))?
+        let origin_routes = std.sys.Fs.read_text(std.path.join(origin_out, "_edda/routes.json"))?
+        assert origin_home.contains("<link rel=\"canonical\" href=\"${preview_origin}/\">")
+        assert origin_play.contains("<link rel=\"canonical\" href=\"${preview_origin}/playground\">")
+        assert origin_status.contains("<link rel=\"canonical\" href=\"${preview_origin}/status\">")
+        assert origin_sitemap.contains("<loc>${preview_origin}/playground</loc>")
+        assert !origin_sitemap.contains("https://eddacraft.ai")
+        assert origin_routes.contains("\"origin\": \"${preview_origin}\"")
+
+        let bad_origin_out = std.path.join(tmp.path(), "bad_origin")
+        assert run_args(["build", "--target", "static", "--origin=https://bad.workers.dev/path", "--out-dir", bad_origin_out.clone()]) == 1u8
+        assert !std.sys.Fs.exists(bad_origin_out)?
+        assert run_args(["build", "--origin"]) == 1u8
+        assert run_args(["build", "--origin="]) == 1u8
     }
 }
 

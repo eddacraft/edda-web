@@ -14,6 +14,7 @@ pub struct BuildOptions {
     pub target: BuildTarget
     pub worker_name: str
     pub compat_date: str
+    pub origin: str = ""
 }
 
 pub fn BuildOptions.cloudflare(out_dir: str, worker_name: str) -> BuildOptions {
@@ -22,6 +23,7 @@ pub fn BuildOptions.cloudflare(out_dir: str, worker_name: str) -> BuildOptions {
         target: .Cloudflare,
         worker_name: worker_name.clone(),
         compat_date: "2026-12-28",
+        origin: "",
     }
 }
 
@@ -31,6 +33,7 @@ pub fn BuildOptions.static_site(out_dir: str) -> BuildOptions {
         target: .Static,
         worker_name: "edda-static",
         compat_date: "2026-12-28",
+        origin: "",
     }
 }
 
@@ -38,6 +41,11 @@ pub fn BuildOptions.static_site(out_dir: str) -> BuildOptions {
 pub fn BuildOptions.development(out_dir: str) -> BuildOptions {
     let options = BuildOptions.static_site(out_dir)
     options.target = .Development
+    move options
+}
+
+pub fn BuildOptions.with_origin(move options: BuildOptions, origin: str) -> BuildOptions {
+    options.origin = origin.clone()
     move options
 }
 
@@ -101,6 +109,7 @@ pub struct PageBuildSummary {
 @derive(std.Json)
 pub struct BuildReceipt {
     pub target: BuildTarget
+    pub origin: str = ""
     pub out_dir: str
     pub static_dir: str
     pub css_url: str
@@ -124,6 +133,124 @@ pub enum BuildError {
     WasmCompileFailed { entry: str, stderr: str }
     BrotliFailed { asset_url: str, detail: str }
     VerificationFailed { violations: Vec<edda_verify.Violation> }
+}
+
+priv fn trim_origin_slashes(origin: str) -> str {
+    let end = origin.len()
+    while end > 0u64 && origin.byte(end - 1u64) == '/' {
+        end -= 1u64
+    }
+    origin[0u64..end].clone()
+}
+
+priv fn is_valid_port_digits(port_str: str) -> bool {
+    if port_str.is_empty() || port_str.len() > 5u64 {
+        return false
+    }
+    for i in 0..port_str.len() {
+        let b = port_str.byte(i)
+        if b < '0' || b > '9' {
+            return false
+        }
+    }
+    let parsed = (try std.num.parse_u64(port_str)).ok() ?? 0u64
+    parsed >= 1u64 && parsed <= 65535u64
+}
+
+priv fn is_valid_origin_authority(authority: str) -> bool {
+    if authority.is_empty() {
+        return false
+    }
+    for i in 0..authority.len() {
+        let b = authority.byte(i)
+        if b <= 0x20u8 || b >= 0x7Fu8 {
+            return false
+        }
+        if b == '/' || b == '?' || b == '#' || b == '@' || b == '\\' || b == '<' || b == '>' || b == '"' || b == '\'' {
+            return false
+        }
+    }
+    if authority.starts_with("[") {
+        let close_idx = authority.find("]") catch {
+            NotFound { .. } => return false,
+        }
+        if close_idx <= 1u64 {
+            return false
+        }
+        if close_idx + 1u64 == authority.len() {
+            return true
+        }
+        if authority.byte(close_idx + 1u64) != ':' {
+            return false
+        }
+        let port_str = authority[(close_idx + 2u64)..authority.len()].clone()
+        return is_valid_port_digits(port_str)
+    }
+    match (try authority.find(":")).ok() {
+        .Some(colon_idx) => {
+            if colon_idx == 0u64 {
+                return false
+            }
+            let host = authority[0u64..colon_idx].clone()
+            let port_str = authority[(colon_idx + 1u64)..authority.len()].clone()
+            if host.starts_with(".") || host.ends_with(".") || port_str.contains(":") {
+                return false
+            }
+            is_valid_port_digits(port_str)
+        },
+        .None => !authority.starts_with(".") && !authority.ends_with("."),
+    }
+}
+
+pub fn validate_http_origin(raw: str) -> str fails { BuildError } {
+    if raw.is_empty() || raw != raw.trim() {
+        fail .AccessPolicy { detail: "invalid origin '${raw}', expected http:// or https:// followed by host[:port]" }
+    }
+    let scheme_len = if raw.starts_with("https://") {
+        8u64
+    } else if raw.starts_with("http://") {
+        7u64
+    } else {
+        fail .AccessPolicy { detail: "invalid origin '${raw}', expected http:// or https:// followed by host[:port]" }
+    }
+    let normalized = if raw.ends_with("/") {
+        raw[0u64..(raw.len() - 1u64)].clone()
+    } else {
+        raw.clone()
+    }
+    if normalized.len() <= scheme_len {
+        fail .AccessPolicy { detail: "invalid origin '${raw}', missing host after scheme" }
+    }
+    let authority = normalized[scheme_len..normalized.len()].clone()
+    if !is_valid_origin_authority(authority) {
+        fail .AccessPolicy { detail: "invalid origin '${raw}', expected host[:port] without path, query, or fragment" }
+    }
+    move normalized
+}
+
+priv fn rewrite_canonical_origin(
+    canonical_url: str,
+    declared_origin: str,
+    effective_origin: str,
+    has_origin_override: bool,
+) -> str {
+    if !has_origin_override || canonical_url.is_empty() {
+        return canonical_url.clone()
+    }
+    if canonical_url.starts_with("/") {
+        return "${effective_origin}${canonical_url}"
+    }
+    if !declared_origin.is_empty() {
+        if canonical_url == declared_origin {
+            return "${effective_origin}/"
+        }
+        let prefix = "${declared_origin}/"
+        if canonical_url.starts_with(prefix) {
+            let suffix = canonical_url[declared_origin.len()..canonical_url.len()].clone()
+            return "${effective_origin}${suffix}"
+        }
+    }
+    canonical_url.clone()
 }
 
 priv fn hex_nibble(n: u8) -> u8 {
@@ -465,11 +592,18 @@ priv fn lookup_asset_brotli(assets: [AssetMeasurement], url: str) -> u64 {
     0u64
 }
 
+priv struct PageCloneSpec {
+    css_url: str
+    json_ld_url: str
+    cohort_wasm_url: str
+    declared_origin: str
+    effective_origin: str
+    has_origin_override: bool
+}
+
 priv fn clone_document_for_build(
     page: BuildPageInput,
-    css_url: str,
-    json_ld_url: str,
-    cohort_wasm_url: str,
+    spec: PageCloneSpec,
 ) -> edda_dom.Document {
     let src = page.doc
     let directory = edda_dom.document_directory(page.route)
@@ -480,28 +614,34 @@ priv fn clone_document_for_build(
     let sheets: Vec<str> = []
     for i in 0..src.stylesheets.len() {
         let sh = src.stylesheets[i]
-        if sh != "/assets/site.css" || css_url.is_empty() {
+        if sh != "/assets/site.css" || spec.css_url.is_empty() {
             sheets.push(edda_dom.site_url(directory, sh))
         }
     }
-    if !css_url.is_empty() && !sheets.contains(css_url) {
-        sheets.push(css_url.clone())
+    if !spec.css_url.is_empty() && !sheets.contains(spec.css_url) {
+        sheets.push(spec.css_url.clone())
     }
     let resolved_cohort = if src.cohort_wasm_url.is_empty() {
-        cohort_wasm_url.clone()
+        spec.cohort_wasm_url.clone()
     } else {
         src.cohort_wasm_url.clone()
     }
+    let resolved_canonical = rewrite_canonical_origin(
+        src.canonical_url,
+        spec.declared_origin,
+        spec.effective_origin,
+        spec.has_origin_override,
+    )
     edda_dom.Document {
         lang: src.lang.clone(),
         title: src.title.clone(),
         description: src.description.clone(),
-        canonical_url: src.canonical_url.clone(),
+        canonical_url: move resolved_canonical,
         stylesheets: move sheets,
         inline_css: src.inline_css.clone(),
         head_links: move head_links,
         meta_tags: src.meta_tags.clone(),
-        json_ld_url: json_ld_url.clone(),
+        json_ld_url: spec.json_ld_url.clone(),
         cohort_wasm_url: move resolved_cohort,
         body_attrs: src.body_attrs.clone(),
         body: clone_dom_node(src.body, directory),
@@ -650,6 +790,13 @@ pub fn build_site(
     site: BuildSiteInput,
     options: BuildOptions,
 ) -> BuildReceipt needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock } fails { BuildError } {
+    let declared_origin = trim_origin_slashes(site.route_table.origin)
+    let has_origin_override = !options.origin.is_empty()
+    let effective_origin = if has_origin_override {
+        validate_http_origin(options.origin)?
+    } else {
+        declared_origin.clone()
+    }
     let protected = !site.access_paths.is_empty()
     if protected && options.target == .Static {
         fail .AccessPolicy { detail: "Access-protected routes require a Cloudflare Worker" }
@@ -791,7 +938,17 @@ pub fn build_site(
         let page = site.pages[i]
         let output = outputs[i]
         let assigned_cohort = edda_island.cohort_for_route(cohorts, page.route) ?? ""
-        let doc = clone_document_for_build(page, css_url, output.json_ld.url, assigned_cohort)
+        let doc = clone_document_for_build(
+            page,
+            PageCloneSpec {
+                css_url: css_url.clone(),
+                json_ld_url: output.json_ld.url.clone(),
+                cohort_wasm_url: move assigned_cohort,
+                declared_origin: declared_origin.clone(),
+                effective_origin: effective_origin.clone(),
+                has_origin_override,
+            },
+        )
         let actual_tier = edda_dom.compute_tier(doc.body)
         let island_refs = edda_dom.collect_islands(doc.body)
         let island_names: Vec<str> = Vec.with_capacity<str>(island_refs.len())
@@ -813,7 +970,7 @@ pub fn build_site(
                 tags: [],
             },
         }
-        let ld_json = edda_content.emit_json_ld(site.route_table.origin, fm)
+        let ld_json = edda_content.emit_json_ld(effective_origin, fm)
         assets.push(write_and_measure_text(brotli_bin, output.json_ld, ld_json)?)
 
         // Render HTML5 document
@@ -937,7 +1094,7 @@ pub fn build_site(
     let llms_txt = edda_content.emit_llms_txt(
         site.route_table.site_name,
         site.route_table.site_tagline,
-        site.route_table.origin,
+        effective_origin,
         site.content_docs,
         extra_llms_routes,
     )
@@ -946,22 +1103,22 @@ pub fn build_site(
     let llms_full_txt = edda_content.emit_llms_full_txt(
         site.route_table.site_name,
         site.route_table.site_tagline,
-        site.route_table.origin,
+        effective_origin,
         site.content_docs,
     )
     assets.push(write_and_measure_text(brotli_bin, llms_full_target, llms_full_txt)?)
 
-    let sitemap_xml = edda_content.emit_sitemap_xml(site.route_table.origin, sitemap_entries)
+    let sitemap_xml = edda_content.emit_sitemap_xml(effective_origin, sitemap_entries)
     assets.push(write_and_measure_text(brotli_bin, sitemap_target, sitemap_xml)?)
 
-    let robots_txt = edda_content.emit_robots_txt(site.route_table.origin)
+    let robots_txt = edda_content.emit_robots_txt(effective_origin)
     assets.push(write_and_measure_text(brotli_bin, robots_target, robots_txt)?)
 
-    let no_api = edda_router.RouteTable.new(site.route_table.origin, site.route_table.site_name, site.route_table.site_tagline)
+    let no_api = edda_router.RouteTable.new(effective_origin, site.route_table.site_name, site.route_table.site_tagline)
     let openapi_json = edda_content.emit_openapi_json(
         site.route_table.site_name,
         edda_content.FRAMEWORK_VERSION,
-        site.route_table.origin,
+        effective_origin,
         if options.target == .Static { no_api } else { site.route_table },
     )
     assets.push(write_and_measure_text(brotli_bin, openapi_target, openapi_json)?)
@@ -973,7 +1130,7 @@ pub fn build_site(
         framework: "edda-web",
         version: edda_content.FRAMEWORK_VERSION,
         site_name: site.route_table.site_name.clone(),
-        origin: site.route_table.origin.clone(),
+        origin: effective_origin.clone(),
         routes: move manifest_routes,
     }
     let routes_json = edda_content.emit_routes_json(routes_manifest)
@@ -1032,6 +1189,7 @@ pub fn build_site(
 
     BuildReceipt {
         target: options.target,
+        origin: move effective_origin,
         out_dir: move norm_out,
         static_dir: move static_dir,
         css_url: move css_url,

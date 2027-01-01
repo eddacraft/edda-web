@@ -18,7 +18,7 @@ priv fn print_help() needs { std.sys.Stdio } {
     let version = edda_content.FRAMEWORK_VERSION
     out.push_str("edda-web v${version} — Blood sites, islands and Cloudflare Workers\n\n")
     out.push_str("USAGE:\n")
-    out.push_str("  edda-web build  [--target cloudflare|static] [--out-dir DIR] [--worker-name NAME]\n")
+    out.push_str("  edda-web build  [--target cloudflare|static] [--out-dir DIR] [--worker-name NAME] [--origin URL]\n")
     out.push_str("  edda-web dev    [--port PORT] [--out-dir DIR]\n")
     out.push_str("  edda-web verify [--out-dir DIR]\n")
     out.push_str("  edda-web new    <DIR>\n")
@@ -42,8 +42,7 @@ priv fn lookup_expected_tier(
     edda_dom.compute_tier(doc.body)
 }
 
-pub fn site_input_from_eddacraft() -> edda_build.BuildSiteInput {
-    let bundle = eddacraft_public.build_site_bundle()
+priv fn site_input_from_bundle(move bundle: eddacraft_public.SiteBundle) -> edda_build.BuildSiteInput {
     let pages: Vec<edda_build.BuildPageInput> = Vec.with_capacity<edda_build.BuildPageInput>(bundle.static_pages.len())
     for i in 0..bundle.static_pages.len() {
         let sp = bundle.static_pages[i]
@@ -63,6 +62,14 @@ pub fn site_input_from_eddacraft() -> edda_build.BuildSiteInput {
         island_wasm_entry: "eddacraft_islands.island_root",
         edge_wasm_entry: "eddacraft_public.wasm_root",
     }
+}
+
+pub fn site_input_from_eddacraft() -> edda_build.BuildSiteInput {
+    site_input_from_bundle(eddacraft_public.build_site_bundle())
+}
+
+pub fn site_input_from_eddacraft_with_origin(origin: str) -> edda_build.BuildSiteInput {
+    site_input_from_bundle(eddacraft_public.build_site_bundle_with_origin(origin))
 }
 
 priv fn clone_doc(src: edda_dom.Document) -> edda_dom.Document {
@@ -152,6 +159,9 @@ pub fn format_build_receipt(receipt: edda_build.BuildReceipt) -> str {
     out.push_str("│ edda-web build receipt                                                       │\n")
     out.push_str("└──────────────────────────────────────────────────────────────────────────────┘\n")
     out.push_str("  target       : ${target_name}\n")
+    if !receipt.origin.is_empty() {
+        out.push_str("  origin       : ${receipt.origin}\n")
+    }
     out.push_str("  static dir   : ${receipt.static_dir}\n")
     out.push_str("  css bundle   : ${receipt.css_url}\n")
     if receipt.target == .Cloudflare {
@@ -290,9 +300,24 @@ priv fn build_selected_site(
         if opts.worker_name.is_empty() {
             opts.worker_name = "eddacraft-web"
         }
-        let site = site_input_from_eddacraft()
+        let valid_origin: Option<str> = if opts.origin.is_empty() {
+            .None
+        } else {
+            let checked = edda_build.validate_http_origin(opts.origin) catch {
+                err => fail SiteError { detail: format_build_error(err) },
+            }
+            .Some(move checked)
+        }
+        let site = match valid_origin.clone() {
+            .Some(orig) => site_input_from_eddacraft_with_origin(orig),
+            .None => site_input_from_eddacraft(),
+        }
         if opts.target == .Static {
-            site.pages.push(edda_build.BuildPageInput.new("/status", .Tier0, eddacraft_public.static_status_document(), .None))
+            let status_doc = match move valid_origin {
+                .Some(orig) => eddacraft_public.static_status_document_with_origin(orig),
+                .None => eddacraft_public.static_status_document(),
+            }
+            site.pages.push(edda_build.BuildPageInput.new("/status", .Tier0, move status_doc, .None))
         }
         let receipt = edda_build.build_site(site, opts) catch {
             err => fail SiteError { detail: format_build_error(err) },
@@ -324,6 +349,8 @@ priv fn cmd_build(
     let target = edda_build.BuildTarget.Cloudflare
     let out_dir = "dist"
     let worker_name = ""
+    let origin = ""
+    let has_origin_flag = false
 
     let i: u64 = 0u64
     while i < args.len() {
@@ -376,9 +403,37 @@ priv fn cmd_build(
         } else if parse_flag_eq(arg, "--worker-name") is .Some(val) {
             worker_name = move val
             i += 1u64
+        } else if arg == "--origin" {
+            if i + 1u64 >= args.len() {
+                write_stderr("edda-web build: missing value after --origin")
+                return 1u8
+            }
+            if args[i + 1u64].is_empty() {
+                write_stderr("edda-web build: empty value for --origin")
+                return 1u8
+            }
+            origin = args[i + 1u64].clone()
+            has_origin_flag = true
+            i += 2u64
+        } else if parse_flag_eq(arg, "--origin") is .Some(val) {
+            if val.is_empty() {
+                write_stderr("edda-web build: empty value for --origin")
+                return 1u8
+            }
+            origin = move val
+            has_origin_flag = true
+            i += 1u64
         } else {
             write_stderr("edda-web build: unknown flag '${arg}'")
             return 1u8
+        }
+    }
+
+    if !has_origin_flag {
+        if std.sys.Env.var("EDDA_ORIGIN") is .Some(env_origin) {
+            if !env_origin.is_empty() {
+                origin = move env_origin
+            }
         }
     }
 
@@ -387,6 +442,7 @@ priv fn cmd_build(
         target,
         worker_name: move worker_name,
         compat_date: "2026-12-28",
+        origin: move origin,
     }
     let built = try build_selected_site(move opts)
     match move built {
@@ -790,10 +846,11 @@ pub layer DevExchange(static_dir: str, runner: Option<str>): http.Exchange needs
             }
         }
 
+        let host_hdr = req.header("host") ?? "127.0.0.1"
         let full_url = if query_str.is_empty() {
-            "http://127.0.0.1${path_str}"
+            "http://${host_hdr}${path_str}"
         } else {
-            "http://127.0.0.1${path_str}?${query_str}"
+            "http://${host_hdr}${path_str}?${query_str}"
         }
         let edge_req = edda_edge.EdgeRequest {
             method: http_method_str(req.method()),

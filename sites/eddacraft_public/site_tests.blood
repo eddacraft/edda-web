@@ -639,3 +639,60 @@ test "edge handle_edge and edda_edge_fetch loopback persist kv evaluations and r
     assert stats_parsed.r#region == "sin"
     assert wasm_root(0u32) == 0x4544_4441u32
 }
+
+test "showcase bundle and dynamic edge ssr derive canonical URLs from the deployment origin" {
+    let preview_origin = "https://edda-web-preview.anvil-spikes.workers.dev"
+    assert origin_from_request_url("${preview_origin}/status?probe=1", DEFAULT_ORIGIN) == preview_origin
+    assert origin_from_request_url("http://127.0.0.1:4173/status", DEFAULT_ORIGIN) == "http://127.0.0.1:4173"
+    assert origin_from_request_url("https://edge.local/status", DEFAULT_ORIGIN) == DEFAULT_ORIGIN
+    assert origin_from_request_url("/status", DEFAULT_ORIGIN) == DEFAULT_ORIGIN
+
+    let bundle = build_site_bundle_with_origin("${preview_origin}/")
+    assert bundle.route_table.origin == preview_origin
+    for i in 0..bundle.static_pages.len() {
+        let page = bundle.static_pages[i]
+        let expected_canonical = if page.route == "/" {
+            "${preview_origin}/"
+        } else {
+            "${preview_origin}${page.route}"
+        }
+        assert page.doc.canonical_url == expected_canonical
+        let html = edda_dom.render_document(page.doc)
+        assert html.contains("<link rel=\"canonical\" href=\"${expected_canonical}\">")
+        assert !html.contains("https://eddacraft.ai")
+    }
+
+    let static_status = static_status_document_with_origin(preview_origin)
+    assert static_status.canonical_url == "${preview_origin}/status"
+
+    provide {
+        edda_edge.EdgeKv.Memory,
+        edda_edge.EdgeEnv.Empty,
+    } {
+        let status_req = edda_edge.EdgeRequest {
+            method: "GET",
+            url: "${preview_origin}/status",
+            path: "/status",
+            query: "",
+            headers: [],
+            body: "",
+        }
+        let status_resp = handle_edge(status_req)
+        assert status_resp.status == 200u16
+        assert status_resp.body.contains("<link rel=\"canonical\" href=\"${preview_origin}/status\">")
+        assert !status_resp.body.contains("https://eddacraft.ai")
+
+        let missing_req = edda_edge.EdgeRequest {
+            method: "GET",
+            url: "${preview_origin}/missing",
+            path: "/missing",
+            query: "",
+            headers: [],
+            body: "",
+        }
+        let missing_resp = handle_edge(missing_req)
+        assert missing_resp.status == 404u16
+        assert missing_resp.body.contains("<link rel=\"canonical\" href=\"${preview_origin}/404.html\">")
+        assert !missing_resp.body.contains("https://eddacraft.ai")
+    }
+}

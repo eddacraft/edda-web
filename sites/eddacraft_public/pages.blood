@@ -193,6 +193,7 @@ pub fn render_home_page(theme: Theme) -> edda_dom.Document {
     )
     wrap_document(
         DocumentMeta {
+            origin: theme.origin.clone(),
             title: "edda-web — Build the web in Blood",
             description: "Build static pages in Blood, add browser interactions and serve dynamic routes on Cloudflare Workers.",
             route: "/",
@@ -332,6 +333,7 @@ pub fn render_docs_index_page(theme: Theme) -> edda_dom.Document {
     )
     wrap_document(
         DocumentMeta {
+            origin: theme.origin.clone(),
             title: "edda-web guides",
             description: "Explore edda-web guides, interactive examples, machine-readable files and browser payload budgets.",
             route: "/docs",
@@ -423,6 +425,7 @@ pub fn render_content_doc_page(theme: Theme, cdoc: edda_content.ContentDoc) -> e
     )
     wrap_document(
         DocumentMeta {
+            origin: theme.origin.clone(),
             title: "${cdoc.meta.title} — eddacraft Docs",
             description: cdoc.meta.description.clone(),
             route: cdoc.meta.path.clone(),
@@ -462,6 +465,7 @@ pub fn render_not_found_page(theme: Theme) -> edda_dom.Document {
     )
     wrap_document(
         DocumentMeta {
+            origin: theme.origin.clone(),
             title: "404 Not Found — eddacraft",
             description: "This page could not be found. Return to the edda-web guides or try the interactive examples.",
             route: "/404.html",
@@ -661,6 +665,7 @@ pub fn render_cli_page(theme: Theme) -> edda_dom.Document {
     )
     wrap_document(
         DocumentMeta {
+            origin: theme.origin.clone(),
             title: "Build and deploy edda-web — eddacraft",
             description: "Create a site, run edda-web static builds, and deploy Edge WASM Workers to Cloudflare.",
             route: "/cli",
@@ -743,6 +748,7 @@ pub fn render_playground_page(theme: Theme) -> edda_dom.Document {
 
     wrap_document(
         DocumentMeta {
+            origin: theme.origin.clone(),
             title: "Interactive anvil Policy & Attestation Playground — eddacraft",
             description: "Interactive Tier 2 WASM32 playground coalescing the anvil Pre-Write Policy Evaluator and GATT-006 Graph Attestation Receipt Inspector.",
             route: "/playground",
@@ -846,6 +852,7 @@ pub fn render_edge_status_page(
     )
     wrap_document(
         DocumentMeta {
+            origin: theme.origin.clone(),
             title: "Edge Telemetry & Decision Ledger — eddacraft",
             description: "Live freestanding wasm32-unknown Edge SSR telemetry and persisted anvil policy evaluation ledger backed by EdgeKv and EdgeEnv.",
             route: "/status",

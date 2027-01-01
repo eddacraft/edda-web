@@ -5,6 +5,46 @@ does not prove a deployment. Open the corresponding **Worker preview** run
 and check its summary for the PR number, full commit SHA and public URL.
 Use only test data. The page, JavaScript and Worker can all come from the PR.
 
+## Standing showcase preview
+
+The public framework showcase runs in the isolated preview account at
+[https://edda-web-preview.anvil-spikes.workers.dev](https://edda-web-preview.anvil-spikes.workers.dev)
+with only `ASSETS` bound (no `KV`, `D1`, `R2`, secrets or production zone
+routes). Static pages, `/cli` actions, `/playground` WASM islands,
+`/status` Edge SSR and `/api/health` return 200; KV-backed evaluation
+endpoints return 503 by design.
+
+- **Automated refresh on `main`:** Once the `worker-previews` environment
+  below is configured, set the repository variable
+  `EDDA_SHOWCASE_PREVIEW_ENABLED` to `true` (and optional environment
+  variable `SHOWCASE_WORKER_NAME`, defaulting to `edda-web-preview`).
+  The [Showcase preview workflow](../.github/workflows/showcase-preview.yml)
+  and [publisher](../.github/scripts/showcase_preview.py) build `main`
+  with `--origin "https://${worker}.${PREVIEW_SUBDOMAIN}.workers.dev"`,
+  verify that `refs/heads/main` has not moved ahead, upload the bundle
+  directly without storage bindings and run anonymous byte-exact, sitemap
+  and canonical probes without deleting the standing Worker on transient
+  probe errors. Run `python3 -I -B tests/showcase_preview_test.py -v` for
+  offline checks.
+- **Manual maintainer refresh:** From a clean `main` checkout with
+  Wrangler authenticated, stage with the deployment's actual hostname,
+  deploy explicitly into the isolated preview account and verify every
+  published URL:
+
+  ```sh
+  set -euo pipefail
+  SITE_URL="https://edda-web-preview.${PREVIEW_SUBDOMAIN}.workers.dev"
+  blood build -o target/edda-web
+  stage=$(mktemp -d target/showcase-preview.XXXXXXXX)
+  ./target/edda-web verify
+  ./target/edda-web build --target cloudflare --worker-name edda-web-preview \
+    --origin "$SITE_URL" --out-dir "$stage/cloud/output"
+  CLOUDFLARE_ACCOUNT_ID="$PREVIEW_ACCOUNT_ID" \
+    npx wrangler deploy --config "$stage/cloud/wrangler.toml"
+  python3 -I -B scripts/check-deployment.py "$SITE_URL" \
+    --static-dir "$stage/cloud/output/static"
+  ```
+
 ## Enable previews once
 
 1. Use a **separate Cloudflare account** with an existing
@@ -58,8 +98,10 @@ approval and again before writing.
 
 The [publisher script](../.github/scripts/preview.py) checks the run,
 artifact name and GitHub's SHA-256 digest. It reads the archive in memory
-(up to 256 files and 16 MiB), never executing the bundle locally. Only
-`worker.mjs`, `edda_app.wasm` and static content go to Cloudflare through
+(up to 256 files and 16 MiB), never executing the bundle locally, and
+retargets static discovery and canonical URLs to the preview Worker's
+actual `workers.dev` hostname. Only `worker.mjs`, `edda_app.wasm` and
+static content go to Cloudflare through
 [direct upload](https://developers.cloudflare.com/workers/static-assets/direct-upload/).
 The trusted metadata supplies only the `ASSETS` binding. It sends `/api/*`
 and `/status` to the Worker first. The publisher ignores the project's
@@ -73,20 +115,22 @@ The URL is `https://edda-web-pr-<number>-<commit-prefix>.<subdomain>.workers.dev
 The prefix is the first 40 hex characters of the commit ID so the Worker
 name fits in a DNS label. CI and artifact selection use the full commit ID.
 The publisher makes anonymous HTTPS requests without redirects. It compares
-`/` and `/_edda/dom.min.js` with the artifact bytes and expects
-`/api/health` to return JSON with `status` equal to `ok`. The publisher waits five
-seconds between attempts and stops retrying after two minutes or 25 attempts.
-A newly assigned Worker can return transient 404s while its route propagates.
+`/` and `/_edda/dom.min.js` with the uploaded bytes, verifies `/sitemap.xml`
+entries and `<link rel="canonical">` tags across static and Edge SSR routes,
+and expects `/api/health` to return JSON with `status` equal to `ok`. The
+publisher waits five seconds between attempts and stops retrying after two
+minutes or 25 attempts. A newly assigned Worker can return transient 404s
+while its route propagates.
 
 Record the passing CI and publisher run links, commit, URL,
 probe results and cleanup evidence. With `PREVIEW_URL` set to the approved
-run's URL and the same revision built locally, run these checks.
+run's URL and the same revision built locally with `--origin "$PREVIEW_URL"`,
+run these checks.
 
 ```sh
 set -euo pipefail
 test -n "$PREVIEW_URL" && curl -fsS "$PREVIEW_URL/" | grep -qi '<html' && curl -fsS "$PREVIEW_URL/api/health" | jq -e '.status == "ok"'
-curl -fsS "$PREVIEW_URL/" | cmp - dist/static/index.html
-curl -fsS "$PREVIEW_URL/_edda/dom.min.js" | cmp - dist/static/_edda/dom.min.js
+python3 -I -B scripts/check-deployment.py "$PREVIEW_URL" --static-dir dist/static
 ```
 
 A skipped job or missing credential leaves live verification open.

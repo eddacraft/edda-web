@@ -17,7 +17,7 @@ when there is no manifest.
 | `edda-web help` | Show usage. No arguments, `--help` and `-h` also work. |
 | `edda-web --version` | Print `edda-web v0.2.0-rc.1` for this release candidate. |
 | `edda-web new DIR` | Copy the starter and seven library packages into a new or empty directory, then run `blood pkg lock --offline` automatically. If the cache is cold, run `blood pkg lock` in the new directory. |
-| `edda-web build [--target cloudflare\|static] [--out-dir DIR] [--worker-name NAME]` | Default to `cloudflare` and `dist`. Write files, check the build and print a receipt. See [deployment](deployment.md) for output paths and replacement rules. |
+| `edda-web build [--target cloudflare\|static] [--out-dir DIR] [--worker-name NAME] [--origin URL]` | Default to `cloudflare` and `dist`. Write files, check the build and print a receipt. `--origin URL` (or `EDDA_ORIGIN` when `--origin` is omitted) overrides the site's `http(s)://host[:port]` origin across canonical tags, JSON-LD, `sitemap.xml`, `robots.txt`, LLM indexes, `routes.json` and `openapi.json`. See [deployment](deployment.md) for output paths and replacement rules. |
 | `edda-web verify [--out-dir DIR]` | Rebuild in development mode, check the result and explore the navigation graph. Use a temporary directory under `target/` by default. An explicit directory keeps the files directly in `DIR`. |
 | `edda-web dev [--port PORT] [--out-dir DIR]` | Build into `DIR/static/` and serve on `127.0.0.1`. Defaults are `target/dev-dist` and port `4173`. Valid ports are 1–65535. |
 

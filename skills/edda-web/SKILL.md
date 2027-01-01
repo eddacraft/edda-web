@@ -136,6 +136,8 @@ node js/edge_test.mjs
 bash tests/access.sh
 bash tests/external_workspace.sh --browser
 python3 -I -B tests/preview_test.py -v
+python3 -I -B tests/showcase_preview_test.py -v
+python3 -I -B tests/check_deployment_test.py -v
 python3 -I -B scripts/check-packages.py
 python3 -I -B scripts/check-docs.py
 python3 -I -B tests/handbook_test.py

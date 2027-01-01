@@ -1,0 +1,76 @@
+name: Showcase preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: >-
+      vars.EDDA_SHOWCASE_PREVIEW_ENABLED == 'true' &&
+      github.repository == 'eddacraft/edda-web' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: showcase-preview-main
+      cancel-in-progress: false
+    environment:
+      name: worker-previews
+      url: ${{ steps.publish.outputs.url }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact checked-out revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Install Clang, wasm-ld and Brotli
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm.asc"
+          fingerprint=$(gpg --show-keys --with-colons "$RUNNER_TEMP/llvm.asc" | awk -F: '$1 == "fpr" { print $10; exit }')
+          test "$fingerprint" = 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
+          sudo install -m 644 "$RUNNER_TEMP/llvm.asc" /usr/share/keyrings/llvm.asc
+          echo 'deb [signed-by=/usr/share/keyrings/llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main' | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y clang-22 lld-22 brotli
+          echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
+      - name: Install Blood 0.0.28
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o blood.tar.gz
+          echo '6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  blood.tar.gz' | sha256sum --check
+          mkdir toolchain
+          tar -xzf blood.tar.gz -C toolchain
+          echo "$RUNNER_TEMP/toolchain" >> "$GITHUB_PATH"
+      - name: Build and verify the showcase bundle
+        run: |
+          worker="${SHOWCASE_WORKER_NAME:-edda-web-preview}"
+          blood pkg fetch
+          blood build -o target/edda-web
+          ./target/edda-web verify
+          if [ -n "${PREVIEW_SUBDOMAIN:-}" ]; then
+            ./target/edda-web build --target cloudflare --worker-name "$worker" --origin "https://${worker}.${PREVIEW_SUBDOMAIN}.workers.dev"
+          else
+            ./target/edda-web build --target cloudflare --worker-name "$worker"
+          fi
+          bash tests/assets.sh --built
+        env:
+          PREVIEW_SUBDOMAIN: ${{ vars.PREVIEW_SUBDOMAIN }}
+          SHOWCASE_WORKER_NAME: ${{ vars.SHOWCASE_WORKER_NAME }}
+      - name: Publish and probe the isolated showcase Worker
+        id: publish
+        env:
+          EDDA_SHOWCASE_PREVIEW_ENABLED: ${{ vars.EDDA_SHOWCASE_PREVIEW_ENABLED }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PREVIEW_ACCOUNT_ID: ${{ secrets.PREVIEW_ACCOUNT_ID }}
+          PREVIEW_API_TOKEN: ${{ secrets.PREVIEW_API_TOKEN }}
+          PREVIEW_SUBDOMAIN: ${{ vars.PREVIEW_SUBDOMAIN }}
+          SHOWCASE_WORKER_NAME: ${{ vars.SHOWCASE_WORKER_NAME }}
+        run: python3 -I -B .github/scripts/showcase_preview.py dist
+      - name: Verify deployed sitemap, canonicals, JSON-LD and Edge routes
+        run: python3 -I -B scripts/check-deployment.py "${{ steps.publish.outputs.url }}" --static-dir dist/static

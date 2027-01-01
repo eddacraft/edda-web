@@ -51,7 +51,7 @@ printf '%s\n' "$revision" >"$tmp/sdk/$name/REVISION"
         printf 'linux-x86_64\n'
         readelf --version-info "$tmp/sdk/$name/bin/edda-web" | awk '/Name: GLIBC_/ {print $3}' | sort -Vu
     } > BUILD.txt
-    for file in ./*.tar.gz BUILD.txt; do sha256sum "$file"; done > SHA256SUMS
+    for file in *.tar.gz BUILD.txt; do sha256sum "$file"; done > SHA256SUMS
 )
 bash scripts/check-install.sh "$tmp/files"
 # A prior run may include its own checksummed benchmarks. Keep that set

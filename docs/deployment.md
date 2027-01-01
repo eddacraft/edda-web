@@ -43,8 +43,12 @@ Keep the previous working bundle and settings available for rollback.
 
 ## Static host
 
+Pass `--origin` (or `EDDA_ORIGIN`) whenever the deployment hostname
+differs from the default origin in `RouteTable.new`.
+
 ```sh
-edda-web build --target static --out-dir "$stage/public"
+edda-web build --target static --origin https://guide.example.net \
+  --out-dir "$stage/public"
 root="$stage/public"
 test -s "$root/index.html"
 test -s "$root/_edda/routes.json"
@@ -65,11 +69,12 @@ policy prevents static export.
 
 ## Cloudflare Worker
 
-Use an explicit Worker name for the intended environment. This example
-builds an isolated candidate locally.
+Use an explicit Worker name and deployment origin for the intended
+environment. This example builds an isolated candidate locally.
 
 ```sh
 edda-web build --target cloudflare --worker-name field-guide-test \
+  --origin https://field-guide-test.example-sub.workers.dev \
   --out-dir "$stage/cloud/output"
 root="$stage/cloud/output/static"
 test -s "$root/index.html"
@@ -89,7 +94,7 @@ review them for each deployment.
 | `name` | Without an override, `field_guide_runner.main` gives `field-guide`. The showcase defaults to `eddacraft-web`. Check the target account, Worker and hostnames independently. |
 | `main` | `output/worker.mjs` in this example. Keep the imported `edda_app.wasm` beside it and outside the public assets. |
 | `compatibility_date` | The CLI emits `2026-12-28`. Confirm the target accepts it. |
-| `[assets]` | `directory = "./output/static"`, `binding = "ASSETS"` and `not_found_handling = "none"`. Check that a static file cannot mask a dynamic path. |
+| `[assets]` | `directory = "./output/static"`, `binding = "ASSETS"`, `html_handling = "drop-trailing-slash"` and `not_found_handling = "none"`. Check that a static file cannot mask a dynamic path. |
 | `[observability]` and `[observability.traces]` | Both enabled with `head_sampling_rate = 1.0`. Review log content, retention, sampling and expected costs. |
 
 The generated config supplies the asset binding. Configure only the
@@ -144,14 +149,17 @@ and target before testing.
 
 For a public home page with unchanged asset bytes, set `SITE_URL` to the
 approved origin without a trailing slash. Use the same `root` as above.
-These read-only checks use Bash, curl and cmp. A redirect, server error
-or byte difference needs investigation.
+These read-only checks use Python 3, Bash, curl and cmp to confirm every
+`/sitemap.xml` `<loc>` URL, `<link rel="canonical">`, JSON-LD document,
+discovery file and dynamic Edge route against the deployed hostname. A
+redirect, server error or byte difference needs investigation.
 
 ```bash
 set -euo pipefail
 : "${SITE_URL:?Set the approved test origin}"
 : "${stage:?Use the staging directory from preflight}"
 : "${root:?Use the asset root from the target build}"
+python3 -I -B scripts/check-deployment.py "$SITE_URL" --static-dir "$root"
 for path in / /_edda/dom.min.js /_edda/routes.json
 do
   file=${path#/}
