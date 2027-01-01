@@ -67,6 +67,20 @@ function send(ctx, slot, payload) {
 
 const contexts = new WeakMap();
 
+function attrOk(key, val) {
+  const name = key.slice(key.lastIndexOf(":") + 1);
+  return !/^on./i.test(name)
+    && (!/^(href|src|action|formaction|poster|cite|data|background|ping)$/i.test(name)
+      || !/^\s*(javascript|vbscript):/i.test(val));
+}
+
+function forgetTree(nodes, node) {
+  if (!node) return;
+  for (const child of node.childNodes || []) forgetTree(nodes, child);
+  delete node.__eddaEv;
+  for (const [id, mapped] of nodes) if (mapped === node) { nodes.delete(id); break; }
+}
+
 // A result may re-enter WASM and grow its memory. Never deliver it while
 // applyEdop is still reading the frame that issued the command.
 function reply(ctx, slot, value) {
@@ -134,6 +148,7 @@ export function applyEdop(ctx, view) {
   }
   const opCount = view.getUint32(5, true);
   const nodes = ctx.nodes;
+  const adopted = new Set();
   let offset = 9;
 
   const readU8 = () => view.getUint8(offset++);
@@ -189,7 +204,7 @@ export function applyEdop(ctx, view) {
         const node = nodes.get(readU32());
         const key = readStr();
         const val = readStr();
-        if (node) node.setAttribute(key, val);
+        if (node && attrOk(key, val)) node.setAttribute(key, val);
         break;
       }
       case 5: {
@@ -208,11 +223,10 @@ export function applyEdop(ctx, view) {
       }
       case 7: {
         // OP_REMOVE: id: u32
-        const id = readU32();
-        const node = nodes.get(id);
+        const node = nodes.get(readU32());
         if (node) {
+          forgetTree(nodes, node);
           node.remove();
-          nodes.delete(id);
         }
         break;
       }
@@ -237,6 +251,7 @@ export function applyEdop(ctx, view) {
         // OP_CLEAR_CHILDREN: id: u32
         const node = nodes.get(readU32());
         if (node) {
+          for (const child of node.childNodes || []) forgetTree(nodes, child);
           if (typeof node.replaceChildren === "function") node.replaceChildren();
           else node.textContent = "";
         }
@@ -246,14 +261,23 @@ export function applyEdop(ctx, view) {
         // OP_SET_PROP_VALUE: id: u32, val: str
         const node = nodes.get(readU32());
         const val = readStr();
-        if (node) node.value = val;
+        if (node) {
+          if (ctx.hydrating && adopted.has(node) && String(node.value ?? "") !== val) {
+            (ctx.formSync ??= []).push([node, 2]);
+          } else node.value = val;
+        }
         break;
       }
       case 11: {
         // OP_SET_PROP_CHECKED: id: u32, flag: u8
         const node = nodes.get(readU32());
         const flag = readU8();
-        if (node) node.checked = flag !== 0;
+        if (node) {
+          const on = flag !== 0;
+          if (ctx.hydrating && adopted.has(node) && !!node.checked !== on) {
+            (ctx.formSync ??= []).push([node, 3]);
+          } else node.checked = on;
+        }
         break;
       }
       case 12: {
@@ -261,11 +285,26 @@ export function applyEdop(ctx, view) {
         const id = readU32();
         const eddaIdx = readU32();
         const el = ctx.root.querySelector(`[data-ei="${eddaIdx}"]`);
-        if (el) nodes.set(id, el);
+        if (el) {
+          nodes.set(id, el);
+          adopted.add(el);
+        }
         break;
       }
     }
   }
+  const pending = ctx.formSync;
+  if (!pending?.length) return;
+  ctx.formSync = [];
+  queueMicrotask(() => {
+    if (ctx.closed) return;
+    for (const [node, kind] of pending) {
+      const payload = String(node.value ?? "");
+      for (const bindKey of node.__eddaEv || []) {
+        if (bindKey.startsWith(kind + ":")) send(ctx, +bindKey.slice(2), payload);
+      }
+    }
+  });
 }
 
 export function installIslands(doc = globalThis.document, opts = {}) {
@@ -275,7 +314,7 @@ export function installIslands(doc = globalThis.document, opts = {}) {
   const scriptEl = doc.querySelector("script[data-edda-wasm]");
   const wasmUrl =
     opts.wasmUrl || scriptEl?.getAttribute("data-edda-wasm") || "/_edda/islands/main.wasm";
-  let wasmPromise;
+  const wasmCache = (doc.__eddaWasm ??= new Map());
   const loadWasm = async () => {
     const response = await (opts.fetch || globalThis.fetch)(wasmUrl);
     if (response.ok === false) throw Error("WASM HTTP " + response.status);
@@ -310,10 +349,10 @@ export function installIslands(doc = globalThis.document, opts = {}) {
       delete root.__eddaError;
       try {
         // A later visibility trigger can retry a transient cohort failure.
-        const exp = await (wasmPromise ??= loadWasm().catch(error => {
-          wasmPromise = null;
+        const exp = await (wasmCache.get(wasmUrl) ?? wasmCache.set(wasmUrl, loadWasm().catch(error => {
+          wasmCache.delete(wasmUrl);
           throw error;
-        }));
+        })).get(wasmUrl));
         if (ctx.closed) return;
         const [modPtr, modLen, modCap] = allocUtf8(exp, moduleName);
         const [propsPtr, propsLen, propsCap] = allocUtf8(exp, propsJson);
@@ -335,7 +374,9 @@ export function installIslands(doc = globalThis.document, opts = {}) {
           win: opts.window || globalThis,
           fetch: opts.fetch || globalThis.fetch.bind(globalThis),
         });
+        ctx.hydrating = 1;
         runWithPatchBuffer(ctx, (outPtr, outCap) => exp.edda_island_hydrate(handle, outPtr, outCap));
+        ctx.hydrating = 0;
         root.setAttribute("data-edda-hydrated", "true");
       } catch (err) {
         if (ctx.closed) return;

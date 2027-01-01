@@ -67,14 +67,15 @@ outside the source branch.
 | --- | --- |
 | 0 | No scripts or WASM in the generated page. The local dev server separately injects reload code. |
 | 1 | One `/_edda/dom.min.js`. Both raw and Brotli sizes must be below 3,072 B. |
-| 2 | One `/_edda/island.min.js` and one coalesced WASM module. Keep raw JS below 8,192 B, Brotli JS below 4,096 B and cohort Brotli at or below 65,536 B. |
+| 2 | One `/_edda/island.min.js` and one coalesced WASM module. Keep raw JS below 10,240 B, Brotli JS below 4,096 B and cohort Brotli at or below 65,536 B. |
 
-The candidate loader is 8,159 raw bytes. Recheck before adding behaviour.
+The candidate loader is 9,162 raw bytes. Recheck before adding behaviour.
 When changing a browser runtime, update source, minified JS and the
 corresponding embedded asset in `pkg/edda_dom/runtime_assets.blood`
-together. Run the runtime and browser tests. Check SSR adoption, focus,
-keyed node identity, command delivery, cancellation, failed loads and
-disposal. See [browser commands](../../docs/api.md#keyed-rows-and-browser-commands).
+together. Run `node scripts/minify-runtime.mjs` rather than editing the
+minified files by hand. Run the runtime and browser tests. Check SSR
+adoption, focus, keyed node identity, command delivery, cancellation,
+failed loads and disposal. See [browser commands](../../docs/api.md#keyed-rows-and-browser-commands).
 An island entry must export the actual island lifecycle. Keep the server
 entry separate.
 

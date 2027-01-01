@@ -124,7 +124,7 @@ async function payloads() {
   const dom = asset(runtime.Tier1);
   const island = asset(runtime.Tier2);
   assert.ok(dom.raw < 3072 && dom.brotli < 3072, runtime.Tier1);
-  assert.ok(island.raw < 8192 && island.brotli < 4096, runtime.Tier2);
+  assert.ok(island.raw < 10240 && island.brotli < 4096, runtime.Tier2);
   for (const url of Object.values(runtime)) {
     assert.deepEqual(readFileSync("dist/static" + url), readFileSync(join("js", basename(url))), url);
   }

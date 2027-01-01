@@ -316,17 +316,58 @@ test "hydrate adopts ssr nodes in-place without OP_CLEAR_CHILDREN" {
     assert ssr_html.contains("data-ei=\"10\"")
 
     let host = IslandHost.new<PolicyEvalState, PolicyEvalMsg>(policy_eval_init())
-    let out: [u8; 512] = [0u8; 512]
+    let out: [u8; 1024] = [0u8; 1024]
     let hydrate_view = policy_eval_view(host.state)
     let n = host.hydrate(move hydrate_view, mut out)
     assert n > 9u32
-    assert n <= 512u32
+    assert n <= 1024u32
 
     let ops = decode_ops(out[0u64..n.to_u64()])?
     assert !has_clear_children_op(ops)
     assert count_adopt_ops(ops) == 11u32
     assert count_bind_ops(ops) == 5u32
     assert ops[0u64] == DecodedOp.AdoptSsr { node_id: 1u32, edda_idx: 0u32 }
+    assert ops.contains(DecodedOp.SetPropValue { node_id: 5u32, val: "write pkg/app.blood" })
+    assert ops.contains(DecodedOp.SetPropChecked { node_id: 6u32, checked: false })
+}
+
+test "island attrs omit javascript URLs and on* handlers" {
+    let v = View.new<u32>()
+    v.el("a", { mut a =>
+        a.attr("onclick", "alert(1)")
+        a.attr("href", "javascript:alert(1)")
+        a.attr("class", "nav")
+        a.attr("style", "color:teal")
+    })
+    v.el("a", { mut a =>
+        a.attr("href", "https://example.com/docs")
+        a.attr("class", "ok")
+    })
+
+    let html_out = render_ssr_html(v)
+    assert html_out.contains("class=\"nav\"")
+    assert html_out.contains("style=\"color:teal\"")
+    assert html_out.contains("href=\"https://example.com/docs\"")
+    assert !html_out.contains("onclick")
+    assert !html_out.contains("javascript:")
+
+    let host = IslandHost.new<u32, u32>(0u32)
+    let out: [u8; 512] = [0u8; 512]
+    let n = host.mount(move v, mut out)
+    let ops = decode_ops(out[0u64..n.to_u64()])?
+    assert ops.contains(DecodedOp.SetAttr { node_id: 1u32, key: "class", val: "nav" })
+    assert ops.contains(DecodedOp.SetAttr { node_id: 1u32, key: "style", val: "color:teal" })
+    assert ops.contains(DecodedOp.SetAttr { node_id: 2u32, key: "href", val: "https://example.com/docs" })
+    let saw_onclick = for i in 0..ops.len() {
+        if ops[i] is .SetAttr { key, val, .. } {
+            if key == "onclick" || val.contains("javascript:") {
+                break true
+            }
+        }
+    } else {
+        false
+    }
+    assert !saw_onclick
 }
 
 test "full interactive island state cycle: hydrate, input/click diffs, and small buffer flush retry" {

@@ -130,6 +130,13 @@ export function handleDelegatedClick(event, doc = document) {
 export function installDom(doc = globalThis.document) {
   if (doc && !doc.__eddaDom) {
     doc.__eddaDom = 1;
+    const el = doc.querySelector("[data-edda-theme]");
+    if (el) {
+      try {
+        const saved = globalThis.localStorage?.getItem(data(el, "theme") || "edda-theme");
+        if (saved === "light" || saved === "dark") doc.documentElement?.setAttribute("data-theme", saved);
+      } catch {}
+    }
     doc.addEventListener("click", (e) => handleDelegatedClick(e, doc));
     doc.addEventListener("keydown", (e) => navigateTab(e, doc));
   }
