@@ -270,7 +270,7 @@ echo 'CLI-LOCAL@1 — bundled showcase'
 cd "$root"
 "$cli" build --target static --out-dir "$tmp/showcase"
 grep -Fq eddacraft "$tmp/showcase/index.html"
-grep -Fq 'View site status' "$tmp/showcase/index.html"
+grep -Fq 'href="/status">View the Worker demo</a>' "$tmp/showcase/index.html"
 grep -Fq 'Static builds explain' "$tmp/showcase/llms-full.txt"
 grep -Fq 'no live telemetry' "$tmp/showcase/status/index.html"
 start_dev
