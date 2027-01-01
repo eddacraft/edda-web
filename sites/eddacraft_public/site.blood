@@ -52,9 +52,60 @@ priv fn push_route_checked(mut rt: edda_router.RouteTable, move spec: edda_route
     assert res.is_ok()
 }
 
+priv fn is_safe_request_authority(authority: str) -> bool {
+    if authority.is_empty() {
+        return false
+    }
+    for i in 0..authority.len() {
+        let b = authority.byte(i)
+        if b <= 0x20u8 || b >= 0x7Fu8 {
+            return false
+        }
+        if b == '/' || b == '?' || b == '#' || b == '@' || b == '\\' || b == '<' || b == '>' || b == '"' || b == '\'' {
+            return false
+        }
+    }
+    !authority.starts_with(".") && !authority.ends_with(".") && !authority.starts_with(":") && !authority.ends_with(":")
+}
+
+pub fn origin_from_request_url(req_url: str, fallback: str) -> str {
+    let clean_fallback = normalize_origin(fallback)
+    let scheme_len = if req_url.starts_with("https://") {
+        8u64
+    } else if req_url.starts_with("http://") {
+        7u64
+    } else {
+        return move clean_fallback
+    }
+    let end = req_url.len()
+    for i in scheme_len..req_url.len() {
+        let b = req_url.byte(i)
+        if b == '/' || b == '?' || b == '#' {
+            end = i
+            break
+        }
+    }
+    if end <= scheme_len {
+        return move clean_fallback
+    }
+    let authority = req_url[scheme_len..end].clone()
+    if !is_safe_request_authority(authority) {
+        return move clean_fallback
+    }
+    let candidate = req_url[0u64..end].clone()
+    if candidate == "https://edge.local" {
+        return move clean_fallback
+    }
+    move candidate
+}
+
 pub fn build_route_table() -> edda_router.RouteTable {
+    build_route_table_with_origin(DEFAULT_ORIGIN)
+}
+
+pub fn build_route_table_with_origin(origin: str) -> edda_router.RouteTable {
     let rt = edda_router.RouteTable.new(
-        "https://eddacraft.ai",
+        normalize_origin(origin),
         "eddacraft",
         "A Blood framework for static sites, browser interactions and Workers.",
     )
@@ -172,8 +223,13 @@ pub fn build_route_table() -> edda_router.RouteTable {
 }
 
 pub fn build_site_bundle() -> SiteBundle {
-    let theme = build_theme()
-    let rt = build_route_table()
+    build_site_bundle_with_origin(DEFAULT_ORIGIN)
+}
+
+pub fn build_site_bundle_with_origin(origin: str) -> SiteBundle {
+    let clean_origin = normalize_origin(origin)
+    let theme = build_theme_with_origin(clean_origin)
+    let rt = build_route_table_with_origin(clean_origin)
 
     let arch_doc = load_architecture_doc()
     let packs_doc = load_policy_packs_doc()
@@ -317,6 +373,9 @@ pub fn handle_edge(req: edda_edge.EdgeRequest) -> edda_edge.EdgeResponse needs {
         return edda_edge.EdgeResponse.json(200u16, payload).with_cache_control("no-store")
     }
 
+    let fallback_origin = edda_edge.EdgeEnv.var("EDDA_ORIGIN") ?? DEFAULT_ORIGIN
+    let req_origin = origin_from_request_url(req.url, fallback_origin)
+
     if clean_path == "/status" && is_get_or_head {
         let eval_count = read_eval_count_kv()
         let last_decision = edda_edge.EdgeKv.get("eval:last_decision") ?? "NONE"
@@ -324,10 +383,10 @@ pub fn handle_edge(req: edda_edge.EdgeRequest) -> edda_edge.EdgeResponse needs {
         let (static_page_count, content_doc_count) = if std.os.target() is .Wasm {
             (8u64, 3u64)
         } else {
-            let bundle = build_site_bundle()
+            let bundle = build_site_bundle_with_origin(req_origin)
             (bundle.static_pages.len(), bundle.content_docs.len())
         }
-        let theme = build_theme()
+        let theme = build_theme_with_origin(req_origin)
         let doc = render_edge_status_page(
             theme,
             EdgeStatusViewData {
@@ -344,7 +403,7 @@ pub fn handle_edge(req: edda_edge.EdgeRequest) -> edda_edge.EdgeResponse needs {
     }
 
     if is_dynamic_edge_path(clean_path) {
-        let rt = build_route_table()
+        let rt = build_route_table_with_origin(req_origin)
         let allowed = rt.allowed_methods(clean_path)
         if !allowed.is_empty() {
             return edda_edge.EdgeResponse.method_not_allowed(format_allow_header(allowed))
@@ -356,7 +415,7 @@ pub fn handle_edge(req: edda_edge.EdgeRequest) -> edda_edge.EdgeResponse needs {
     }
 
     if !(std.os.target() is .Wasm) && is_get_or_head {
-        let bundle = build_site_bundle()
+        let bundle = build_site_bundle_with_origin(req_origin)
         if clean_path == "/assets/site.css" {
             return edda_edge.EdgeResponse {
                 status: 200u16,
@@ -372,20 +431,25 @@ pub fn handle_edge(req: edda_edge.EdgeRequest) -> edda_edge.EdgeResponse needs {
         }
     }
 
-    let theme = build_theme()
+    let theme = build_theme_with_origin(req_origin)
     let not_found_doc = render_not_found_page(theme)
     edda_edge.EdgeResponse.ssr_document(404u16, not_found_doc).with_cache_control("no-store")
 }
 
 /// The static distribution has no live telemetry or API.
 pub fn static_status_document() -> edda_dom.Document {
-    let theme = build_theme()
+    static_status_document_with_origin(DEFAULT_ORIGIN)
+}
+
+pub fn static_status_document_with_origin(origin: str) -> edda_dom.Document {
+    let theme = build_theme_with_origin(origin)
     let intro = edda_dom.section([edda_dom.attr("class", theme.hero_cls)], [
         edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("Static site")]),
         edda_dom.p([], [edda_dom.text("Live status requires the native development server or a Cloudflare Worker. This static build has no live telemetry.")]),
         edda_dom.a([edda_dom.attr("href", "/docs/edda-web")], [edda_dom.text("Read the deployment guide")]),
     ])
     wrap_document(DocumentMeta {
+        origin: theme.origin.clone(),
         title: "Status for static builds",
         description: "Learn where to view live status when serving the static edition of the eddacraft site.",
         route: "/status", cohort_wasm_url: "", include_json_ld: true,

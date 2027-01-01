@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-rc.1 · Unreleased
+## 0.2.0-rc.1 · 2027-01-01
 
 - Qualify the CLI, starter, Worker and WASM islands on Blood 0.0.28.
   Refresh the CLI and vendored framework together.
@@ -57,18 +57,31 @@ Read [migration](docs/migration.md) before refreshing an existing site.
 - Opt into [Access](docs/access.md) with `access_paths`. The Worker checks
   a configured user assertion before serving protected assets or running
   a handler. Static export and local serving refuse a protected build.
+- `edda-web build` accepts `--origin URL` (and `EDDA_ORIGIN`) to target
+  deployment-specific hostnames across canonical links, Schema.org
+  JSON-LD, `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`,
+  `/_edda/routes.json` and `/_edda/openapi.json`. Showcase Edge SSR
+  routes derive their canonical URL from the incoming request hostname.
 - The [preview publisher](docs/previews.md) accepts a checked artifact
-  for an eligible same-repository PR and uses an isolated Worker with an
-  asset binding and no production routes or data bindings. Publishing
-  requires a protected GitHub environment and remains disabled by default.
+  for an eligible same-repository PR, retargets static discovery and
+  canonical URLs to the preview Worker hostname, and uses an isolated
+  Worker with an asset binding and no production routes or data bindings.
+  Publishing requires a protected GitHub environment and remains disabled
+  by default.
 
 ### Qualification
 
 - CI exercises clean source and SDK archives, package capabilities, public
   documentation, handbook staging and the installed CLI. Successful main
   runs retain archives, build metadata, checksums and a machine-readable
-  [benchmark](BENCHMARKS.md) report for three days.
+  [benchmark](BENCHMARKS.md) report for three days, and the reviewed
+  `v0.2.0-rc.1` candidate archives and `SHA256SUMS` are published on the
+  `v0.2.0-rc.1` GitHub prerelease.
+- `scripts/check-deployment.py` verifies deployed `/robots.txt`,
+  `/_edda/routes.json`, `/_edda/openapi.json`, `/llms.txt`,
+  `/llms-full.txt`, every `/sitemap.xml` `<loc>` response, per-page
+  canonical and JSON-LD URLs, dynamic Edge SSR canonicals and
+  `/api/health`.
 - An eligible hosted preview and a real Access user session still require
   operator acceptance. See [release readiness](docs/readiness.md) for scope,
-  remaining checks and limitations. Candidate archives are published from
-  verified CI runs rather than a Git release tag.
+  remaining checks and limitations.

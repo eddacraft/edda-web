@@ -1,7 +1,37 @@
 /// Nordic Terminal design system, brand tokens, scoped CSS stylesheet, and shared page chrome.
 namespace eddacraft_public
 
+pub const DEFAULT_ORIGIN: str = "https://eddacraft.ai"
+
+pub fn normalize_origin(origin: str) -> str {
+    let trimmed = origin.trim()
+    if trimmed.is_empty() {
+        return DEFAULT_ORIGIN
+    }
+    let end = trimmed.len()
+    while end > 0u64 && trimmed.byte(end - 1u64) == '/' {
+        end -= 1u64
+    }
+    if end == 0u64 {
+        DEFAULT_ORIGIN
+    } else {
+        trimmed[0u64..end].clone()
+    }
+}
+
+pub fn canonical_for_route(origin: str, route: str) -> str {
+    let base = normalize_origin(origin)
+    if route.is_empty() || route == "/" {
+        "${base}/"
+    } else if route.starts_with("/") {
+        "${base}${route}"
+    } else {
+        "${base}/${route}"
+    }
+}
+
 pub struct Theme {
+    pub origin: str = "https://eddacraft.ai"
     pub shell_cls: str
     pub header_cls: str
     pub main_cls: str
@@ -481,6 +511,10 @@ pre code {
 }
 
 pub fn build_theme() -> Theme {
+    build_theme_with_origin(DEFAULT_ORIGIN)
+}
+
+pub fn build_theme_with_origin(origin: str) -> Theme {
     let sheet = edda_dom.StyleSheet.new()
     sheet.add_raw(base_nordic_css())
 
@@ -519,6 +553,7 @@ pub fn build_theme() -> Theme {
 
     let css_text = sheet.render()
     Theme {
+        origin: normalize_origin(origin),
         shell_cls: move shell_cls,
         header_cls: move header_cls,
         main_cls: move main_cls,
@@ -648,6 +683,7 @@ pub fn render_shell(
 }
 
 pub struct DocumentMeta {
+    pub origin: str = "https://eddacraft.ai"
     pub title: str
     pub description: str
     pub route: str
@@ -659,11 +695,7 @@ pub fn wrap_document(
     meta: DocumentMeta,
     move body: edda_dom.Node,
 ) -> edda_dom.Document {
-    let canonical = if meta.route == "/" {
-        "https://eddacraft.ai/"
-    } else {
-        "https://eddacraft.ai${meta.route}"
-    }
+    let canonical = canonical_for_route(meta.origin, meta.route)
     let doc = edda_dom.Document.new(meta.title, meta.description, canonical, move body)
     doc.stylesheets = ["/assets/site.css"]
     if meta.include_json_ld {

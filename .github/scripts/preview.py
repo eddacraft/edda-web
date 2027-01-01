@@ -8,8 +8,10 @@ import re
 import stat
 import sys
 import time
+import xml.etree.ElementTree as ET
 from contextlib import closing
 from hashlib import sha256
+from html.parser import HTMLParser
 from io import BytesIO
 from pathlib import Path
 from secrets import token_hex
@@ -25,12 +27,94 @@ STATIC_TYPES = {
     ".json": "application/json", ".jsonld": "application/ld+json", ".txt": "text/plain",
     ".wasm": "application/wasm", ".xml": "application/xml",
 }
+RETARGET_SUFFIXES = {".html", ".json", ".jsonld", ".txt", ".xml"}
 MODULES = {"worker.mjs": "application/javascript+module", "edda_app.wasm": "application/wasm"}
 STATIC_JS = "/_edda/dom.min.js"
 
 
 class Skip(Exception):
     """An ineligible event. It must never reach the preview environment."""
+
+
+class _CanonicalParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.canonicals = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() != "link":
+            return
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+        if "canonical" in attr_map.get("rel", "").lower().split():
+            self.canonicals.append(attr_map.get("href", ""))
+
+
+def _extract_canonicals(html_bytes):
+    parser = _CanonicalParser()
+    parser.feed(html_bytes.decode("utf-8"))
+    return parser.canonicals
+
+
+def _route_to_static_key(route_path):
+    if not route_path or route_path == "/":
+        return "static/index.html"
+    trimmed = route_path.lstrip("/")
+    if trimmed.endswith(".html"):
+        return f"static/{trimmed}"
+    return f"static/{trimmed}/index.html"
+
+
+def _parse_sitemap_locs(xml_bytes, expected_origin):
+    lowered = xml_bytes.lower()
+    if b"<!doctype" in lowered or b"<!entity" in lowered:
+        raise ValueError("unexpected DTD in sitemap.xml")
+    root = ET.fromstring(xml_bytes.decode("utf-8"))
+    locs = []
+    for elem in root.iter():
+        if elem.tag == "loc" or elem.tag.endswith("}loc"):
+            loc = (elem.text or "").strip()
+            if not loc or not loc.startswith(expected_origin + "/"):
+                raise ValueError(f"sitemap <loc> {loc!r} does not match {expected_origin!r}")
+            locs.append(loc)
+    if not locs:
+        raise ValueError("empty sitemap.xml")
+    return locs
+
+
+def retarget_bundle(files, target_url):
+    """Rewrite static discovery and canonical URLs to the actual preview origin."""
+    target = target_url.rstrip("/")
+    parsed_target = urlsplit(target)
+    if parsed_target.scheme != "https" or not parsed_target.netloc or parsed_target.path:
+        raise ValueError("invalid target preview origin")
+    routes_raw = files.get("static/_edda/routes.json")
+    if not routes_raw:
+        return dict(files)
+    manifest = json.loads(routes_raw.decode("utf-8"))
+    declared = (manifest.get("origin") or "").rstrip("/")
+    parsed_declared = urlsplit(declared)
+    if (not declared or declared == target
+            or parsed_declared.scheme not in {"http", "https"}
+            or not parsed_declared.netloc or parsed_declared.path
+            or parsed_declared.query or parsed_declared.fragment):
+        return dict(files)
+
+    old_bytes = declared.encode("utf-8")
+    new_bytes = target.encode("utf-8")
+    updated = dict(files)
+    for path, content in files.items():
+        if (path.startswith("static/") and path != "static/_edda/routes.json"
+                and Path(path).suffix in RETARGET_SUFFIXES):
+            updated[path] = content.replace(old_bytes, new_bytes)
+
+    manifest["origin"] = target
+    for entry in manifest.get("routes", []):
+        if isinstance(entry, dict) and entry.get("html_file"):
+            static_key = "static/" + entry["html_file"]
+            if static_key in updated:
+                entry["html_bytes"] = len(updated[static_key])
+    updated["static/_edda/routes.json"] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    return updated
 
 
 def eligible(event, github):
@@ -140,7 +224,10 @@ def prepare_upload(api, name, files):
     metadata = {
         "main_module": "worker.mjs", "compatibility_date": "2026-12-28",
         "bindings": [{"name": "ASSETS", "type": "assets"}],
-        "assets": {"jwt": completion, "config": {"run_worker_first": ["/api/*", "/status"]}},
+        "assets": {
+            "jwt": completion,
+            "config": {"html_handling": "drop-trailing-slash", "run_worker_first": ["/api/*", "/status"]},
+        },
     }
     parts = {path: (mime, files[path]) for path, mime in MODULES.items()}
     parts["metadata"] = ("application/json", json.dumps(metadata).encode())
@@ -169,11 +256,33 @@ def probe(url, files, get, attempts=25):
                 raise ValueError("homepage differs from artifact")
             if get(url + STATIC_JS) != files["static" + STATIC_JS]:
                 raise ValueError("static JS differs from artifact")
+            if "static/sitemap.xml" in files:
+                sitemap = get(url + "/sitemap.xml")
+                if sitemap != files["static/sitemap.xml"]:
+                    raise ValueError("sitemap.xml differs from artifact")
+                for loc in _parse_sitemap_locs(sitemap, url):
+                    page = home if loc == url + "/" else get(loc)
+                    static_key = _route_to_static_key(urlsplit(loc).path)
+                    if static_key in files and page != files[static_key]:
+                        raise ValueError(f"{loc} differs from artifact")
+                    if _extract_canonicals(page) != [loc]:
+                        raise ValueError(f"canonical mismatch on {loc}")
+            if "static/_edda/routes.json" in files:
+                manifest = json.loads(get(url + "/_edda/routes.json"))
+                if not isinstance(manifest, dict) or manifest.get("origin") != url:
+                    raise ValueError("routes.json origin mismatch")
+                for entry in manifest.get("routes", []):
+                    if (isinstance(entry, dict) and entry.get("mode") == "EdgeSsr"
+                            and entry.get("path", "").startswith("/")
+                            and "{" not in entry["path"]):
+                        ssr_url = url + entry["path"]
+                        if _extract_canonicals(get(ssr_url)) != [ssr_url]:
+                            raise ValueError(f"canonical mismatch on {ssr_url}")
             health = json.loads(get(url + "/api/health"))
             if not isinstance(health, dict) or health.get("status") != "ok":
                 raise ValueError("unexpected /api/health")
             return
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, ET.ParseError) as error:
             if attempt + 1 == attempts or time.monotonic() + 5 >= deadline:
                 raise RuntimeError("preview probe failed") from error
             time.sleep(5)
@@ -276,6 +385,7 @@ def main(mode, settings):
     # Only the DNS label is shortened. Eligibility and artifacts use the full ID.
     name = f"edda-web-pr-{number}-{sha[:40]}"
     url = f"https://{name}.{subdomain}.workers.dev"
+    files = retarget_bundle(files, url)
     parts = prepare_upload(api, name, files)
     eligible(event, github)
     api("PUT", f"/scripts/{name}", parts=parts)
@@ -290,7 +400,8 @@ def main(mode, settings):
     with open(settings["GITHUB_OUTPUT"], "a") as out:
         print(f"url={url}", file=out)
     with open(settings["GITHUB_STEP_SUMMARY"], "a") as summary:
-        print(f"PR #{number} at `{sha}` passed homepage, static JS and health probes. {url}", file=summary)
+        print(f"PR #{number} at `{sha}` passed homepage, sitemap, canonical, static JS and health probes. {url}",
+              file=summary)
 
 
 if __name__ == "__main__":

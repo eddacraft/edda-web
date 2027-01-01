@@ -319,7 +319,10 @@ class Upload(unittest.TestCase):
         self.assertEqual(json.loads(parts["metadata"][1]), {
             "main_module": "worker.mjs", "compatibility_date": "2026-12-28",
             "bindings": [{"name": "ASSETS", "type": "assets"}],
-            "assets": {"jwt": "completion", "config": {"run_worker_first": ["/api/*", "/status"]}},
+            "assets": {
+                "jwt": "completion",
+                "config": {"html_handling": "drop-trailing-slash", "run_worker_first": ["/api/*", "/status"]},
+            },
         })
 
     def test_bucket_protocol_and_upload_credentials(self):
@@ -340,6 +343,57 @@ class Upload(unittest.TestCase):
         self.assertEqual(assets, [("text/html; charset=utf-8", FILES["static/index.html"]),
                                   ("text/javascript", FILES["static/_edda/dom.min.js"])])
         self.assertEqual(json.loads(parts["metadata"][1])["assets"]["jwt"], "done")
+
+    def test_retarget_bundle_rewrites_declared_origin_across_discovery_and_canonical_tags(self):
+        target = f"https://{NAME}.test-dev.workers.dev"
+        bundle = {
+            **FILES,
+            "static/index.html": (
+                b'<html><head><link rel="canonical" href="https://eddacraft.ai/"></head><body>home</body></html>'
+            ),
+            "static/playground/index.html": (
+                b'<html><head><link rel="canonical" href="https://eddacraft.ai/playground"></head></html>'
+            ),
+            "static/sitemap.xml": (
+                b'<?xml version="1.0" encoding="UTF-8"?>'
+                b'<urlset><url><loc>https://eddacraft.ai/</loc></url>'
+                b'<url><loc>https://eddacraft.ai/playground</loc></url></urlset>'
+            ),
+            "static/robots.txt": b"Sitemap: https://eddacraft.ai/sitemap.xml\n",
+            "static/_edda/routes.json": json.dumps({
+                "origin": "https://eddacraft.ai",
+                "routes": [
+                    {"path": "/", "mode": "Static", "html_file": "index.html", "html_bytes": 10},
+                    {"path": "/playground", "mode": "Static", "html_file": "playground/index.html", "html_bytes": 10},
+                    {"path": "/status", "mode": "EdgeSsr", "html_file": "", "html_bytes": 0},
+                ],
+            }).encode(),
+        }
+        retargeted = preview.retarget_bundle(bundle, target)
+        self.assertIn(f'href="{target}/playground"'.encode(), retargeted["static/playground/index.html"])
+        self.assertNotIn(b"https://eddacraft.ai", retargeted["static/sitemap.xml"])
+        self.assertEqual(retargeted["static/robots.txt"], f"Sitemap: {target}/sitemap.xml\n".encode())
+        manifest = json.loads(retargeted["static/_edda/routes.json"])
+        self.assertEqual(manifest["origin"], target)
+        self.assertEqual(manifest["routes"][1]["html_bytes"], len(retargeted["static/playground/index.html"]))
+
+        responses = {
+            target + "/": retargeted["static/index.html"],
+            target + "/playground": retargeted["static/playground/index.html"],
+            target + "/_edda/dom.min.js": retargeted["static/_edda/dom.min.js"],
+            target + "/sitemap.xml": retargeted["static/sitemap.xml"],
+            target + "/_edda/routes.json": retargeted["static/_edda/routes.json"],
+            target + "/status": f'<html><head><link rel="canonical" href="{target}/status"></head></html>'.encode(),
+            target + "/api/health": b'{"status":"ok"}',
+        }
+        preview.probe(target, retargeted, responses.__getitem__, attempts=1)
+
+        bad_status = {
+            **responses,
+            target + "/status": b'<html><head><link rel="canonical" href="https://eddacraft.ai/status"></head></html>',
+        }
+        with self.assertRaisesRegex(RuntimeError, "probe"):
+            preview.probe(target, retargeted, bad_status.__getitem__, attempts=1)
 
 
 class Lifecycle(unittest.TestCase):

@@ -433,6 +433,7 @@ pub fn render_wrangler_toml_with_access(worker_name: str, compat_date: str, dire
     out.push("[assets]\n")
     out.push("directory = ${assets_lit}\n")
     out.push("binding = \"ASSETS\"\n")
+    out.push("html_handling = \"drop-trailing-slash\"\n")
     if access {
         out.push("run_worker_first = true\n")
     }

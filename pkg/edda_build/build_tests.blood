@@ -590,3 +590,67 @@ test "an explicit draft page stops a build before files are written" {
         assert !std.sys.Fs.exists(dir)?
     }
 }
+
+test "BuildOptions.with_origin rewrites canonical URLs, JSON-LD, sitemap, robots, llms, routes.json, and openapi.json" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_origin_")?
+        defer { tmp.close() ?? () }
+
+        let bad_dir = std.path.join(tmp.path(), "rejected")
+        let bad_inputs: [str; 6] = [
+            "eddacraft.ai",
+            "https://",
+            "https://preview.workers.dev/subpath",
+            "https://preview.workers.dev?env=dev",
+            "https://preview.workers.dev#top",
+            "https://preview.workers.dev:99999",
+        ]
+        for i in 0..bad_inputs.len() {
+            let site = make_sample_site(false, false)?
+            let opts = BuildOptions.static_site(bad_dir).with_origin(bad_inputs[i])
+            match try build_site(site, opts) {
+                .Err(.AccessPolicy { detail }) => assert detail.contains("invalid origin"),
+                _ => assert false,
+            }
+        }
+        assert !std.sys.Fs.exists(bad_dir)?
+
+        let out_dir = std.path.join(tmp.path(), "preview_out")
+        let preview_origin = "https://edda-web-preview.anvil-spikes.workers.dev"
+        let site = make_sample_site(false, false)?
+        let opts = BuildOptions.development(out_dir).with_origin("${preview_origin}/")
+        let receipt = build_site(site, opts)?
+        assert receipt.origin == preview_origin
+
+        let home_html = std.sys.Fs.read_text(std.path.join(out_dir, "index.html"))?
+        let docs_html = std.sys.Fs.read_text(std.path.join(out_dir, "docs/anvil/index.html"))?
+        let home_ld = std.sys.Fs.read_text(std.path.join(out_dir, "_edda/ld/index.jsonld"))?
+        let docs_ld = std.sys.Fs.read_text(std.path.join(out_dir, "_edda/ld/docs__anvil.jsonld"))?
+        let sitemap = std.sys.Fs.read_text(std.path.join(out_dir, "sitemap.xml"))?
+        let robots = std.sys.Fs.read_text(std.path.join(out_dir, "robots.txt"))?
+        let llms = std.sys.Fs.read_text(std.path.join(out_dir, "llms.txt"))?
+        let llms_full = std.sys.Fs.read_text(std.path.join(out_dir, "llms-full.txt"))?
+        let routes_json = std.sys.Fs.read_text(std.path.join(out_dir, "_edda/routes.json"))?
+        let openapi_json = std.sys.Fs.read_text(std.path.join(out_dir, "_edda/openapi.json"))?
+
+        assert home_html.contains("<link rel=\"canonical\" href=\"${preview_origin}/\">")
+        assert docs_html.contains("<link rel=\"canonical\" href=\"${preview_origin}/docs/anvil\">")
+        assert home_ld.contains("\"${preview_origin}/\"")
+        assert docs_ld.contains("\"${preview_origin}/docs/anvil\"")
+        assert sitemap.contains("<loc>${preview_origin}/</loc>")
+        assert sitemap.contains("<loc>${preview_origin}/docs/anvil</loc>")
+        assert robots.contains("Sitemap: ${preview_origin}/sitemap.xml")
+        assert llms.contains("${preview_origin}/docs/anvil")
+        assert llms_full.contains("${preview_origin}/docs/anvil")
+        assert routes_json.contains("\"origin\": \"${preview_origin}\"")
+        assert openapi_json.contains("\"url\": \"${preview_origin}\"")
+
+        let all_emitted: [str; 10] = [
+            home_html, docs_html, home_ld, docs_ld, sitemap,
+            robots, llms, llms_full, routes_json, openapi_json,
+        ]
+        for i in 0..all_emitted.len() {
+            assert !all_emitted[i].contains("https://eddacraft.ai")
+        }
+    }
+}
