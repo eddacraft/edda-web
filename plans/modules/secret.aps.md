@@ -11,7 +11,7 @@
 Measure the [specified obligations](../../docs/specs/zero-js.md) independently.
 [ADR-001](../../docs/decisions/001-zero-js.md) was accepted on 1 January 2027.
 ZJS-005 and ZJS-008 were authorised independently. See the [verification record](../../tests/secret-boundary/obligations.md).
-ZJS-006 authorised 2 January 2027. ZJS-007 requires separate authorisation.
+ZJS-006 authorised 2 January 2027. ZJS-007 authorised 2 January 2027 for the isolated HTTPS trial only.
 
 Before implementation, record the expected outcomes and run the negative
 controls against the current baseline. Retain the revision, tool versions,
@@ -27,7 +27,7 @@ skipped evidence leaves the corresponding obligation open.
 
 ## Out of Scope
 
-- Deployment, production credentials, publishing packages and changes to upstream Blood.
+- Production deployment, production credentials, publishing packages and changes to upstream Blood.
 
 ## Work Items
 
@@ -71,11 +71,11 @@ skipped evidence leaves the corresponding obligation open.
 - **Evidence:** [ZJ-07](../../tests/secret-boundary/obligations.md#zj-07-results) and the mandatory source and SDK installation checks.
 
 ### ZJS-007: Isolated origin trial
-- **Status:** Draft
+- **Status:** Ready
 - **Dependencies:** ZJS-006
 - **Intent:** Establish the actual boundary through a native receiver.
 - **Expected Outcome:** ZJ-08 passes on three browser engines with no JS adapter or telemetry exposure.
-- **Validation:** Review the HTTPS browser matrix and synthetic telemetry checks against ZJ-08.
+- **Validation:** Verify the ZJS-006 package on an isolated HTTPS origin with a native receiver. Record acceptance, rejection, delivered headers, origin isolation, absence of service workers, CSRF rejection and synthetic marker checks across telemetry and outputs for Chromium, Firefox and WebKit. Keep ZJ-08 open for any missing evidence.
 
 ### ZJS-008: Compiler and lifecycle research
 - **Status:** Blocked: private ABI still exports memory and runtime helpers

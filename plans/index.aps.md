@@ -37,4 +37,4 @@ No build or runtime dependency on APS. No real credentials in tests.
 
 ## Decisions
 
-- [ADR-001](../docs/decisions/001-zero-js.md) accepted on 1 January 2027. ZJS-005 and ZJS-008 are authorised in parallel. ZJS-006 authorised on 2 January 2027. ZJS-007 remains in Draft.
+- [ADR-001](../docs/decisions/001-zero-js.md) accepted on 1 January 2027. ZJS-005 and ZJS-008 are authorised in parallel. ZJS-006 authorised on 2 January 2027. ZJS-007 authorised on 2 January 2027 for the isolated HTTPS trial with synthetic data.
