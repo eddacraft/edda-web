@@ -271,7 +271,7 @@ pub fn anvil_policy_eval_view(s: AnvilPolicyEvalState) -> edda_island.View<Anvil
         v.header({ mut v =>
             v.div({ mut v =>
                 v.class("mono-label")
-                v.text("ISLAND 01 // TRIGGER: LOAD · MODULE: anvil_policy_eval")
+                v.text("[ DEMO 01 ] ON PAGE LOAD")
             })
             v.el("h2", { mut v =>
                 v.class("section-title")
@@ -300,7 +300,7 @@ pub fn anvil_policy_eval_view(s: AnvilPolicyEvalState) -> edda_island.View<Anvil
             v.class("field-group")
             v.label({ mut v =>
                 v.for_attr("pe-target-path")
-                v.text("TARGET WORKSPACE PATH")
+                v.text("SAMPLE FILE PATH")
             })
             v.input({ mut v =>
                 v.id("pe-target-path")
@@ -315,7 +315,7 @@ pub fn anvil_policy_eval_view(s: AnvilPolicyEvalState) -> edda_island.View<Anvil
             v.class("field-group")
             v.label({ mut v =>
                 v.for_attr("pe-code-snippet")
-                v.text("PROPOSED WRITE POST-IMAGE")
+                v.text("SAMPLE CODE")
             })
             v.textarea({ mut v =>
                 v.id("pe-code-snippet")
@@ -366,7 +366,7 @@ pub fn anvil_policy_eval_view(s: AnvilPolicyEvalState) -> edda_island.View<Anvil
                 v.type_attr("button")
                 v.class("btn-primary")
                 v.on_click(.RunEval)
-                v.text("Validate Pre-Write Gate (Runs: ${s.eval_runs})")
+                v.text("Run simulation (Runs: ${s.eval_runs})")
             })
         })
 
@@ -378,7 +378,7 @@ pub fn anvil_policy_eval_view(s: AnvilPolicyEvalState) -> edda_island.View<Anvil
                 v.span({ mut v =>
                     v.class("verdict-pill")
                     v.data("decision", s.verdict.decision)
-                    v.text("DECISION: ${s.verdict.decision}")
+                    v.text("DEMO DECISION: ${s.verdict.decision}")
                 })
                 v.span({ mut v =>
                     v.class("mono-label")
@@ -477,11 +477,11 @@ pub fn anvil_receipt_inspector_view(
         v.header({ mut v =>
             v.div({ mut v =>
                 v.class("mono-label")
-                v.text("ISLAND 02 // TRIGGER: VISIBLE · MODULE: anvil_receipt_inspector")
+                v.text("[ DEMO 02 ] WHEN VISIBLE")
             })
             v.el("h2", { mut v =>
                 v.class("section-title")
-                v.text("GATT-006 Graph Attestation & Receipt Inspector")
+                v.text("anvil sample receipt")
             })
         })
 
@@ -512,7 +512,7 @@ pub fn anvil_receipt_inspector_view(
                     v.checked_prop(s.include_source_egress)
                     v.on_change(.ToggleSourceEgress)
                 })
-                v.span({ mut v => v.text(" include_source_egress (operator opt-in)") })
+                v.span({ mut v => v.text(" Simulate including source in the receipt") })
             })
         })
 
@@ -524,7 +524,7 @@ pub fn anvil_receipt_inspector_view(
                 v.span({ mut v =>
                     v.class("verdict-pill")
                     v.data("decision", "ALLOW")
-                    v.text("RECEIPT: ${s.receipt_digest}")
+                    v.text("SAMPLE RECEIPT: ${s.receipt_digest}")
                 })
                 v.span({ mut v =>
                     v.class("mono-label")

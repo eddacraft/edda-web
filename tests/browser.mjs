@@ -152,6 +152,13 @@ async function keyboard(page, width) {
     assert.equal(await page.locator("#faq-wasm-ld").isVisible(), expanded);
     await focused(toggle);
   }
+  await tabs.first().press("Home");
+  const packing = page.getByRole("button", { name: "Packing list" });
+  for (const [key, open] of [["Enter", true], ["Space", false]]) {
+    await packing.press(key);
+    assert.equal(await packing.getAttribute("aria-expanded"), String(open));
+    assert.equal(await page.locator("#kit").isVisible(), open);
+  }
   console.log(`PASS: skip link, tabs and drawer at ${width}px`);
 }
 
@@ -191,7 +198,7 @@ async function playground(page, width) {
   const receipt = page.locator("#island_receipt_inspector");
   await page.locator("#island_policy_eval[data-edda-hydrated]").waitFor();
   if (width === 320) assert.equal(await receipt.getAttribute("data-edda-hydrated"), null);
-  const run = policy.getByRole("button", { name: /Validate Pre-Write Gate/ });
+  const run = policy.getByRole("button", { name: /Run simulation/ });
   await run.press("Enter");
   await focused(run);
   assert.match(await run.innerText(), /Runs: 2/);
@@ -199,12 +206,12 @@ async function playground(page, width) {
   await preset.press("Space");
   assert.equal(await preset.getAttribute("aria-pressed"), "true");
   const verdict = policy.getByRole("status");
-  assert.match(await verdict.innerText(), /DECISION: ALLOW/);
-  const target = policy.getByRole("textbox", { name: "TARGET WORKSPACE PATH" });
+  assert.match(await verdict.innerText(), /DEMO DECISION: ALLOW/);
+  const target = policy.getByRole("textbox", { name: "SAMPLE FILE PATH" });
   assert.equal(await target.inputValue(), "sites/eddacraft_public/pages.blood");
   await target.fill("");
-  assert.match(await verdict.innerText(), /DECISION: WARN/);
-  assert.equal(await policy.getByRole("textbox", { name: "PROPOSED WRITE POST-IMAGE" }).count(), 1);
+  assert.match(await verdict.innerText(), /DEMO DECISION: WARN/);
+  assert.equal(await policy.getByRole("textbox", { name: "SAMPLE CODE" }).count(), 1);
 
   await receipt.scrollIntoViewIfNeeded();
   await page.locator("#island_receipt_inspector[data-edda-hydrated]").waitFor();
@@ -220,11 +227,11 @@ async function playground(page, width) {
   await focused(mode);
   assert.equal(await mode.getAttribute("aria-pressed"), "true");
   assert.equal((await envelope()).completeness, "paged");
-  const egress = receipt.getByRole("checkbox", { name: /include_source_egress/ });
+  const egress = receipt.getByRole("checkbox", { name: /Simulate including source/ });
   await egress.press("Space");
   assert.equal((await envelope()).egress, "identity_plus_source");
   assert.match(await receipt.getByRole("status").innerText(), /INSPECTIONS: 3/);
-  assert.match(await verdict.innerText(), /DECISION: WARN/);
+  assert.match(await verdict.innerText(), /DEMO DECISION: WARN/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
 
   const close = root => root.evaluate(async el => {
@@ -274,7 +281,7 @@ async function recover(page, width) {
   await page.locator("#island_receipt_inspector").scrollIntoViewIfNeeded();
   await page.locator("[data-edda-hydrated]").nth(1).waitFor();
   assert.equal(await alerts.count(), 0);
-  const run = page.getByRole("button", { name: /Validate Pre-Write Gate/ });
+  const run = page.getByRole("button", { name: /Run simulation/ });
   await run.click();
   assert.match(await run.innerText(), /Runs: 2/);
   console.log(`PASS: WASM load failure and recovery at ${width}px`);

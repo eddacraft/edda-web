@@ -64,7 +64,7 @@ cp -R pkg sites cli js package.blood package.lock workspace.blood blood-lint.jso
 mkdir "$fixture/tests"
 for manifest in tests/*/package.blood; do cp -R "${manifest%/*}" "$fixture/tests/"; done
 cd "$fixture"
-sed -i 's/Validate Pre-Write Gate/Check Pre-Write Gate/' sites/eddacraft_islands/islands.blood
+sed -i 's/Run simulation/Test simulation/' sites/eddacraft_islands/islands.blood
 blood pkg fetch --offline
 "$cli" build --target cloudflare >build.log || { cat build.log; exit 1; }
 for previous in "$old"/*.wasm; do
