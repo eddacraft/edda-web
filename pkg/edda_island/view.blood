@@ -112,8 +112,18 @@ pub fn View.key<Msg>(mut v: View<Msg>, key: str) {
     }
 }
 
+/// Same allow/deny policy as static `edda_dom` rendering: `html.attr`, plus trusted `style`/`srcset`.
+pub fn static_attr_ok(key: str, val: str) -> bool {
+    if !html.attr(key, val).is_empty() {
+        return true
+    }
+    std.text.eq_fold(key, "style")
+        || std.text.eq_fold(key, "srcset")
+        || std.text.eq_fold(key, "imagesrcset")
+}
+
 pub fn View.attr<Msg>(mut v: View<Msg>, key: str, val: str) {
-    if v.stack.is_empty() {
+    if v.stack.is_empty() || !static_attr_ok(key, val) {
         return
     }
     let cur = v.stack[v.stack.len() - 1u64].to_u64()

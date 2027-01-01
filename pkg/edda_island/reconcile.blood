@@ -83,7 +83,9 @@ priv fn mount_node_at<Msg>(
             let id = ids.alloc_dom_id()
             ops.create_el(id, node.value)
             for i in 0..node.attrs.len() {
-                ops.set_attr(id, node.attrs[i].key, node.attrs[i].val)
+                if static_attr_ok(node.attrs[i].key, node.attrs[i].val) {
+                    ops.set_attr(id, node.attrs[i].key, node.attrs[i].val)
+                }
             }
             let live_binds: Vec<LiveBind> = Vec.with_capacity<LiveBind>(node.bindings.len())
             for i in 0..node.bindings.len() {
@@ -146,6 +148,12 @@ priv fn hydrate_node_at<Msg>(
             }
             for i in 0..node.children.len() {
                 hydrate_node_at(mut ids, nodes, node.children[i], mut next_ei, mut live_out, mut ops)
+            }
+            if node.value_prop is .Some(val) {
+                ops.set_prop_value(id, val)
+            }
+            if node.checked_prop is .Some(chk) {
+                ops.set_prop_checked(id, chk)
             }
         },
     }
@@ -295,7 +303,7 @@ priv fn patch_matching_at<Msg>(
                     .Some(old_val) => old_val != next.attrs[i].val,
                     .None => true,
                 }
-                if changed {
+                if changed && static_attr_ok(next.attrs[i].key, next.attrs[i].val) {
                     ops.set_attr(id, next.attrs[i].key, next.attrs[i].val)
                 }
             }
@@ -623,7 +631,7 @@ pub fn IslandHost.mount<State, Msg>(mut h: IslandHost<State, Msg>, move v: View<
     h.ops.write_into(mut out)
 }
 
-/// Hydrates SSR DOM elements in-place via `OP_ADOPT_SSR` + `OP_BIND_EVENT`, caches frame, and writes into `out`.
+/// Hydrates SSR DOM elements in-place via `OP_ADOPT_SSR`, `OP_BIND_EVENT` and controlled props, caches frame, and writes into `out`.
 pub fn IslandHost.hydrate<State, Msg>(mut h: IslandHost<State, Msg>, move v: View<Msg>, mut out: [u8]) -> u32 {
     h.ops.clear()
     h.reconciler.hydrate(move v, mut h.ops)

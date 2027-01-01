@@ -190,6 +190,28 @@ async function clipboard(page) {
   console.log("PASS: clipboard completion, denial and build commands");
 }
 
+async function restoredForm(page) {
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/_edda/islands/*.wasm", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const nav = page.goto(origin + "/playground");
+  const snippet = page.locator("#pe-code-snippet");
+  await snippet.waitFor();
+  await snippet.fill('const AWS_SECRET_ACCESS_KEY = "credential_literal_redacted_demo"');
+  release();
+  await page.locator("#island_policy_eval[data-edda-hydrated]").waitFor();
+  await nav;
+  await page.unroute("**/_edda/islands/*.wasm");
+  const verdict = page.locator("#island_policy_eval").getByRole("status");
+  await verdict.filter({ hasText: /secret-detection/i }).waitFor();
+  console.log("PASS: hydration reads restored form values");
+}
+
 async function playground(page, width) {
   await page.setViewportSize({ width, height: 820 });
   cohortRequests.length = 0;
@@ -333,6 +355,7 @@ try {
   for (const width of [320, 1280]) await keyboard(page, width);
   await clipboard(page);
   await commands(page, config);
+  await restoredForm(page);
   for (const width of [320, 1280]) await playground(page, width);
   for (const width of [320, 1280]) await recover(page, width);
   for (const width of [320, 360, 1280]) await layout(page, width);

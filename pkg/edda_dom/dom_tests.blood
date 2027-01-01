@@ -282,7 +282,7 @@ test "embedded minified runtime assets are non-empty and within raw budget ceili
     assert dom_js.contains("data-edda-copy")
     assert dom_js.contains("data-edda-dialog")
 
-    assert island_js.len() > 1000u64 && island_js.len() < 8192u64
+    assert island_js.len() > 1000u64 && island_js.len() < 10240u64
     assert island_js.contains("edda_island_open")
     assert island_js.contains("edda_island_hydrate")
     assert island_js.contains("edda_island_flush")

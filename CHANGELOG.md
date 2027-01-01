@@ -8,6 +8,16 @@
   URLs, and reject non-canonical front matter paths.
 - Recreate the Worker WASM instance after a trap so later requests still
   run. Fixes #7.
+- Apply the static HTML attribute policy to island nodes so `on*` handlers
+  and `javascript:` URLs are omitted on the client path as well as in SSR.
+- Forget descendants when an island patch removes a subtree or clears
+  children, so the runtime node map no longer grows across add/remove cycles.
+- Hydrate controlled form fields from the live DOM so browser-restored
+  inputs update the island model instead of overwriting the restored value.
+- Restore the theme toggle preference from `localStorage` when the runtime
+  installs.
+- Reuse a document-level cohort WASM fetch across `installIslands` calls
+  on the same page.
 - Move the development workspace, starter and preview builds to Blood
   0.0.30. Refresh the CLI and vendored libraries together. The published
   v0.2.0-rc.1 archives still use Blood 0.0.28.

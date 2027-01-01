@@ -635,6 +635,21 @@ async function testTier1Runtime(label, installFn) {
     assert.equal(store.get("edda_ui_theme"), "dark");
   });
 
+  await runTest(`${label}: [data-edda-theme] restores a saved light/dark preference on install`, () => {
+    const doc = new MockDocument();
+    doc.documentElement.setAttribute("data-theme", "dark");
+    const store = new Map([["edda_ui_theme", "light"]]);
+    globalThis.localStorage = {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+    };
+    const btn = doc.createElement("button");
+    btn.setAttribute("data-edda-theme", "edda_ui_theme");
+    doc.body.appendChild(btn);
+    installFn(doc);
+    assert.equal(doc.documentElement.getAttribute("data-theme"), "light");
+  });
+
   await runTest(`${label}: [data-edda-dialog] opens and closes modal <dialog>`, () => {
     const doc = new MockDocument();
     installFn(doc);
@@ -1018,6 +1033,136 @@ async function testTier2Runtime(label, mod) {
       }
     },
   );
+
+  await runTest(`${label}: OP_SET_ATTR omits javascript URLs and on* handlers`, () => {
+    const doc = new MockDocument();
+    const root = doc.createElement("div");
+    const nodes = new Map([[0, root]]);
+    const ctx = { doc, root, nodes };
+    mod.applyEdop(ctx, new DataView(new EdopWriter()
+      .createEl(1, "a")
+      .setAttr(1, "onclick", "alert(1)")
+      .setAttr(1, "ONMOUSEOVER", "alert(1)")
+      .setAttr(1, "href", "javascript:alert(1)")
+      .setAttr(1, "xlink:href", "  javascript:alert(1)")
+      .setAttr(1, "class", "nav")
+      .setAttr(1, "href", "https://example.com/docs")
+      .append(0, 1)
+      .finish().buffer));
+    const a = nodes.get(1);
+    assert.equal(a.hasAttribute("onclick"), false);
+    assert.equal(a.hasAttribute("ONMOUSEOVER"), false);
+    assert.equal(a.getAttribute("class"), "nav");
+    assert.equal(a.getAttribute("href"), "https://example.com/docs");
+    assert.equal(a.getAttribute("xlink:href"), null);
+  });
+
+  await runTest(`${label}: OP_REMOVE and OP_CLEAR_CHILDREN drop descendant node-map entries`, () => {
+    const doc = new MockDocument();
+    const root = doc.createElement("div");
+    const nodes = new Map([[0, root]]);
+    const ctx = { doc, root, nodes };
+    const apply = writer => mod.applyEdop(ctx, new DataView(writer.finish().buffer));
+    for (let i = 0; i < 1000; i++) {
+      apply(new EdopWriter()
+        .createEl(1, "ul")
+        .createEl(2, "li")
+        .createText(3, "row")
+        .append(2, 3)
+        .append(1, 2)
+        .append(0, 1)
+        .remove(1));
+      assert.equal(nodes.size, 1, `remove cycle ${i} leaked ${nodes.size - 1} entries`);
+      assert.equal(root.childNodes.length, 0);
+    }
+    apply(new EdopWriter()
+      .createEl(1, "ul")
+      .createEl(2, "li")
+      .createText(3, "row")
+      .append(2, 3)
+      .append(1, 2)
+      .append(0, 1));
+    assert.equal(nodes.size, 4);
+    apply(new EdopWriter().clearChildren(1));
+    assert.equal(nodes.size, 2, "clear-children must drop descendants, keep the parent");
+    assert.equal(nodes.has(2), false);
+    assert.equal(nodes.has(3), false);
+    apply(new EdopWriter().remove(1));
+    assert.equal(nodes.size, 1);
+  });
+
+  await runTest(`${label}: hydration keeps restored form values and syncs them into the model`, async () => {
+    const doc = new MockDocument();
+    const root = doc.createElement("div");
+    const input = doc.createElement("input");
+    input.setAttribute("data-ei", "0");
+    input.value = "AWS_SECRET_ACCESS_KEY";
+    const box = doc.createElement("input");
+    box.setAttribute("data-ei", "1");
+    box.setAttribute("type", "checkbox");
+    box.checked = true;
+    root.appendChild(input);
+    root.appendChild(box);
+    const events = [];
+    const { exports: exp } = createMockWasmEngine({
+      onEvent(_handle, slot, payload) {
+        events.push([slot, payload]);
+        return new Uint8Array();
+      },
+    });
+    const ctx = { doc, root, exp, handle: 7n, nodes: new Map([[0, root]]), hydrating: true };
+    mod.applyEdop(ctx, new DataView(new EdopWriter()
+      .adoptSsr(1, 0)
+      .bindEvent(1, 2, 20)
+      .setPropValue(1, "initial-rule")
+      .adoptSsr(2, 1)
+      .bindEvent(2, 3, 30)
+      .setPropChecked(2, false)
+      .finish().buffer));
+    assert.equal(input.value, "AWS_SECRET_ACCESS_KEY");
+    assert.equal(box.checked, true);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(events, [[20, "AWS_SECRET_ACCESS_KEY"], [30, ""]]);
+  });
+
+  await runTest(`${label}: a second installIslands call reuses the cohort WASM fetch`, async () => {
+    const doc = new MockDocument();
+    const add = (id) => {
+      const root = doc.createElement("div");
+      root.setAttribute("data-edda-island", id);
+      doc.body.appendChild(root);
+      return root;
+    };
+    const first = add("one");
+    const engine = createMockWasmEngine({
+      onOpen() {},
+      onHydrate() { return new Uint8Array(); },
+    });
+    let fetchCalls = 0;
+    const origInstantiate = WebAssembly.instantiate;
+    WebAssembly.instantiate = async () => ({ instance: { exports: engine.exports } });
+    try {
+      await mod.installIslands(doc, {
+        fetch: async () => {
+          fetchCalls++;
+          return { arrayBuffer: async () => new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]).buffer };
+        },
+      });
+      assert.equal(fetchCalls, 1);
+      assert.equal(first.getAttribute("data-edda-hydrated"), "true");
+      const second = add("two");
+      await mod.installIslands(doc, {
+        fetch: async () => {
+          fetchCalls++;
+          return { arrayBuffer: async () => new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]).buffer };
+        },
+      });
+      assert.equal(fetchCalls, 1);
+      assert.equal(second.getAttribute("data-edda-hydrated"), "true");
+    } finally {
+      WebAssembly.instantiate = origInstantiate;
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------

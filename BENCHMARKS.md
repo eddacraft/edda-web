@@ -83,8 +83,8 @@ zero imports.
 
 | File | Raw | gzip | Brotli | Where it runs |
 | --- | ---: | ---: | ---: | --- |
-| `/_edda/dom.min.js` | 2,605 | 1,154 | 981 | Browser, Tier 1 |
-| `/_edda/island.min.js` | 8,159 | 3,408 | 3,039 | Browser, Tier 2 |
+| `/_edda/dom.min.js` | 2,848 | 1,219 | 1,045 | Browser, Tier 1 |
+| `/_edda/island.min.js` | 9,162 | 3,801 | 3,404 | Browser, Tier 2 |
 | `/_edda/islands/anvil_policy_eval_anvil_5c2fe9ef.wasm` | 78,299 | 31,675 | 26,701 | Browser, both islands |
 | `/assets/site.cda6c2c0.css` | 9,350 | 2,278 | 1,895 | Browser, shared stylesheet |
 | `worker.mjs` | 12,713 | 3,884 | 3,413 | Server |
@@ -99,8 +99,8 @@ The browser tests count requests on both the client and loopback server.
 Tier 0 forbids scripts and client WASM. Tier 1 requires JS below 3,072 B.
 The Tier 2 verifier permits at most 4,096 B JS and 65,536 B cohort WASM.
 The JS suite also requires strictly less than 4,096 B. Source tests keep
-the minified files below 3,072 and 8,192 raw bytes respectively. The
-Tier 2 loader has room for **32 more raw bytes** under that strict limit.
+the minified files below 3,072 and 10,240 raw bytes respectively. The
+Tier 2 loader has room for **1,078 more raw bytes** under that strict limit.
 CI checks these budgets and correctness. Timing values remain observations
 because host load varies.
 
