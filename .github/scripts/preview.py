@@ -140,15 +140,18 @@ def eligible(event, github):
     if (pr["base"]["ref"] != "main" or pr["base"]["repo"]["full_name"] != REPO
             or (pr["head"]["repo"] or {}).get("full_name") != REPO):
         raise Skip("expected a local PR to main")
+    if not run:
+        # Cleanup does not run PR code. Keep going even if the author has
+        # lost write access or is no longer a trusted association.
+        if pr["state"] != "closed":
+            raise Skip("PR is no longer closed")
+        return number, None
+
     if pr["author_association"] not in {"OWNER", "MEMBER", "COLLABORATOR"} or pr["user"]["type"] != "User":
         raise Skip("untrusted author")
     permission = github(f"/collaborators/{pr['user']['login']}/permission")
     if permission["permission"] not in {"admin", "write"}:
         raise Skip("author lacks trusted write access")
-    if not run:
-        if pr["state"] != "closed":
-            raise Skip("PR is no longer closed")
-        return number, None
 
     if pr["state"] != "open" or pr["draft"]:
         raise Skip("PR is closed or in draft")

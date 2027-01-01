@@ -243,6 +243,28 @@ test "collect_links_and_ids extracts href, src, and id from AST nodes and RawHtm
     assert !ids.contains("not-an-id")
 }
 
+test "collect_links_and_ids skips refused elements and dropped attributes" {
+    let body = div(
+        [],
+        [
+            a([attr("href", "data:text/plain,hello")], [text("data")]),
+            a([attr("href", "sms:+10000000")], [text("sms")]),
+            a([attr("href", "javascript:alert(1)")], [text("js")]),
+            a([attr("href", "/kept")], [text("ok")]),
+            el_attrs("script", [attr("src", "/missing-script.js")], []),
+            el_attrs("not a tag", [attr("href", "/invalid-tag")], [text("x")]),
+        ],
+    )
+    let doc = Document.new("Dropped", "Refused markup must not count as links.", "/dropped", move body)
+    let (links, _) = collect_links_and_ids(doc)
+    assert !links.contains("data:text/plain,hello")
+    assert !links.contains("sms:+10000000")
+    assert links.contains("javascript:alert(1)")
+    assert links.contains("/kept")
+    assert !links.contains("/missing-script.js")
+    assert !links.contains("/invalid-tag")
+}
+
 test "scoped_class and StyleSheet produce deterministic ed_<8-hex> classes and deduplicate rules" {
     let (c1, r1) = scoped_class("card", "background: #0D0D0F; border: 1px solid #2A2A2E;")
     let (c2, r2) = scoped_class("card", "  background: #0D0D0F; border: 1px solid #2A2A2E;  ")

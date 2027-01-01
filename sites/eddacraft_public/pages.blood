@@ -250,7 +250,7 @@ pub fn render_docs_index_page(theme: Theme) -> edda_dom.Document {
                         [edda_dom.attr("class", theme.card_cls)],
                         [
                             edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/policy-packs")], [edda_dom.text("04 · anvil demo rules")])]),
-                            edda_dom.p([], [edda_dom.text("Reference rules for crypto-human-signoff, secret-detection, import-boundaries, and appeal-to-authority checks.")]),
+                            edda_dom.p([], [edda_dom.text("Reference rules for crypto-human-signoff, secret-detection, zero-cap-boundary, and clean-prewrite checks.")]),
                         ],
                     ),
                 ],

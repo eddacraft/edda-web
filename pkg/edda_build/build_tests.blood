@@ -461,6 +461,20 @@ test "static build emits content-hashed CSS, JSON-LD, agent surfaces, and Brotli
         assert !openapi.contains("\"/api/health\"")
         assert receipt.verification_input.dynamic_routes.is_empty()
 
+        let found_dom = false
+        let found_island = false
+        for i in 0..receipt.assets.len() {
+            if receipt.assets[i].url == "/_edda/dom.min.js" {
+                found_dom = true
+                assert receipt.assets[i].brotli_bytes == edda_dom.TIER1_DOM_MIN_BROTLI
+            }
+            if receipt.assets[i].url == "/_edda/island.min.js" {
+                found_island = true
+                assert receipt.assets[i].brotli_bytes == edda_dom.TIER2_ISLAND_MIN_BROTLI
+            }
+        }
+        assert found_dom && found_island
+
         assert edda_verify.prove_site_navigation(receipt.verification_input, edda_verify.BudgetConfig.default())
     }
 }
@@ -617,6 +631,12 @@ test "EDGE-003 reject invalid policies and protected static exports before writi
         site.access_paths = ["/team"]
         match try build_site(site, BuildOptions.static_site(dir)) {
             .Err(.AccessPolicy { detail }) => assert detail.contains("Cloudflare Worker"),
+            _ => assert false,
+        }
+        let early = BuildOptions.cloudflare(dir, "private-site")
+        early.compat_date = "2026-12-21"
+        match try build_site(site, early) {
+            .Err(.AccessPolicy { detail }) => assert detail.contains("2026-12-22"),
             _ => assert false,
         }
         assert !std.sys.Fs.exists(dir)?

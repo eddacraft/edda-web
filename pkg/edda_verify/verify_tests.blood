@@ -11,8 +11,8 @@ priv fn has_violation_kind(vs: [Violation], kind: str) -> bool {
 
 priv fn valid_agent_assets() -> Vec<VerifiedAsset> {
     [
-        VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: 2241u64, brotli_bytes: 717u64 },
-        VerifiedAsset { url: "/_edda/island.min.js", raw_bytes: 6502u64, brotli_bytes: 2253u64 },
+        VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: 2241u64, brotli_bytes: edda_dom.TIER1_DOM_MIN_BROTLI },
+        VerifiedAsset { url: "/_edda/island.min.js", raw_bytes: 6502u64, brotli_bytes: edda_dom.TIER2_ISLAND_MIN_BROTLI },
         VerifiedAsset { url: "/_edda/islands/policy_eval.wasm", raw_bytes: 113011u64, brotli_bytes: 41445u64 },
         VerifiedAsset { url: "/assets/site.a1b2c3d4.css", raw_bytes: 512u64, brotli_bytes: 210u64 },
         VerifiedAsset { url: "/llms.txt", raw_bytes: 320u64, brotli_bytes: 180u64 },
@@ -115,6 +115,9 @@ test "link graph checks internal links, trailing slashes, dynamic routes, anchor
             "https://github.com/eddacraft",
             "mailto:hello@eddacraft.ai",
             "tel:+15551234567",
+            "data:text/plain,hello",
+            "sms:+10000000",
+            "ftp://example.com/x",
         ],
         anchor_ids: ["top"],
         cohort_wasm_url: "",
@@ -267,7 +270,7 @@ test "verify.property fuzzes random multi-page graphs and matches model checker 
             pages: move pages,
             dynamic_routes: [],
             assets: [
-                VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: 2241u64, brotli_bytes: 717u64 },
+                VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: 2241u64, brotli_bytes: edda_dom.TIER1_DOM_MIN_BROTLI },
             ],
         }
         let vs = check_site(inp, BudgetConfig.default())

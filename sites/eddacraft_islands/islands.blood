@@ -69,7 +69,7 @@ pub fn evaluate_policy(path: str, snippet: str, packs: PolicyPackConfig) -> Poli
                 safe_default: "do-not-write",
                 rule_id: "secret-detection",
                 blast_radius_symbols: 14u32,
-                summary: "Hardcoded credential material detected in proposed write; bind secrets through EdgeEnv instead.",
+                summary: "Hardcoded credential material detected in proposed write; bind secrets through Worker secret bindings, not source literals.",
             }
         }
         return PolicyVerdict {

@@ -49,6 +49,26 @@ pub fn percent_decode(s: str) -> str {
     decode_escaped(s, false)
 }
 
+/// One request-path segment, decoded once. Rejects encoded separators,
+/// leftover `%`, empty values and ASCII controls so literals and parameters
+/// compare the same decoded form.
+priv fn decode_path_segment(seg: str) -> Option<str> {
+    if seg.is_empty() {
+        return .None
+    }
+    let decoded = percent_decode(seg)
+    if decoded.is_empty() {
+        return .None
+    }
+    for i in 0..decoded.len() {
+        let c = decoded.byte(i)
+        if c < 0x20u8 || c == 0x7Fu8 || c == '/' || c == '\\' || c == '%' {
+            return .None
+        }
+    }
+    .Some(decoded)
+}
+
 /// Splits a URL or HTTP request target into `(path, query)`, stripping `#fragment`
 /// and any `scheme://authority` prefix when a full URL is supplied.
 pub fn split_path_and_query(url_or_target: str) -> (str, str) {

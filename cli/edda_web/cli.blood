@@ -23,7 +23,7 @@ priv fn print_help() needs { std.sys.Stdio } {
     out.push_str("  edda-web verify [--out-dir DIR]\n")
     out.push_str("  edda-web secret-release-report DIR REV RECEIVER_SHA256\n")
     out.push_str("  edda-web verify-secret-release DIR REV RECEIVER_SHA256 APPROVAL HOST\n")
-    out.push_str("  edda-web new    <DIR>\n")
+    out.push_str("  edda-web new    <DIR> [--force]\n")
     out.push_str("  edda-web --version\n")
     out.push_str("  edda-web help\n")
     write_stdout(std.text.from_utf8_lossy(out.view_of()))
@@ -63,6 +63,7 @@ priv fn site_input_from_bundle(move bundle: eddacraft_public.SiteBundle) -> edda
         css_text: bundle.css_text,
         island_wasm_entry: "eddacraft_islands.island_root",
         edge_wasm_entry: "eddacraft_public.wasm_root",
+        public_env_keys: ["EDDA_REGION"],
     }
 }
 
@@ -627,26 +628,72 @@ priv fn scaffold(root: str, dir: str, name: str) needs { std.sys.Fs } fails { st
     std.sys.write_text(std.path.join(dir, "edda.toml"), "runner = \"${name}_runner.main\"\n")?
 }
 
+priv fn is_dot_or_parent_segment(seg: str) -> bool {
+    seg == "." || seg == ".."
+}
+
+priv fn forbidden_scaffold_target(target_dir: str) -> bool needs { std.sys.Fs } {
+    let trimmed = target_dir.trim()
+    if trimmed.is_empty() {
+        return true
+    }
+    let norm = std.path.normalize(trimmed)
+    if is_dot_or_parent_segment(trimmed) || is_dot_or_parent_segment(norm) {
+        return true
+    }
+    if norm.ends_with("/.") || norm.ends_with("/..") {
+        return true
+    }
+    let cwd = (try std.sys.Fs.resolve(".")).ok()
+    let resolved = (try std.sys.Fs.resolve(trimmed)).ok()
+    cwd is .Some(c) && resolved is .Some(r) && c == r
+}
+
+priv fn reset_output_dir(dir: str) -> bool needs { std.sys.Fs } {
+    if !(std.sys.Fs.exists(dir) ?? false) {
+        return true
+    }
+    (try std.sys.Fs.remove_tree(dir)).is_ok()
+}
+
 priv fn cmd_new(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Env } {
-    if args.is_empty() {
-        write_stderr("edda-web new: missing target directory (usage: edda-web new <DIR>)")
+    let force = false
+    let target_dir = ""
+    let i: u64 = 0u64
+    while i < args.len() {
+        let arg = args[i]
+        if arg == "--help" || arg == "-h" {
+            print_help()
+            return 0u8
+        } else if arg == "--force" {
+            force = true
+            i += 1u64
+        } else if target_dir.is_empty() {
+            target_dir = arg.clone()
+            i += 1u64
+        } else {
+            write_stderr("edda-web new: unexpected argument '${arg}' (usage: edda-web new <DIR> [--force])")
+            return 1u8
+        }
+    }
+    if target_dir.trim().is_empty() {
+        write_stderr("edda-web new: missing target directory (usage: edda-web new <DIR> [--force])")
         return 1u8
     }
-    if args[0u64] == "--help" || args[0u64] == "-h" {
-        print_help()
-        return 0u8
+    if forbidden_scaffold_target(target_dir) {
+        write_stderr("edda-web new: refuse an empty name, '.', '..' or the current directory '${target_dir}'")
+        return 1u8
     }
-    let target_dir = args[0u64]
     let pkg_name = sanitize_pkg_ident(target_dir)
     let root = sdk_root()
     if !is_regular_file(std.path.join(root, "cli/edda_web/starter/site.blood.in")) {
         write_stderr("edda-web new: set EDDA_WEB_ROOT to the framework directory containing cli/edda_web/starter and pkg")
         return 1u8
     }
-    if (std.sys.Fs.exists(target_dir) ?? true) {
+    if !force && (std.sys.Fs.exists(target_dir) ?? true) {
         let entries = (try std.sys.Fs.list(target_dir)).ok()
         if !entries.is_some() || !(entries ?? []).is_empty() {
-            write_stderr("edda-web new: expected an empty or new directory '${target_dir}'")
+            write_stderr("edda-web new: expected an empty or new directory '${target_dir}' (pass --force to overwrite)")
             return 1u8
         }
     }
@@ -1188,6 +1235,10 @@ priv fn cmd_dev(
     }
 
     let static_dir = std.path.join(out_dir, "static")
+    if !reset_output_dir(static_dir) {
+        write_stderr("edda-web dev: cannot clear previous output in '${static_dir}'")
+        return 1u8
+    }
     let (receipt, runner) = build_selected_site(edda_build.BuildOptions.development(static_dir)) catch {
         err => {
             write_stderr(err.detail)

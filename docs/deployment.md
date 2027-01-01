@@ -93,7 +93,7 @@ review them for each deployment.
 | --- | --- |
 | `name` | Without an override, `field_guide_runner.main` gives `field-guide`. The showcase defaults to `eddacraft-web`. Check the target account, Worker and hostnames independently. |
 | `main` | `output/worker.mjs` in this example. Keep the imported `edda_app.wasm` beside it and outside the public assets. |
-| `compatibility_date` | The CLI emits `2026-12-28`. Confirm the target accepts it. |
+| `compatibility_date` | The CLI emits `2026-12-28`. Confirm the target accepts it. Access-protected Workers need `2026-12-22` or later, or the `fetch_redirect_error` flag, because the certs fetch uses `redirect: "error"`. |
 | `[assets]` | `directory = "./output/static"`, `binding = "ASSETS"`, `html_handling = "drop-trailing-slash"` and `not_found_handling = "none"`. Check that a static file cannot mask a dynamic path. |
 | `[observability]` and `[observability.traces]` | Both enabled with `head_sampling_rate = 1.0`. Review log content, retention, sampling and expected costs. |
 

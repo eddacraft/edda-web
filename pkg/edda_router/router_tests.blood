@@ -89,6 +89,21 @@ test "priority matching exact over parameterized over wildcard and param decodin
     assert ms.mode == .Static
     assert ms.params.is_empty()
 
+    let m_encoded = rt.match_url(.Get, "/docs/architectur%65")
+    let .Some(me) = m_encoded else {
+        assert false
+        return
+    }
+    assert me.route_id == "static_arch"
+    let m_encoded_head = rt.match_url(.Get, "/docs/%61rchitecture")
+    let .Some(meh) = m_encoded_head else {
+        assert false
+        return
+    }
+    assert meh.route_id == "static_arch"
+    assert rt.match_url(.Get, "/docs/foo%2fbar") == .None
+    assert rt.match_url(.Get, "/docs/foo%5cbar") == .None
+
     // Parameterized beats wildcard and percent-decodes parameter value
     let m_param = rt.match_url(.Get, "/docs/hello%20world%2B1?v=2#sec")
     let .Some(mp) = m_param else {

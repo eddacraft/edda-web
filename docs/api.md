@@ -18,10 +18,10 @@ when there is no manifest.
 | `edda-web --version` | Print `edda-web v0.2.0-rc.1` for this release candidate. |
 | `edda-web secret-release-report DIR REV RECEIVER_SHA256` | Emit a deterministic review record for the [closed sign-in profile](specs/zero-js.md#zj-07-offline-release-protocol). |
 | `edda-web verify-secret-release DIR REV RECEIVER_SHA256 APPROVAL HOST` | Verify freshly unpacked output against independent approval and host records. Does not run a site adapter. |
-| `edda-web new DIR` | Copy the starter and seven library packages into a new or empty directory, then run `blood pkg lock --offline` automatically. If the cache is cold, run `blood pkg lock` in the new directory. |
+| `edda-web new DIR [--force]` | Copy the starter and seven library packages into a new or empty directory, then run `blood pkg lock --offline` automatically. If the cache is cold, run `blood pkg lock` in the new directory. Empty names, `.`, `..` and the current directory are refused. A non-empty target is refused unless `--force` is passed. |
 | `edda-web build [--target cloudflare\|static] [--out-dir DIR] [--worker-name NAME] [--origin URL]` | Default to `cloudflare` and `dist`. Write files, check the build and print a receipt. `--origin URL` (or `EDDA_ORIGIN` when `--origin` is omitted) overrides the site's `http(s)://host[:port]` origin across canonical tags, JSON-LD, `sitemap.xml`, `robots.txt`, LLM indexes, `routes.json` and `openapi.json`. See [deployment](deployment.md) for output paths and replacement rules. |
 | `edda-web verify [--out-dir DIR]` | Rebuild in development mode, check the result and explore the navigation graph. Use a temporary directory under `target/` by default. An explicit directory keeps the files directly in `DIR`. |
-| `edda-web dev [--port PORT] [--out-dir DIR]` | Build into `DIR/static/` and serve on `127.0.0.1`. Defaults are `target/dev-dist` and port `4173`. Valid ports are 1–65535. |
+| `edda-web dev [--port PORT] [--out-dir DIR]` | Build into `DIR/static/` and serve on `127.0.0.1`. Defaults are `target/dev-dist` and port `4173`. Valid ports are 1–65535. The previous `DIR/static/` tree is removed first so stale files cannot shadow routes. |
 
 Options with values accept both `--out-dir public` and `--out-dir=public`
 syntax. Success returns 0. An invalid option on `build`, `verify` or `dev`,
@@ -350,6 +350,7 @@ settings belong to the host generator. The CLI exposes no flags for them.
 | `island_wasm_entry` | Browser entry symbol, or `""` with no islands |
 | `edge_wasm_entry` | Server entry symbol, such as `field_guide.wasm_root`. Required for Cloudflare builds. |
 | `access_paths` | Protected prefixes. Defaults to `[]` for a public site. |
+| `public_env_keys` | Public Worker environment names forwarded as `x-edda-env-*`. Defaults to `[]`. The showcase sets `EDDA_REGION`. |
 
 The returned `BuildReceipt` includes paths, pages, assets, cohorts,
 Worker sizes, `requires_access` and `verification_input`. The CLI prints a
