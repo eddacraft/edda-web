@@ -12,7 +12,7 @@ each route. The build fails if a page ships more client code than its tier allow
 | --- | --- | ---: | ---: |
 | `/docs` | Read the guide with JavaScript disabled | `0 B` | `0 B` |
 | `/cli` | Switch tabs and copy a command | `1,045 B` | `0 B` |
-| `/playground` | Simulate an anvil decision and inspect a sample receipt | `3,404 B` | `29,604 B` |
+| `/playground` | Simulate an anvil decision and inspect a sample receipt | `3,404 B` | `29,560 B` |
 
 The playground uses anvil as an example. The simulation runs in your browser and cannot enforce repository policy.
 
