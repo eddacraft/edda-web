@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import zlib from "node:zlib";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(path.join(__dirname, "../tests/package.json"));
@@ -54,10 +54,13 @@ const bloodSrc = fs.readFileSync(runtimeAssetsPath, "utf8");
 assert.ok(bloodSrc.includes(domMin), "runtime_assets.blood must embed js/dom.min.js");
 assert.ok(bloodSrc.includes(islandMin), "runtime_assets.blood must embed js/island.min.js");
 
-const brotliOpts = { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 } };
-const domBrotli = zlib.brotliCompressSync(Buffer.from(domMin), brotliOpts).length;
-const islandBrotli = zlib.brotliCompressSync(Buffer.from(islandMin), brotliOpts).length;
-assert.equal(domBrotli, 981, "dom.min.js Brotli-11 size must match TIER1_DOM_MIN_BROTLI");
-assert.equal(islandBrotli, 3039, "island.min.js Brotli-11 size must match TIER2_ISLAND_MIN_BROTLI");
+const brotliBin = process.env.EDDA_BROTLI_BIN || "brotli";
+function brotli11(file) {
+  return execFileSync(brotliBin, ["-q", "11", "-c", file]).length;
+}
+const domBrotli = brotli11(domMinPath);
+const islandBrotli = brotli11(islandMinPath);
+assert.equal(domBrotli, 1045, "dom.min.js Brotli-11 size must match TIER1_DOM_MIN_BROTLI");
+assert.equal(islandBrotli, 3404, "island.min.js Brotli-11 size must match TIER2_ISLAND_MIN_BROTLI");
 
 console.log("PASS: minified runtimes match readable sources and Brotli-11 constants.");

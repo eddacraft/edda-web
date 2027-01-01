@@ -1,7 +1,7 @@
 # edda-web v0.2.0-rc.1 measurements
 
 The showcase needs **zero client code for documentation**, **1,045 B of
-Brotli-compressed JavaScript for the CLI page** and **33,008 B of
+Brotli-compressed JavaScript for the CLI page** and **32,964 B of
 compressed JS and WASM for the two islands on the playground**. These
 figures exclude HTML, styles, response headers and any requests an
 interaction initiates.
@@ -28,7 +28,7 @@ runs. To reproduce a specific run, use its `BUILD.txt` commit and compare
 `environment` in both reports.
 
 The playground built with Blood 0.0.30 on 2027-01-01 uses 3,404 B of
-JavaScript and 29,604 B of WASM. The same demo on 0.0.28 used 26,655 B
+JavaScript and 29,560 B of WASM. The same demo on 0.0.28 used 26,655 B
 of WASM. The tables below preserve the earlier local run on 2026-12-31,
 before the demo labels changed. The host was Linux
 6.17.0-41-generic x86-64 on an AMD Ryzen 7 5800X with 16 logical CPUs.
@@ -85,10 +85,10 @@ zero imports.
 | --- | ---: | ---: | ---: | --- |
 | `/_edda/dom.min.js` | 2,848 | 1,219 | 1,045 | Browser, Tier 1 |
 | `/_edda/island.min.js` | 9,162 | 3,801 | 3,404 | Browser, Tier 2 |
-| `/_edda/islands/anvil_policy_eval_anvil_5c2fe9ef.wasm` | 94,267 | 34,123 | 29,604 | Browser, both islands |
+| `/_edda/islands/anvil_policy_eval_anvil_5c2fe9ef.wasm` | 94,291 | 34,145 | 29,560 | Browser, both islands |
 | `/assets/site.cda6c2c0.css` | 9,350 | 2,278 | 1,895 | Browser, shared stylesheet |
-| `worker.mjs` | 12,713 | 3,884 | 3,413 | Server |
-| `edda_app.wasm` | 279,042 | 115,305 | 94,011 | Server |
+| `worker.mjs` | 13,205 | 3,996 | 3,507 | Server |
+| `edda_app.wasm` | 233,574 | 93,262 | 76,381 | Server |
 
 The Worker stylesheet alias `/assets/site.css` has identical contents.
 A page only needs one stylesheet. Both JS assets exist in the directory
@@ -112,17 +112,17 @@ HTML files. API responses are outside this table.
 
 | Route | Tier | HTML raw | HTML gzip | HTML Brotli | Client JS + WASM Brotli |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `/` | 0 | 5,118 | 1,950 | 1,473 | 0 |
-| `/docs` | 0 | 5,226 | 2,037 | 1,553 | 0 |
-| `/docs/architecture` | 0 | 8,743 | 3,294 | 2,545 | 0 |
-| `/docs/policy-packs` | 0 | 8,009 | 3,072 | 2,401 | 0 |
-| `/docs/edda-web` | 0 | 6,313 | 2,609 | 1,975 | 0 |
-| `/404.html` | 0 | 2,754 | 1,179 | 857 | 0 |
-| `/cli` | 1 | 6,363 | 2,252 | 1,724 | 1,045 |
-| `/playground` | 2 | 7,904 | 2,818 | 2,217 | 33,008 |
+| `/` | 0 | 4,986 | 1,916 | 1,446 | 0 |
+| `/docs` | 0 | 5,055 | 1,989 | 1,524 | 0 |
+| `/docs/architecture` | 0 | 8,590 | 3,262 | 2,524 | 0 |
+| `/docs/policy-packs` | 0 | 8,045 | 3,092 | 2,403 | 0 |
+| `/docs/edda-web` | 0 | 6,562 | 2,736 | 2,081 | 0 |
+| `/404.html` | 0 | 2,631 | 1,154 | 844 | 0 |
+| `/cli` | 1 | 6,743 | 2,417 | 1,883 | 1,045 |
+| `/playground` | 2 | 8,215 | 2,916 | 2,287 | 32,964 |
 | `/status` | 0 | 3,617 | 1,425 | 1,083 | 0 |
 
-For the machine-readable surfaces, the Brotli sizes were 571 B for
-`llms.txt`, 3,702 B for `llms-full.txt`, 1,292 B for the route manifest,
-467 B for OpenAPI, 174 B for the sitemap and 71 B for `robots.txt`.
+For the machine-readable surfaces, the Brotli sizes were 542 B for
+`llms.txt`, 3,830 B for `llms-full.txt`, 1,245 B for the route manifest,
+463 B for OpenAPI, 174 B for the sitemap and 71 B for `robots.txt`.
 The JSON report includes every per-page JSON-LD file.
