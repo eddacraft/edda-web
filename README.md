@@ -131,10 +131,13 @@ Commit the generated project’s `pkg/` directory and
 | **An interactive tool** | [Read the island code](sites/eddacraft_islands/islands.blood) and use [keyed rows and browser commands](docs/api.md#keyed-rows-and-browser-commands) for Tier 2 state and effects. |
 | **An edge application** | Write [Worker handlers](docs/api.md), connect [KV, D1 or R2](docs/storage.md) and protect selected routes with [Cloudflare Access](docs/access.md). |
 
-For a searchable manual, we use **blodbok**, a separate Markdown generator
-in private preview. The [handbook](docs/handbook.md) and the standalone
-site example both render [the same tutorial](docs/portable/first-page.md).
-[Share an article between projects](docs/interchange.md).
+You can [add Markdown to an edda-web site](docs/installation.md#add-a-markdown-page)
+without installing blodbok. For a searchable manual with navigation and
+diagrams, use **blodbok**, a separate generator in private preview.
+
+Both tools render [the same tutorial](docs/portable/first-page.md).
+See how to [share an article](docs/interchange.md) or
+[rebuild the handbook](docs/handbook.md#rebuild-this-handbook).
 
 ## `VERIFICATION`
 
