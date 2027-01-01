@@ -68,8 +68,9 @@ async function accessKey(issuer, kid) {
   if (signingKeys?.issuer === issuer && signingKeys.expires > now) {
     const previous = select(signingKeys.keys);
     if (previous) return previous;
-    // Unknown kid: wait before hitting the certs endpoint again.
-    if (signingKeys.refreshAfter > now) return undefined;
+    // Same unknown kid: skip the certs endpoint until the negative cache expires.
+    // A different new kid, such as during rotation, still refreshes.
+    if ((signingKeys.unknownKids?.[kid] ?? 0) > now) return undefined;
   }
   // A new kid can appear during rotation before cached keys expire.
   const response = await fetch(issuer + "/cdn-cgi/access/certs", {
@@ -79,7 +80,9 @@ async function accessKey(issuer, kid) {
   const { keys } = await response.json();
   if (!Array.isArray(keys) || !keys.length || keys.length > 16) throw new Error("invalid key set");
   const selected = select(keys);
-  signingKeys = { issuer, keys, expires: now + 60000, refreshAfter: now + 10000 };
+  const unknownKids = signingKeys?.issuer === issuer ? { ...signingKeys.unknownKids } : {};
+  if (!selected) unknownKids[kid] = now + 10000;
+  signingKeys = { issuer, keys, expires: now + 60000, unknownKids };
   return selected;
 }
 

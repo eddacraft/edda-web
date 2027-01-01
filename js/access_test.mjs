@@ -97,7 +97,9 @@ for (const failure of [new Error("offline"), null, [], "invalid"]) {
   await deny(valid, 503);
 }
 keys = [current.jwk];
+const beforeMissing = calls.keys;
 await deny(await token({}, {kid:"missing"}));
+assert.equal(calls.keys, beforeMissing + 1);
 await deny(await token({}, {alg:"none"}));
 await deny(await token({}, {kid:current.jwk.kid}, next));
 for (const changes of [

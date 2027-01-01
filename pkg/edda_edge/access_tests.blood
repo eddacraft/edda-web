@@ -24,7 +24,7 @@ test "EDGE-003 explicit Access paths enable the verifier only on opted in Worker
     let enabled = render_worker_mjs_with(WorkerConfig.new("./edda_app.wasm").with_access_paths(["/portal"]))
     assert enabled.contains("/cdn-cgi/access/certs")
     assert enabled.contains("\"/portal\"")
-    assert enabled.contains("refreshAfter")
+    assert enabled.contains("unknownKids")
     assert !render_wrangler_toml("site", "2026-12-28").contains("run_worker_first = true")
     assert !render_wrangler_toml("site", "2026-12-28").contains("fetch_redirect_error")
     let access_toml = render_wrangler_toml_with_access("site", "2026-12-28", "dist", true)
