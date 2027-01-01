@@ -27,8 +27,9 @@
   encoded literals such as `/docs/architectur%65` hit the same route as
   the decoded spelling. Encoded separators are rejected.
 - Access signing-key fetches for an unknown `kid` wait 10 seconds before
-  trying again. Access builds require compatibility date 2026-12-22 or
-  later and emit `fetch_redirect_error`.
+  fetching that kid again. A different new kid can still refresh during
+  rotation. Access builds require compatibility date 2026-12-22 or later
+  and emit `fetch_redirect_error`.
 - Link verification treats non-`javascript:`/`vbscript:` URI schemes as
   external and ignores markup the HTML policy drops.
 - `edda-web dev` clears `target/dev-dist/static` before building. KV
