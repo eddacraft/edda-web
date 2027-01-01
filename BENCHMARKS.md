@@ -1,7 +1,7 @@
 # edda-web v0.2.0-rc.1 measurements
 
-The showcase needs **zero client code for documentation**, **981 B of
-Brotli-compressed JavaScript for the CLI page** and **27,541 B of
+The showcase needs **zero client code for documentation**, **1,045 B of
+Brotli-compressed JavaScript for the CLI page** and **33,008 B of
 compressed JS and WASM for the two islands on the playground**. These
 figures exclude HTML, styles, response headers and any requests an
 interaction initiates.
@@ -27,8 +27,8 @@ includes the JSON and checksum with the candidate on successful main
 runs. To reproduce a specific run, use its `BUILD.txt` commit and compare
 `environment` in both reports.
 
-The playground built with Blood 0.0.30 on 2027-01-01 uses 3,039 B of
-JavaScript and 24,502 B of WASM. The same demo on 0.0.28 used 26,655 B
+The playground built with Blood 0.0.30 on 2027-01-01 uses 3,404 B of
+JavaScript and 29,604 B of WASM. The same demo on 0.0.28 used 26,655 B
 of WASM. The tables below preserve the earlier local run on 2026-12-31,
 before the demo labels changed. The host was Linux
 6.17.0-41-generic x86-64 on an AMD Ryzen 7 5800X with 16 logical CPUs.
@@ -85,7 +85,7 @@ zero imports.
 | --- | ---: | ---: | ---: | --- |
 | `/_edda/dom.min.js` | 2,848 | 1,219 | 1,045 | Browser, Tier 1 |
 | `/_edda/island.min.js` | 9,162 | 3,801 | 3,404 | Browser, Tier 2 |
-| `/_edda/islands/anvil_policy_eval_anvil_5c2fe9ef.wasm` | 78,299 | 31,675 | 26,701 | Browser, both islands |
+| `/_edda/islands/anvil_policy_eval_anvil_5c2fe9ef.wasm` | 94,267 | 34,123 | 29,604 | Browser, both islands |
 | `/assets/site.cda6c2c0.css` | 9,350 | 2,278 | 1,895 | Browser, shared stylesheet |
 | `worker.mjs` | 12,713 | 3,884 | 3,413 | Server |
 | `edda_app.wasm` | 279,042 | 115,305 | 94,011 | Server |
@@ -118,8 +118,8 @@ HTML files. API responses are outside this table.
 | `/docs/policy-packs` | 0 | 8,009 | 3,072 | 2,401 | 0 |
 | `/docs/edda-web` | 0 | 6,313 | 2,609 | 1,975 | 0 |
 | `/404.html` | 0 | 2,754 | 1,179 | 857 | 0 |
-| `/cli` | 1 | 6,363 | 2,252 | 1,724 | 981 |
-| `/playground` | 2 | 7,904 | 2,818 | 2,217 | 29,740 |
+| `/cli` | 1 | 6,363 | 2,252 | 1,724 | 1,045 |
+| `/playground` | 2 | 7,904 | 2,818 | 2,217 | 33,008 |
 | `/status` | 0 | 3,617 | 1,425 | 1,083 | 0 |
 
 For the machine-readable surfaces, the Brotli sizes were 571 B for

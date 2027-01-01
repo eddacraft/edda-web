@@ -11,8 +11,8 @@ each route. The build fails if a page ships more client code than its tier allow
 | `ROUTE` | `BEHAVIOUR` | `JS` | `WASM` |
 | --- | --- | ---: | ---: |
 | `/docs` | Read the guide with JavaScript disabled | `0 B` | `0 B` |
-| `/cli` | Switch tabs and copy a command | `981 B` | `0 B` |
-| `/playground` | Simulate an anvil decision and inspect a sample receipt | `3,039 B` | `24,502 B` |
+| `/cli` | Switch tabs and copy a command | `1,045 B` | `0 B` |
+| `/playground` | Simulate an anvil decision and inspect a sample receipt | `3,404 B` | `29,604 B` |
 
 The playground uses anvil as an example. The simulation runs in your browser and cannot enforce repository policy.
 
@@ -97,11 +97,11 @@ edda-web verify
 edda-web build --target static --out-dir public
 ```
 
-Check the home page in the build report. The button adds 981 B of JavaScript.
+Check the home page in the build report. The button adds 1,045 B of JavaScript.
 
 ```text
 ROUTE                     TIER       HTML RAW   HTML BR     JS BR    WASM BR
-/                         Tier1         778 B     315 B     981 B        0 B
+/                         Tier1         778 B     315 B   1,045 B        0 B
 ```
 
 Run `edda-web dev --port 4173` and click **Packing list** on the

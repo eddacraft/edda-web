@@ -164,13 +164,13 @@ pub fn render_home_page(theme: Theme) -> edda_dom.Document {
                                 page: "/cli",
                                 delivery: "Static · Tier 1",
                                 interaction: "Switch tabs and copy commands",
-                                runtime: "981 B JS",
+                                runtime: "1,045 B JS",
                             }),
                             delivery_row(DeliveryRowSpec {
                                 page: "/playground",
                                 delivery: "Static · Tier 2",
                                 interaction: "Evaluate a policy and inspect a receipt",
-                                runtime: "27,541 B JS and WASM",
+                                runtime: "33,008 B JS and WASM",
                             }),
                             delivery_row(DeliveryRowSpec {
                                 page: "/status",
