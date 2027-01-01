@@ -150,6 +150,10 @@ function jsonErrorResponse(status, error, extra = {}) {
   });
 }
 
+function isWasmTrap(err) {
+  return err instanceof WebAssembly.RuntimeError;
+}
+
 // Copy everything out of linear memory before awaiting a host operation.
 // A concurrent request may grow memory or reuse the same allocation.
 function withInput(exports, text, call) {
@@ -157,11 +161,15 @@ function withInput(exports, text, call) {
   const size = Math.max(bytes.length, 1);
   const ptr = exports.blood_alloc(size, 16) >>> 0;
   if (!ptr) throw new Error("blood_alloc failed for input buffer");
+  let live = true;
   try {
     new Uint8Array(exports.memory.buffer, ptr, bytes.length).set(bytes);
     return call(ptr, bytes.length);
+  } catch (err) {
+    if (isWasmTrap(err)) live = false;
+    throw err;
   } finally {
-    exports.blood_free(ptr, size);
+    if (live) exports.blood_free(ptr, size);
   }
 }
 
@@ -169,6 +177,7 @@ function readStep(exports, run, flush) {
   let cap = INITIAL_OUT_CAP;
   let ptr = exports.blood_alloc(cap, 16) >>> 0;
   if (!ptr) throw new Error("blood_alloc failed for output buffer");
+  let live = true;
   try {
     let need = run(ptr, cap) >>> 0;
     if (need > cap) {
@@ -183,8 +192,11 @@ function readStep(exports, run, flush) {
     }
     if (!need || need > cap) throw new Error("invalid edge reply length");
     return JSON.parse(textDecoder.decode(new Uint8Array(exports.memory.buffer, ptr, need)));
+  } catch (err) {
+    if (isWasmTrap(err)) live = false;
+    throw err;
   } finally {
-    if (ptr) exports.blood_free(ptr, cap);
+    if (live && ptr) exports.blood_free(ptr, cap);
   }
 }
 
@@ -284,6 +296,7 @@ async function dispatch(exports, wireReq, env) {
         exports.edda_edge_flush));
   }
 
+  let trapped = false;
   try {
     let result = "";
     while (true) {
@@ -294,13 +307,20 @@ async function dispatch(exports, wireReq, env) {
       const reply = await runCommand(env, step);
       result = JSON.stringify(reply);
     }
+  } catch (err) {
+    trapped = isWasmTrap(err);
+    throw err;
   } finally {
-    exports.edda_edge_close(handle);
+    if (!trapped) exports.edda_edge_close(handle);
   }
 }
 
 export function createEddaWorker(mod) {
   let exportsPromise = null;
+
+  function dropInstance() {
+    exportsPromise = null;
+  }
 
   function getExports() {
     if (!exportsPromise) {
@@ -313,7 +333,7 @@ export function createEddaWorker(mod) {
           return exports;
         })
         .catch((err) => {
-          exportsPromise = null;
+          dropInstance();
           throw err;
         });
     }
@@ -399,6 +419,7 @@ export function createEddaWorker(mod) {
           (status >= 100 && status < 200);
         return new Response(noBody ? null : (resp.body ?? ""), { status, headers });
       } catch (err) {
+        if (isWasmTrap(err)) dropInstance();
         const message = err instanceof Error ? err.message : String(err);
         console.error(JSON.stringify({ message: "edda_edge_worker_error", error: message, path: url.pathname }));
         return jsonErrorResponse(500, "internal_edge_error");

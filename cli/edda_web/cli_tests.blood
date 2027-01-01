@@ -17,10 +17,14 @@ priv fn read_http_close_reply(fd: std.os.Fd) -> str needs { std.sys.Net } fails 
 }
 
 priv fn send_simple_get(port: u16, target: str) -> str needs { std.sys.Net } fails { std.sys.IoError } {
+    send_get_headers(port, target, "Host: 127.0.0.1\r\n")?
+}
+
+priv fn send_get_headers(port: u16, target: str, headers: str) -> str needs { std.sys.Net } fails { std.sys.IoError } {
     let addr = std.sys.SocketAddr.v4(std.sys.Ipv4Addr.from_bits(http.LOOPBACK), port)
     let fd = std.sys.Net.connect(addr, .None)?
     defer std.sys.Net.close_quiet(move fd)
-    std.sys.Net.send(fd, "GET ${target} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")?
+    std.sys.Net.send(fd, "GET ${target} HTTP/1.1\r\n${headers}Connection: close\r\n\r\n")?
     read_http_close_reply(fd)?
 }
 
@@ -203,6 +207,90 @@ test "dev server serves static HTML with SSE snippet, Edge API, and live-reload 
                 } catch {
                     std.sys.IoError { .. } => false,
                     std.Malformed { .. } => false,
+                }
+                h_cli.shutdown()
+                ok
+            }
+
+            let s_opt: Option<()> = try run_bound_dev_server(move srv, static_dir)
+            let s_res = s_opt.is_some()
+            let c_res = std.tasks.Task.join_ok<bool>(move t_cli)
+            (s_res, c_res)
+        }
+
+        assert srv_ok
+        assert cli_ok
+    }
+}
+
+test "dev server path and host checks refuse absolute and foreign requests" {
+    assert is_safe_url_path("/")
+    assert is_safe_url_path("/llms.txt")
+    assert is_safe_url_path("/docs/anvil")
+    assert !is_safe_url_path("//etc/passwd")
+    assert !is_safe_url_path("/../etc/passwd")
+    assert !is_safe_url_path("/%2e%2e/%2e%2e/etc/passwd")
+    assert !is_safe_url_path("/foo\\bar")
+    assert !is_safe_url_path("")
+    assert !is_safe_url_path("docs")
+    assert is_loopback_host_header("127.0.0.1")
+    assert is_loopback_host_header("127.0.0.1:4173")
+    assert is_loopback_host_header("localhost")
+    assert is_loopback_host_header("LOCALHOST:4173")
+    assert is_loopback_host_header("[::1]")
+    assert is_loopback_host_header("[::1]:4173")
+    assert !is_loopback_host_header("evil.example")
+    assert !is_loopback_host_header("evil.example:80")
+    assert !is_loopback_host_header("")
+    assert origin_matches_host("http://127.0.0.1:4173", "127.0.0.1:4173")
+    assert !origin_matches_host("http://evil.example", "127.0.0.1")
+}
+
+test "dev server does not serve files outside the static directory or honour a foreign Host" {
+    provide { std.tasks.Tasks = std.tasks.PoolTasks, std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_cli_dev_paths_")?
+        defer tmp.close_quiet()
+
+        let static_dir = std.path.join(tmp.path(), "static")
+        std.sys.Fs.make_dir_all(static_dir)?
+        std.sys.write_text(std.path.join(static_dir, "index.html"), "<html><body>edda-dev-ok</body></html>")?
+
+        let (srv, handle) = bind_dev_server(0u16, 15u64, 250u64)?
+        defer handle.release()
+        let port = srv.port()
+        assert port > 0u16
+
+        let h_cli = handle.share()
+        defer h_cli.release()
+
+        let (srv_ok, cli_ok): (bool, bool) = scope {
+            let t_cli = fork {
+                let ok: bool = try {
+                    let home = send_simple_get(port, "/")?
+                    let outside = send_simple_get(port, "//etc/passwd")?
+                    let encoded = send_simple_get(port, "/%2e%2e/%2e%2e/etc/passwd")?
+                    let parent = send_simple_get(port, "/../etc/passwd")?
+                    let foreign_host = send_get_headers(
+                        port, "/", "Host: evil.example\r\n",
+                    )?
+                    let foreign_origin = send_get_headers(
+                        port, "/", "Host: 127.0.0.1\r\nOrigin: http://evil.example\r\n",
+                    )?
+                    let same_origin = send_get_headers(
+                        port, "/", "Host: 127.0.0.1\r\nOrigin: http://127.0.0.1\r\n",
+                    )?
+                    home.contains("200 OK")
+                        && home.contains("edda-dev-ok")
+                        && outside.contains("400 ")
+                        && !outside.contains("root:")
+                        && encoded.contains("400 ")
+                        && parent.contains("400 ")
+                        && foreign_host.contains("403 ")
+                        && foreign_origin.contains("403 ")
+                        && same_origin.contains("200 OK")
+                        && same_origin.contains("edda-dev-ok")
+                } catch {
+                    std.sys.IoError { .. } => false,
                 }
                 h_cli.shutdown()
                 ok

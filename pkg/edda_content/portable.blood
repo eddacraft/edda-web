@@ -2,10 +2,7 @@
 namespace edda_content
 
 priv fn portable_path(path: str) -> bool {
-    if !is_valid_canonical_path(path) || path.contains("//") || path.contains("\\") {
-        return false
-    }
-    true
+    is_valid_canonical_path(path)
 }
 
 /// Work on the renderer's anchor elements so a fenced example or inline

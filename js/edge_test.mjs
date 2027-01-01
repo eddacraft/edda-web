@@ -495,3 +495,50 @@ function storageEnv(override = {}) {
   assert.deepEqual(env.calls, []);
   console.log("EDGE-002 passed invalid bytes, method checks and public bundle isolation");
 }
+
+// After a trap Blood retires the instance. Drop the cached exports and skip
+// blood_free so the next request can instantiate a live module.
+{
+  const instantiate = WebAssembly.instantiate.bind(WebAssembly);
+  let first = true;
+  let freedAfterTrap = false;
+  WebAssembly.instantiate = function patched(source, imports) {
+    return Promise.resolve(instantiate(source, imports)).then((result) => {
+      const instance = result instanceof WebAssembly.Instance ? result : result.instance;
+      if (!first) return result;
+      first = false;
+      let trapped = false;
+      const exports = Object.create(null);
+      for (const name of Object.keys(instance.exports)) {
+        const value = instance.exports[name];
+        if (name === "blood_free") {
+          exports[name] = (...args) => {
+            if (trapped) freedAfterTrap = true;
+            return value.apply(instance.exports, args);
+          };
+        } else if (typeof value === "function" && name.startsWith("edda_edge")) {
+          exports[name] = () => {
+            trapped = true;
+            throw new WebAssembly.RuntimeError("unreachable");
+          };
+        } else {
+          exports[name] = value;
+        }
+      }
+      const wrapped = { exports };
+      return result instanceof WebAssembly.Instance ? wrapped : { instance: wrapped, module: result.module };
+    });
+  };
+  try {
+    const worker = createEddaWorker(mod);
+    const failed = await worker.fetch(new Request("https://site.test/api/health"));
+    assert.equal(failed.status, 500);
+    assert.equal(freedAfterTrap, false, "must not call blood_free on a retired instance");
+    const recovered = await worker.fetch(new Request("https://site.test/api/health"));
+    assert.equal(recovered.status, 200);
+    assert.equal((await recovered.json()).status, "ok");
+    console.log("EDGE-TRAP@1 passed instance recycle after trap");
+  } finally {
+    WebAssembly.instantiate = instantiate;
+  }
+}

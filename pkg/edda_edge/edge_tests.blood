@@ -346,6 +346,9 @@ test "render_worker_mjs and render_wrangler_toml satisfy Cloudflare Workers prod
     assert mjs.contains("edda_edge_fetch")
     assert mjs.contains("edda_edge_flush")
     assert mjs.contains("finally")
+    assert mjs.contains("WebAssembly.RuntimeError")
+    assert mjs.contains("dropInstance")
+    assert mjs.contains("if (live)")
     assert !mjs.contains("passThroughOnException")
 
     let custom_cfg = WorkerConfig.new("./custom.wasm")

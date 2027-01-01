@@ -72,6 +72,18 @@ test "frontmatter refinement rejects description bounds invalid dates and bad pa
         == .Err(.InvalidCanonicalPath { path: "/docs/arch#sec" })
     assert (try validate_frontmatter(Frontmatter { path: "/docs/my page", ..sample_frontmatter() }))
         == .Err(.InvalidCanonicalPath { path: "/docs/my page" })
+    assert (try validate_frontmatter(Frontmatter { path: "//tmp/owned", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "//tmp/owned" })
+    assert (try validate_frontmatter(Frontmatter { path: "/docs//secret", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "/docs//secret" })
+    assert (try validate_frontmatter(Frontmatter { path: "/docs/./x", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "/docs/./x" })
+    assert (try validate_frontmatter(Frontmatter { path: "/docs/%2e%2e/secret", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "/docs/%2e%2e/secret" })
+    assert (try validate_frontmatter(Frontmatter { path: "/docs\\secret", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "/docs\\secret" })
+    assert (try validate_frontmatter(Frontmatter { path: "/docs/", ..sample_frontmatter() }))
+        == .Err(.InvalidCanonicalPath { path: "/docs/" })
 
     // Calendar & leap-year ISO-8601 date validation
     validate_frontmatter(Frontmatter { date: "2024-02-29", ..sample_frontmatter() })?
