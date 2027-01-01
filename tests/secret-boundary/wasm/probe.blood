@@ -1,0 +1,18 @@
+namespace probe
+
+// Synthetic marker constructed internally. No byte or pointer ABI.
+@export("probe_open")
+pub fn open(seed: u32) -> u64 {
+    let bytes = Vec.filled(64u64, 0u8)
+    for i in 0..bytes.len() {
+        bytes[i] = ((seed + i.to_u32()) % 251u32).to_u8()
+    }
+    std.hot.box_new<Vec<u8>>(move bytes)
+}
+
+@export("probe_close")
+pub fn close(handle: u64) -> u32 {
+    let .Some(bytes) = std.hot.try_box_into_inner<Vec<u8>>(handle) else { return 0u32 }
+    bytes.zeroize()
+    1u32
+}

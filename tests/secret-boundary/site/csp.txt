@@ -1,0 +1,1 @@
+default-src 'none'; script-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
