@@ -388,3 +388,49 @@ route cannot. A static build needs a real static destination. The proof
 does not execute handlers, follow external URLs or exercise browser
 events. Run the [browser checks](../CONTRIBUTING.md#browser-checks) and test the
 [deployment target](deployment.md#smoke-checks) separately.
+
+## Optional JavaScript policy for generated pages
+
+Set `BuildSiteInput.js_mode` in the trusted Blood runner. New starters use
+`"runtime"`. Existing runners that omit it retain their tier checks and show
+`unclassified` in the build receipt. To opt in, start with a clean output
+directory and run `edda-web verify` and `edda-web build`.
+
+| Ceiling | What the builder accepts |
+| --- | --- |
+| `none` | Tier 0 structured pages |
+| `runtime` | Also the framework runtime selected by the tier |
+| `explicit` | Also one reviewed, self-contained module per interactive page |
+| `unrestricted` | Legacy markup and unpinned integration code, subject to existing tier checks |
+
+A blank `BuildPageInput.js_mode` inherits the site ceiling. A declared page
+may narrow it. Tier 0 automatically narrows to `none` on classified sites.
+A declared site also sets a combined Brotli budget per page through
+`js_budget` (4,096 bytes by default). This counts the selected framework
+runtime plus the generated integration file. Framework limits still apply.
+
+For an explicit integration, set the site ceiling to `"explicit"` and assign
+the following to a Tier 1 or Tier 2 page. Supply the reviewed source and a
+separately stored pin from `edda_build.blake3_content_hash` over its UTF-8
+bytes. Recomputing the expected pin at build time would defeat the check.
+
+```blood
+page.integration = .Some(edda_build.JsIntegration {
+    name: "theme", version: "1", capabilities: ["dom"],
+    source: move source, pin: move reviewed_pin,
+})
+```
+
+Use structured DOM nodes. Constrained pages reject raw HTML (including
+pre-rendered Markdown), custom head links, inline handlers and unsupported
+element or attribute names. Convert these inputs before migration. A clean
+build still contains shared assets that an individual route never loads.
+
+The check covers files generated for static pages. The native runner and
+pinned source must be trusted. Capability names are declarations. Common
+loader tokens are rejected conservatively, including inside comments or
+strings. This check cannot prove arbitrary JavaScript behaviour. Review
+the whole source and isolate untrusted code outside the page. Dynamic
+handlers, post-build changes, delivered headers and code loaded at runtime
+are outside this check. Unrestricted and unclassified routes have no
+complete inventory guarantee. No mode certifies a secret-handling path.

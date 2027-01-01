@@ -10,7 +10,7 @@
 
 Measure the [specified obligations](../../docs/specs/zero-js.md) independently.
 [ADR-001](../../docs/decisions/001-zero-js.md) was accepted on 1 January 2027.
-ZJS-005 and ZJS-008 may proceed in parallel. Neither depends on the other.
+ZJS-005 and ZJS-008 were authorised independently. See the [verification record](../../tests/secret-boundary/obligations.md).
 ZJS-006 and ZJS-007 require separate authorisation.
 
 Before implementation, record the expected outcomes and run the negative
@@ -56,11 +56,11 @@ skipped evidence leaves the corresponding obligation open.
 - **Validation:** `node tests/secret-boundary/buffer.mjs`
 
 ### ZJS-005: Optional JavaScript policy
-- **Status:** Ready
+- **Status:** Complete: 2027-01-01
 - **Dependencies:** ZJS-003, ZJS-004
 - **Intent:** Let developers choose an enforceable JavaScript ceiling independently of size.
 - **Expected Outcome:** ZJ-06 accepts permitted integrations and rejects policy widening or undeclared code.
-- **Validation:** Run the ZJ-06 matrix on generated bundles. Include a passing example per mode and independently reject widening, unexpected scripts, changed hashes and excess bytes. Check Tier 0 and legacy migration separately.
+- **Validation:** `blood test pkg/edda_build -k "JS policy" --engine native --offline`
 
 ### ZJS-006: Bind verification to the release
 - **Status:** Draft
@@ -77,8 +77,9 @@ skipped evidence leaves the corresponding obligation open.
 - **Validation:** Review the HTTPS browser matrix and synthetic telemetry checks against ZJ-08.
 
 ### ZJS-008: Compiler and lifecycle research
-- **Status:** Ready
+- **Status:** Blocked
 - **Dependencies:** ZJS-001
 - **Intent:** Determine whether a private module can be supported without fixture rewriting.
 - **Expected Outcome:** ZJ-09 establishes compiler, authority and failure semantics independently of forms.
-- **Validation:** Compare stock and candidate final binaries for ZJ-09 without export rewriting. Exercise internal creation, normal close, stale and cross-instance handles and forced traps. Record a blocked result if the compiler cannot produce the required ABI. Never infer trap-time erasure.
+- **Validation:** `node tests/secret-boundary/lifecycle.mjs`
+- **Blocker:** Blood 0.0.30 with wasm-ld 23.1.5 still exports memory, allocation, free and trap-pointer functions. Exit 2 is a failed ABI gate. Repeat with a supported private-memory link profile. No binary rewriting or trap-time erasure claim.

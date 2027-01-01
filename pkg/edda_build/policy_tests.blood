@@ -1,0 +1,154 @@
+namespace edda_build
+
+test "JS policy baseline rejects inline event" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_policy_")?
+        defer { tmp.close() ?? () }
+        let site = make_sample_site(false, false)?
+        site.pages[1].doc.body = edda_dom.main_el([edda_dom.attr("id", "pre-write-gate")], [
+            edda_dom.raw_html("<button onclick=\"void 0\">Action</button>"),
+            edda_dom.button_action([], edda_dom.Action.ToggleTheme { storage_key: "t" }, [edda_dom.text("Theme")]),
+        ])
+        let prior = build_site(site, BuildOptions.development(tmp.path()))?
+        assert prior.verification_input.pages[1].html.contains("onclick=")
+        site.js_mode = "runtime"
+        match try build_site(site, BuildOptions.development(tmp.path())) {
+            .Err(.VerificationFailed { violations }) => assert violations[0].kind == "js_policy",
+            _ => assert false,
+        }
+    }
+}
+
+priv fn policy_site(tier2: bool = false) -> BuildSiteInput fails { edda_content.ContentError, edda_router.RouteError } {
+    let site = make_sample_site(tier2, false)?
+    site.pages[1].doc.body = edda_dom.main_el([edda_dom.attr("id", "pre-write-gate")], [
+        edda_dom.button_action([], edda_dom.Action.ToggleTheme { storage_key: "t" }, [edda_dom.text("Theme")]),
+    ])
+    move site
+}
+
+priv fn fixture_script(source: str) -> JsIntegration {
+    JsIntegration {
+        name: "theme", version: "1", capabilities: ["dom"],
+        source: source.clone(), pin: blake3_content_hash(std.bytes.of_str(source)),
+    }
+}
+
+priv fn expect_policy_failure(site: BuildSiteInput, options: BuildOptions)
+    needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock }
+{
+    match try build_site(site, options) {
+        .Err(.VerificationFailed { violations }) => {
+            assert violations[0].kind == "js_policy"
+            assert !violations[0].detail.contains("synthetic-marker")
+        },
+        _ => assert false,
+    }
+}
+
+test "JS policy generated modes and independent budget" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_modes_")?
+        defer { tmp.close() ?? () }
+        let options = BuildOptions.development(tmp.path())
+        let site = policy_site()?
+        let legacy = build_site(site, options)?
+        assert legacy.pages[1].js_mode == "unclassified"
+        site.js_mode = "runtime"
+        let base = build_site(site, options)?
+        assert base.pages[0].js_mode == "none"
+        assert base.pages[1].js_mode == "runtime"
+        assert base.pages[0].js_brotli_bytes == 0u64
+        let source = "document.title = 'sample';"
+        site.pages[1].integration = .Some(fixture_script(source))
+        expect_policy_failure(site, options)
+        site.js_mode = "explicit"
+        let approved = build_site(site, options)?
+        let page = approved.verification_input.pages[1]
+        assert !page.integration_url.is_empty()
+        assert page.html.contains(page.integration_url)
+        assert approved.pages[1].js_brotli_bytes > base.pages[1].js_brotli_bytes
+        assert std.sys.Fs.read_text("${tmp.path()}${page.integration_url}")? == source
+        approved.verification_input.pages[1].integration_url = "/_edda/extra-missing.js"
+        let errors = edda_verify.check_full_build(approved.verification_input, edda_verify.BudgetConfig.default())
+        assert errors[0].kind == "js_integration"
+        site.js_budget = base.pages[1].js_brotli_bytes
+        expect_policy_failure(site, options)
+        site.js_mode = "unrestricted"
+        expect_policy_failure(site, options)
+        site.js_budget = 4096u64
+        let open = build_site(site, options)?
+        assert open.pages[1].js_mode == "unrestricted"
+        site.pages[1].js_mode = "explicit"
+        let narrowed = build_site(site, options)?
+        assert narrowed.pages[1].js_mode == "explicit"
+    }
+}
+
+test "JS policy rejects invalid declarations before emission" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_reject_")?
+        defer { tmp.close() ?? () }
+        let options = BuildOptions.development(tmp.path())
+        let site = policy_site()?
+        site.js_mode = "unknown"
+        expect_policy_failure(site, options)
+        site.js_mode = "none"
+        expect_policy_failure(site, options)
+        site.js_mode = "runtime"
+        site.pages[1].js_mode = "explicit"
+        expect_policy_failure(site, options)
+        site.pages[1].js_mode = "unknown"
+        expect_policy_failure(site, options)
+        site.pages[1].js_mode = ""
+        site.pages[0].js_mode = "runtime"
+        expect_policy_failure(site, options)
+        site.pages[0].js_mode = ""
+        site.js_mode = "explicit"
+        let js = fixture_script("void 0")
+        js.source = "void 1"
+        site.pages[1].integration = .Some(move js)
+        expect_policy_failure(site, options)
+        site.pages[1].integration = .Some(fixture_script("import('synthetic-marker')"))
+        expect_policy_failure(site, options)
+        site.pages[1].integration = .None
+        site.pages[0].doc.body = edda_dom.el("script", [edda_dom.text("synthetic-marker")])
+        expect_policy_failure(site, options)
+        site.pages[0].doc.body = edda_dom.button([edda_dom.attr("onclick", "synthetic-marker")], [])
+        expect_policy_failure(site, options)
+    }
+}
+
+test "JS policy none permits only script-free generated output" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_none_")?
+        defer { tmp.close() ?? () }
+        let site = two_page_site("/", "/help")?
+        site.js_mode = "none"
+        site.js_budget = 0u64
+        let receipt = build_site(site, BuildOptions.static_site(tmp.path()))?
+        assert receipt.pages.len() == 2u64
+        for i in 0..receipt.pages.len() {
+            assert receipt.pages[i].js_mode == "none"
+            assert receipt.pages[i].js_brotli_bytes == 0u64
+            assert !receipt.verification_input.pages[i].html.contains("<script")
+        }
+    }
+}
+
+test "JS policy Tier 2 retains the cohort and charges the integration only to its route" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_policy_islands_")?
+        defer { tmp.close() ?? () }
+        let site = policy_site(true)?
+        site.js_mode = "explicit"
+        site.pages[2].integration = .Some(fixture_script("document.title = 'island';"))
+        site.pages[3].js_mode = "runtime"
+        let receipt = build_site(site, BuildOptions.development(tmp.path()))?
+        assert !receipt.pages[2].cohort_wasm_url.is_empty()
+        assert receipt.pages[2].cohort_wasm_url == receipt.pages[3].cohort_wasm_url
+        assert receipt.pages[2].js_brotli_bytes > receipt.pages[3].js_brotli_bytes
+        assert receipt.verification_input.pages[2].html.contains("/_edda/extra-")
+        assert !receipt.verification_input.pages[3].html.contains("/_edda/extra-")
+    }
+}

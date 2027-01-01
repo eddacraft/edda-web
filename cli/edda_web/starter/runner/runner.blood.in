@@ -3,6 +3,7 @@ namespace __SITE___runner
 
 priv fn bundle() -> edda_build.BuildSiteInput {
     edda_build.BuildSiteInput {
+        js_mode: "runtime",
         route_table: __PACKAGE__.routes(),
         pages: [edda_build.BuildPageInput.new("/", .Tier0, __PACKAGE__.home_document(), .None)],
         content_docs: [],

@@ -668,6 +668,11 @@ pub fn render_node(node: Node) -> str {
 }
 
 pub fn render_document(doc: Document) -> str {
+    render_document_with_module(doc, "")
+}
+
+/// The build orchestrator supplies a measured, locally generated module URL.
+pub fn render_document_with_module(doc: Document, module_url: str) -> str {
     let tier = compute_tier(doc.body)
     let b = html.Buffer.new()
     b.doctype()
@@ -750,6 +755,10 @@ pub fn render_document(doc: Document) -> str {
             let safe_wasm = html.escape_attr(wasm_url)
             b.raw_trusted("<script type=\"module\" src=\"/_edda/island.min.js\" data-edda-wasm=\"${safe_wasm}\"></script>")
         },
+    }
+    if !module_url.is_empty() {
+        let url = html.escape_attr(module_url)
+        b.raw_trusted("<script type=\"module\" src=\"${url}\"></script>")
     }
     b.raw_trusted("</body>")
     b.close("html")
