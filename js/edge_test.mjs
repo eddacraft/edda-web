@@ -144,8 +144,9 @@ function evaluate(worker, env) {
 // changed. Eight bytes forces a flush on every command and final response.
 const configured = shim
   .replace("const INITIAL_OUT_CAP = 16384;", "const INITIAL_OUT_CAP = 8;")
-  .replace("const PUBLIC_ENV_KEYS = [];", 'const PUBLIC_ENV_KEYS = ["EDDA_REGION"];');
+  .replace(/const PUBLIC_ENV_KEYS = \[[^\]]*\];/, 'const PUBLIC_ENV_KEYS = ["EDDA_REGION"];');
 assert.match(configured, /const INITIAL_OUT_CAP = 8;/);
+assert.match(configured, /const PUBLIC_ENV_KEYS = \["EDDA_REGION"\];/);
 const { createEddaWorker: createTinyWorker } = await loadWorker(configured);
 const tiny = createTinyWorker(mod);
 
@@ -184,7 +185,9 @@ const tiny = createTinyWorker(mod);
   const env = { EDDA_REGION: "perth" };
   const global = await createEddaWorker(mod).fetch(request(), env);
   const health = await global.json();
-  assert.equal(health.region, "global");
+  assert.equal(health.region, "perth");
+  const anonymous = await createEddaWorker(mod).fetch(request(), {});
+  assert.equal((await anonymous.json()).region, "global");
   const manifest = JSON.parse(await readFile(new URL("static/_edda/routes.json", dist)));
   const api = JSON.parse(await readFile(new URL("static/_edda/openapi.json", dist)));
   const banner = execFileSync("./target/edda-web", ["--version"], {
