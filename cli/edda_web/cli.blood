@@ -21,6 +21,8 @@ priv fn print_help() needs { std.sys.Stdio } {
     out.push_str("  edda-web build  [--target cloudflare|static] [--out-dir DIR] [--worker-name NAME] [--origin URL]\n")
     out.push_str("  edda-web dev    [--port PORT] [--out-dir DIR]\n")
     out.push_str("  edda-web verify [--out-dir DIR]\n")
+    out.push_str("  edda-web secret-release-report DIR REV RECEIVER_SHA256\n")
+    out.push_str("  edda-web verify-secret-release DIR REV RECEIVER_SHA256 APPROVAL HOST\n")
     out.push_str("  edda-web new    <DIR>\n")
     out.push_str("  edda-web --version\n")
     out.push_str("  edda-web help\n")
@@ -1234,6 +1236,9 @@ pub fn run_args(
     }
     if sub == "verify" {
         return cmd_verify(rest)
+    }
+    if sub == "secret-release-report" || sub == "verify-secret-release" {
+        return cmd_secret_release(rest, sub == "verify-secret-release")
     }
     if sub == "dev" {
         return cmd_dev(rest)

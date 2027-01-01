@@ -80,3 +80,58 @@ with sandbox restrictions and a narrow message contract.
 Report each claim independently as verified, failed or unverified. A required
 claim must block release on failure or missing evidence. Reverify after any
 change to the bundle, route, host configuration or receiver.
+
+## ZJ-07 offline release protocol
+
+The native commands support one closed profile. Its public ID is `sign-in`.
+GET /sign-in serves the exact reviewed `index.html`. POST /submit goes to
+a same-origin native receiver. No page JavaScript is allowed. The only
+other file is `csp.txt`, the exact policy with its final LF. Both files
+must be regular files in a clean, immutable directory.
+
+1. Obtain the full Git revision and the reviewed native receiver binary's
+   SHA-256 from trusted build records. Use lowercase hex. Keep both inputs
+   independent of the candidate being verified.
+2. Before packaging, produce a report from the reviewed directory. Review
+   and retain the exact JSON line in protected storage outside the bundle.
+3. Obtain a separate host inventory from the operator responsible for
+   routing, headers and the receiver. Independently authenticate that
+   record. Never derive it from a candidate report.
+4. After packaging, use a trusted CLI to verify each newly extracted,
+   read-only directory against both records. Reject a failed check or
+   missing evidence before publication. Recheck after any later change.
+
+```sh
+edda-web secret-release-report "$reviewed" "$revision" "$receiver_sha256" > "$approval"
+# At the later verification step, use the preserved approval.
+edda-web verify-secret-release "$unpacked" "$revision" "$receiver_sha256" "$approval" "$host"
+```
+
+The v1 report binds the revision, receiver digest, request, receiver,
+adapter, route ID, JavaScript policy, cache policy and full 256-bit BLAKE3
+digests of both files. The host inventory is exactly the following UTF-8
+lines with LF terminators, including the final line. Replace angle-bracket
+fields with independently established values. Hash the complete policy
+file, including its LF.
+
+```text
+edda-host-v1
+revision=<40 or 64 hex characters>
+GET /sign-in
+POST /submit
+adapter=native
+receiver_sha256=<64 hex characters>
+csp_blake3=<64 hex characters>
+cache=no-store
+```
+
+Exit 0 with `sign-in package_verified` confirms an offline match. Exit 1
+emits the public ID and a fixed reason code. Missing evidence is unverified
+and blocks the gate. Each input file is limited to 4 KiB. The CLI compares
+canonical bytes and never executes the application or receiver.
+
+The CLI relies on the caller to supply authenticated evidence and safe,
+frozen extraction roots. It does not authenticate a signer, observe a
+network, or certify HTTPS, service workers, logging or the deployed host.
+Those checks remain with ZJS-007. The SDK installation test uses synthetic
+host evidence to test both distributions. It provides no deployment approval.

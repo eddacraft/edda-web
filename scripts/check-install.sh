@@ -41,6 +41,10 @@ b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021  notices/blood/
 e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96  notices/blood/UNICODE-LICENSE.txt
 DIGESTS
 python3 -I -B scripts/check-docs.py
+# Verify the unpacked profile in both distributions using the packaged CLI.
+# Synthetic host evidence here qualifies the tool, never a deployed origin.
+python3 -I -B tests/secret-boundary/release_test.py "$sdk/bin/edda-web" "$revision" \
+    "$tmp/source/$name/tests/secret-boundary/site" "$sdk/tests/secret-boundary/site"
 blood pkg fetch --offline
 cd "$tmp/consumer"
 test "$(edda-web --version)" = "edda-web $version"
