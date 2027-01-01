@@ -16,6 +16,8 @@ when there is no manifest.
 | --- | --- |
 | `edda-web help` | Show usage. No arguments, `--help` and `-h` also work. |
 | `edda-web --version` | Print `edda-web v0.2.0-rc.1` for this release candidate. |
+| `edda-web secret-release-report DIR REV RECEIVER_SHA256` | Emit a deterministic review record for the [closed sign-in profile](specs/zero-js.md#zj-07-offline-release-protocol). |
+| `edda-web verify-secret-release DIR REV RECEIVER_SHA256 APPROVAL HOST` | Verify freshly unpacked output against independent approval and host records. Does not run a site adapter. |
 | `edda-web new DIR` | Copy the starter and seven library packages into a new or empty directory, then run `blood pkg lock --offline` automatically. If the cache is cold, run `blood pkg lock` in the new directory. |
 | `edda-web build [--target cloudflare\|static] [--out-dir DIR] [--worker-name NAME] [--origin URL]` | Default to `cloudflare` and `dist`. Write files, check the build and print a receipt. `--origin URL` (or `EDDA_ORIGIN` when `--origin` is omitted) overrides the site's `http(s)://host[:port]` origin across canonical tags, JSON-LD, `sitemap.xml`, `robots.txt`, LLM indexes, `routes.json` and `openapi.json`. See [deployment](deployment.md) for output paths and replacement rules. |
 | `edda-web verify [--out-dir DIR]` | Rebuild in development mode, check the result and explore the navigation graph. Use a temporary directory under `target/` by default. An explicit directory keeps the files directly in `DIR`. |

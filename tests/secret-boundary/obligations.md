@@ -55,3 +55,39 @@ Request a supported Blood link profile with private unshared memory,
 no runtime helper exports and an exact typed function allowlist. Repeat
 the test with the candidate profile and independently inspect memory
 declarations before considering use. Keep ordinary island builds unchanged.
+
+## ZJ-07 — package acceptance criteria (2 January 2027)
+
+Baseline d099838. The existing CLI has no detached release gate. The
+reference is the exact two-file sign-in profile, independently compared
+with the rendered Blood form by the native test. Trust the caller's clean
+staging directory, checked-out revision, reviewed report and a separate
+host inventory. No live deployment is authorised.
+
+| ID | Required result |
+| --- | --- |
+| 07-A | A clean archive round trip preserves a deterministic report with revision, public route, POST receiver identity, JS policy and both full asset digests. |
+| 07-B | Reject changed document or CSP, missing files, extra entries, links and invalid encoding. Recompute after unpacking. |
+| 07-C | Reject a stale revision, stale receiver identity, altered or missing approval and noncanonical report. |
+| 07-D | Reject missing host evidence, mismatched route, method, target, policy, revision, digest or JS adapter. |
+| 07-E | No failure echoes filenames, document content, unexpected arguments or host data. Exit nonzero. Success covers only packaged output. |
+
+### ZJ-07 results
+
+Run `bash tests/secret-boundary/release.sh` from a Git checkout with the
+locked dependencies. The original CLI rejected the report command. The
+new CLI passed the reference round trip with both 40- and 64-character
+revision inputs. The independent fixture pins use full BLAKE3 digests.
+All 36 controls require exit 1, empty stdout and the exact public diagnostic.
+
+| Control group | Cases |
+| --- | ---: |
+| Changed, malformed, oversized or missing files, extra file and symlink | 9 |
+| Stale or invalid external revision and receiver digest | 4 |
+| Every report field, trailing data and missing approval | 13 |
+| Each host field and missing inventory | 9 |
+| Invalid command arity | 1 |
+
+The source and SDK archives are checked again by `scripts/check-install.sh`
+with the packaged binary. The [release protocol](../../docs/specs/zero-js.md#zj-07-offline-release-protocol)
+defines which records a real release must supply separately.

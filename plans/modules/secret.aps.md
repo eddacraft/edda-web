@@ -4,14 +4,14 @@
 | --- | --- | --- |
 | ZJS | @eddacraft | In Progress |
 
-**Last reviewed:** 2027-01-01
+**Last reviewed:** 2027-01-02
 
 ## Purpose
 
 Measure the [specified obligations](../../docs/specs/zero-js.md) independently.
 [ADR-001](../../docs/decisions/001-zero-js.md) was accepted on 1 January 2027.
 ZJS-005 and ZJS-008 were authorised independently. See the [verification record](../../tests/secret-boundary/obligations.md).
-ZJS-006 and ZJS-007 require separate authorisation.
+ZJS-006 authorised 2 January 2027. ZJS-007 requires separate authorisation.
 
 Before implementation, record the expected outcomes and run the negative
 controls against the current baseline. Retain the revision, tool versions,
@@ -63,11 +63,12 @@ skipped evidence leaves the corresponding obligation open.
 - **Validation:** `blood test pkg/edda_build -k "JS policy" --engine native --offline`
 
 ### ZJS-006: Bind verification to the release
-- **Status:** Draft
+- **Status:** Complete: 2027-01-02
 - **Dependencies:** ZJS-002, ZJS-003, ZJS-005
 - **Intent:** Bind the closed profile to packaged output and its declared receiver.
 - **Expected Outcome:** ZJ-07 blocks mismatched assets, policies and missing host evidence.
-- **Validation:** Compare an approved build and repackaged negative fixtures against ZJ-07.
+- **Validation:** `bash tests/secret-boundary/release.sh`
+- **Evidence:** [ZJ-07](../../tests/secret-boundary/obligations.md#zj-07-results) and the mandatory source and SDK installation checks.
 
 ### ZJS-007: Isolated origin trial
 - **Status:** Draft
@@ -77,7 +78,7 @@ skipped evidence leaves the corresponding obligation open.
 - **Validation:** Review the HTTPS browser matrix and synthetic telemetry checks against ZJ-08.
 
 ### ZJS-008: Compiler and lifecycle research
-- **Status:** Blocked
+- **Status:** Blocked: private ABI still exports memory and runtime helpers
 - **Dependencies:** ZJS-001
 - **Intent:** Determine whether a private module can be supported without fixture rewriting.
 - **Expected Outcome:** ZJ-09 establishes compiler, authority and failure semantics independently of forms.

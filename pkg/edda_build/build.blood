@@ -279,6 +279,12 @@ pub fn blake3_hex8(bytes: [u8]) -> str {
     bytes_prefix_hex(digest, 4u64)
 }
 
+/// Full 256-bit release digest. Asset URL prefixes are deliberately shorter.
+pub fn release_digest(bytes: [u8]) -> str {
+    let digest = std.hash.blake3(bytes)
+    bytes_prefix_hex(digest, 32u64)
+}
+
 pub fn blake3_content_hash(bytes: [u8]) -> str {
     let digest = std.hash.blake3(bytes)
     "blake3:${bytes_prefix_hex(digest, 16u64)}"
