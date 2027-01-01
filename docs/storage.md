@@ -100,7 +100,7 @@ command fails, reconcile any completed writes before retrying.
 
 ## Run the isolated example
 
-From the framework root with Blood 0.0.28, Clang, wasm-ld, Brotli and
+From the framework root with Blood 0.0.30, Clang, wasm-ld, Brotli and
 Node 22+ available, run the following commands.
 
 ```sh

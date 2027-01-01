@@ -202,7 +202,7 @@ priv fn variant_names_for_specs(specs: [IslandModuleSpec]) -> Vec<str> {
     move names
 }
 
-/// Generates complete Blood v0.0.28 freestanding `wasm32-unknown` entry source using conventional `IslandModuleSpec`s.
+/// Generates complete Blood v0.0.30 freestanding `wasm32-unknown` entry source using conventional `IslandModuleSpec`s.
 pub fn generate_coalesced_entry_source(pkg_name: str, cohort: IslandCohort) -> str {
     let specs: Vec<IslandModuleSpec> = Vec.with_capacity<IslandModuleSpec>(cohort.module_names.len())
     for i in 0..cohort.module_names.len() {
@@ -211,7 +211,7 @@ pub fn generate_coalesced_entry_source(pkg_name: str, cohort: IslandCohort) -> s
     generate_coalesced_wasm_module(pkg_name, cohort, specs)
 }
 
-/// Generates complete, valid Blood v0.0.28 freestanding `wasm32-unknown` source for a coalesced multi-island cohort.
+/// Generates complete, valid Blood v0.0.30 freestanding `wasm32-unknown` source for a coalesced multi-island cohort.
 pub fn generate_coalesced_wasm_module(
     pkg_name: str,
     cohort: IslandCohort,

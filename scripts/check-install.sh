@@ -32,12 +32,12 @@ test ! -e plans
 test ! -e .aps
 test -s CONTRIBUTING.md
 test -s SECURITY.md
-grep -Fq 'Blood 0.0.28' ACKNOWLEDGEMENTS.md
+grep -Fq 'Blood 0.0.30' ACKNOWLEDGEMENTS.md
 # Apache-2.0 and the unmodified notices from the pinned Blood release.
 sha256sum --check <<'DIGESTS'
 c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4  LICENSE
 b1fe69afe2f6fe0884efc8936dab69bbdf3a319b3828a965ee1304fbd6a60021  notices/blood/LICENSE
-64e61d840d0c7d7ed629eccf392f2845a9e1ab32f03d3ea94bc3eb0575fc179d  notices/blood/THIRD-PARTY-NOTICES.md
+0be1dcd249c70068ec305d9ce9412d53a1934e66acb0cf0da09eec11f6a68f50  notices/blood/THIRD-PARTY-NOTICES.md
 e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96  notices/blood/UNICODE-LICENSE.txt
 DIGESTS
 python3 -I -B scripts/check-docs.py

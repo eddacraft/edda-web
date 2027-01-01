@@ -10,13 +10,13 @@ reports `edda-web v0.2.0-rc.1`. Run `blood pkg fetch` in the SDK and
 unset any stale `EDDA_WEB_ROOT`. Pick the section that matches your source
 tree.
 
-## Upgrade a Blood 0.0.25 or 0.0.26 checkout
+## Upgrade a Blood 0.0.25, 0.0.26 or 0.0.28 checkout
 
-Install Blood 0.0.28 as described in the installation guide. Refresh the
+For the development checkout, install Blood 0.0.30 as described in the installation guide. Refresh the
 CLI, all seven vendored libraries and the framework files under
 `pkg/LICENSE`, `pkg/ACKNOWLEDGEMENTS.md` and `pkg/notices/blood/` together.
 Preserve your own application licence. Update the workspace toolchain to
-`0.0.28`. Add `source: .Blood` to every `Grant` that covers a Blood
+`0.0.30`. Add `source: .Blood` to every `Grant` that covers a Blood
 package. Run `blood pkg lock` and review the resolved dependencies.
 Rebuild static and Worker targets and repeat the browser checks.
 Earlier archives can have the same candidate version. Match the full

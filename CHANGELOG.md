@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Move the development workspace, starter and preview builds to Blood
+  0.0.30. Refresh the CLI and vendored libraries together. The published
+  v0.2.0-rc.1 archives still use Blood 0.0.28.
+
 ## 0.2.0-rc.1 · 2027-01-01
 
 - Qualify the CLI, starter, Worker and WASM islands on Blood 0.0.28.

@@ -12,7 +12,7 @@ each route. The build fails if a page ships more client code than its tier allow
 | --- | --- | ---: | ---: |
 | `/docs` | Read the guide with JavaScript disabled | `0 B` | `0 B` |
 | `/cli` | Switch tabs and copy a command | `981 B` | `0 B` |
-| `/playground` | Simulate an anvil decision and inspect a sample receipt | `3,039 B` | `26,655 B` |
+| `/playground` | Simulate an anvil decision and inspect a sample receipt | `3,039 B` | `24,502 B` |
 
 The playground uses anvil as an example. The simulation runs in your browser and cannot enforce repository policy.
 
@@ -33,7 +33,7 @@ The receipt inspector starts when it comes into view. Both use the same WASM mod
 or run it locally. The hosted showcase uses an isolated Cloudflare account
 with only the `ASSETS` binding. It has no KV store.
 
-[Install Blood 0.0.28, Clang and lld 22, and Brotli](docs/installation.md#prepare-the-toolchain).
+[Install Blood 0.0.30, Clang and lld 22, and Brotli](docs/installation.md#prepare-the-toolchain).
 You can build and run the site without Node.js, npm or a JavaScript bundler.
 
 > `[ WARN ]` Build only trusted projects. The native runner executes with your permissions.

@@ -1,7 +1,12 @@
 # Install edda-web v0.2.0-rc.1
 
-Use a trusted Linux x86-64 machine. CI qualifies Ubuntu 24.04 with Blood
-0.0.28, Clang 22, lld 22 and the Brotli command-line tool. The native CLI
+The published v0.2.0-rc.1 SDK and source downloads use **Blood 0.0.28**.
+For those archives, follow the [tagged installation guide](https://github.com/eddacraft/edda-web/blob/v0.2.0-rc.1/docs/installation.md).
+The instructions below prepare the current development checkout. Match
+the compiler to the workspace pin or the archive’s `BUILD.txt`.
+
+Use a trusted Linux x86-64 machine. The development workflow uses Ubuntu 24.04 with Blood
+0.0.30, Clang 22, lld 22 and the Brotli command-line tool. The native CLI
 needs this toolchain even when you use the binary SDK. A site runner is a
 local program that runs with your permissions.
 
@@ -18,13 +23,13 @@ Keep the whole distribution on disk. Run shell examples in Bash.
 
 ```sh
 set -euo pipefail
-toolchain="$HOME/.local/share/edda-blood-0.0.28"
+toolchain="$HOME/.local/share/edda-blood-0.0.30"
 mkdir -p "$HOME/.local/share"
 mkdir "$toolchain"
 (
   cd "$toolchain"
-  curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o blood.tar.gz
-  echo '6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  blood.tar.gz' | sha256sum --check
+  curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-x86_64.tar.gz -o blood.tar.gz
+  echo '634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab  blood.tar.gz' | sha256sum --check
   tar -xzf blood.tar.gz
 )
 export PATH="$toolchain:$PATH"
@@ -49,6 +54,10 @@ The CLI also recognises `BLOOD_BIN` and `EDDA_BROTLI_BIN`. Keep the
 commands themselves on PATH for the scripts.
 
 ## Choose an archive
+
+The download examples below use the published release and require the
+0.0.28 toolchain. For 0.0.30, [package a local checkout](#package-a-local-checkout)
+or use a CI bundle whose build metadata confirms that compiler.
 
 Download the verified archives, build metadata and checksums from the
 [v0.2.0-rc.1 GitHub prerelease](https://github.com/eddacraft/edda-web/releases/tag/v0.2.0-rc.1).
