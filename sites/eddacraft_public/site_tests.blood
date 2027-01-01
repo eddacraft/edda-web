@@ -124,7 +124,7 @@ test "all 6 tier 0 routes emit zero script tags and render required sections and
     assert home_html.contains("Share a WASM module")
     assert home_html.contains("Serve a Worker route")
     assert home_html.contains("Client runtime")
-    assert home_html.contains("27,541 B")
+    assert home_html.contains("33,008 B")
     let version = edda_content.FRAMEWORK_VERSION
     assert home_html.contains("edda-web v${version}")
     assert home_html.contains("href=\"/docs#control-points\"")
