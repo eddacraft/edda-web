@@ -1,0 +1,40 @@
+# edda-web
+
+| Field | Value |
+| --- | --- |
+| Status | In Progress |
+| Owner | @eddacraft |
+| Created | 2027-01-01 |
+
+## Problem
+
+Route budgets measure download size. Developers also need to know which
+code can see a credential and what a cleanup claim actually covers.
+
+## Success Criteria
+
+- [x] Record four reproducible feasibility outcomes with negative controls.
+- [ ] Verify a declared sensitive route from build through delivery before making a production claim.
+
+## Constraints
+
+Keep APS developer-only. Use APS 0.9.0 and run `aps --strict lint` and
+`aps graph` from the root. Review validation commands before running
+`aps audit ZJS` with the [lab prerequisites](../tests/secret-boundary/README.md).
+No build or runtime dependency on APS. No real credentials in tests.
+
+## Modules
+
+| Module | Purpose | Status | Dependencies |
+| --- | --- | --- | --- |
+| [ZJS](modules/secret.aps.md) | Browser and host secret boundaries | In Progress | — |
+
+## Risks
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| Extending fixture evidence to arbitrary applications | False assurance | Separate acceptance gates for policy, build and deployment |
+
+## Decisions
+
+- [ADR-001](../docs/decisions/001-zero-js.md) accepted on 1 January 2027. ZJS-005 and ZJS-008 are authorised in parallel. ZJS-006 and ZJS-007 remain in Draft.

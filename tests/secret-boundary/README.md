@@ -4,7 +4,7 @@ Use a native Tier 0 form for the next prototype. Keep the WASM work separate.
 The module has no demonstrated path from a password field into private memory
 without exposing the value to a host. The form needs no such transfer.
 
-Run all three probes concurrently from the repository root with
+Run all four probes concurrently from the repository root with
 `bash tests/secret-boundary/run.sh`. Use Blood 0.0.30 with the workspace
 dependencies fetched, wasm-ld, Node, Python 3, the locked test dependencies
 (`npm ci --prefix tests`) and Chrome. Set BLOOD_BIN, BLOOD_WASM_LD or CHROME_BIN
@@ -27,10 +27,10 @@ why the test checks the original address. This covers normal close of one
 allocation. It says nothing about transient copies, trap paths, termination,
 or a host that can replace the module. No private module ships from this test.
 
-## Browser submission — passed on loopback
+## Browser submission — passed on Chromium loopback
 
 The native test compares the served fixture to edda_dom.render_document output
-plus a newline. A fresh Chrome context loads the form from a dedicated loopback
+plus a newline. A fresh Chromium context loads the form from a dedicated loopback
 origin. The external Playwright driver knows the synthetic input. The page
 has no application JavaScript. Chrome submits the native form directly to a
 Python receiver, which checks the origin, encoding and decoded field. The
@@ -58,3 +58,28 @@ The ordinary verify command remains unchanged. Before generalising, bind
 sensitive route declarations to final build output and deployed headers,
 then rerun the negative cases against that integration. This experiment
 does not scan arbitrary sites or certify a deployment.
+
+## JavaScript buffer — limited to owned storage
+
+ZJS-004 ran in Node. A retained view observed 64 zero bytes after success,
+a synchronous exception and promise rejection. An independent copy retained
+all 64 original bytes. Transferring ownership preserved the bytes at the
+destination and the attempted cleanup threw TypeError. Both controls are
+cleared separately in the test. This is not a browser heap measurement or
+a general-purpose secret library.
+
+## Evidence • 1 January 2027
+
+Two concurrent four-lane runs exited 0 on base eb13c8a with this branch's
+runner and buffer test. Blood 0.0.30, Clang 19.1.7, wasm-ld 23.1.5, Node
+24.24.0, Playwright Core 1.66.0 and Chromium 158.0.8127.0 on Linux x86-64.
+All ten locked Blood dependencies verified. No live credentials or deployments.
+
+| APS | Obligation | Observed result |
+| --- | --- | --- |
+| ZJS-001 | ZJ-01, ZJ-02 | 7 stock exports, 2 restricted functions, 0 imports, repeated initial handle across instances. Wipe and no-wipe controls passed. |
+| ZJS-002 | ZJ-03 | 2 GETs and 2 POSTs. Denial 403 and acceptance 200. No application scripts. |
+| ZJS-003 | ZJ-04 | 1 native test executed, 0 skipped. Reference accepted and all 15 mutations rejected. |
+| ZJS-004 | ZJ-05 | 3 exit paths cleared, copy survived and transfer raised cleanup error. |
+
+[Specification and open obligations](../../docs/specs/zero-js.md) · [APS](../../plans/modules/secret.aps.md)
