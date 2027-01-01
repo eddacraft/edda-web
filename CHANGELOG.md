@@ -21,6 +21,24 @@
 - Move the development workspace, starter and preview builds to Blood
   0.0.30. Refresh the CLI and vendored libraries together. The published
   v0.2.0-rc.1 archives still use Blood 0.0.28.
+- `edda-web new` refuses an empty name, `.`, `..` and the current
+  directory, and refuses a non-empty target unless `--force` is passed.
+- The router percent-decodes each path segment once before matching, so
+  encoded literals such as `/docs/architectur%65` hit the same route as
+  the decoded spelling. Encoded separators are rejected.
+- Access signing-key fetches for an unknown `kid` wait 10 seconds before
+  trying again. Access builds require compatibility date 2026-12-22 or
+  later and emit `fetch_redirect_error`.
+- Link verification treats non-`javascript:`/`vbscript:` URI schemes as
+  external and ignores markup the HTML policy drops.
+- `edda-web dev` clears `target/dev-dist/static` before building. KV
+  TTLs below 60 seconds fail locally. Preview cleanup still runs when a
+  PR closes after the author has lost write access.
+- Site budget tests measure the embedded runtime Brotli sizes. CI checks
+  that `js/*.min.js` is derived from the readable sources.
+- Showcase policy packs document the playground rule IDs, bind secrets
+  through Worker secret bindings, and forward `EDDA_REGION` as a public
+  environment key.
 
 ## 0.2.0-rc.1 · 2027-01-01
 

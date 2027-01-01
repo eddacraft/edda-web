@@ -450,7 +450,11 @@ pub fn render_wrangler_toml_with_access(worker_name: str, compat_date: str, dire
     let date_lit = std.json.encode(compat_date)
     let out = "name = ${name_lit}\n"
     out.push("main = ${main_lit}\n")
-    out.push("compatibility_date = ${date_lit}\n\n")
+    out.push("compatibility_date = ${date_lit}\n")
+    if access {
+        out.push("compatibility_flags = [\"fetch_redirect_error\"]\n")
+    }
+    out.push("\n")
     out.push("[assets]\n")
     out.push("directory = ${assets_lit}\n")
     out.push("binding = \"ASSETS\"\n")

@@ -67,6 +67,11 @@ test "in-memory EdgeKv loopback works without sockets" {
         assert EdgeKv.delete("policy:root")
         assert EdgeKv.get("policy:root") == .None
         assert !EdgeKv.delete("policy:root")
+        EdgeKv.put("policy:forever", "keep", 0u64)?
+        match try EdgeKv.put("policy:short", "nope", 59u64) {
+            .Err(err) => assert err.detail.contains("60"),
+            .Ok(_) => assert false,
+        }
     }
 }
 

@@ -75,6 +75,30 @@ test "edda-web new scaffolds a zero-capability starter project in TempDir" {
 
         // Missing DIR argument exits 1
         assert run_args(["new"]) == 1u8
+        assert run_args(["new", ""]) == 1u8
+        assert run_args(["new", "."]) == 1u8
+        assert run_args(["new", ".."]) == 1u8
+        assert run_args(["new", "   "]) == 1u8
+
+        let occupied = std.path.join(tmp.path(), "occupied")
+        std.sys.Fs.make_dir_all(occupied)?
+        std.sys.write_text(std.path.join(occupied, "keep.txt"), "stay")?
+        assert run_args(["new", occupied.clone()]) == 1u8
+        assert std.sys.Fs.read_text(std.path.join(occupied, "keep.txt"))? == "stay"
+        assert run_args(["new", occupied.clone(), "--force"]) == 0u8
+        assert std.sys.Fs.exists(std.path.join(occupied, "edda.toml"))?
+    }
+}
+
+test "dev output directory is replaced so stale files cannot shadow routes" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_cli_dev_reset_")?
+        defer tmp.close_quiet()
+        let static_dir = std.path.join(tmp.path(), "static")
+        std.sys.Fs.make_dir_all(static_dir)?
+        std.sys.write_text(std.path.join(static_dir, "stale-page.txt"), "old")?
+        assert reset_output_dir(static_dir)
+        assert !(std.sys.Fs.exists(std.path.join(static_dir, "stale-page.txt")) ?? true)
     }
 }
 
@@ -103,6 +127,8 @@ test "edda-web build and verify commands succeed in TempDir" {
         assert run_args(["build", "--target=cloudflare", "--out-dir", cf_out.clone(), "--worker-name", "eddacraft-test"]) == 0u8
         assert std.sys.Fs.exists(std.path.join(cf_out, "edda_app.wasm"))?
         assert std.sys.Fs.exists(std.path.join(cf_out, "worker.mjs"))?
+        let worker_mjs = std.sys.Fs.read_text(std.path.join(cf_out, "worker.mjs"))?
+        assert worker_mjs.contains("\"EDDA_REGION\"")
         assert std.sys.Fs.exists(std.path.join(tmp.path(), "wrangler.toml"))?
         let worker_home = std.sys.Fs.read_text(std.path.join(cf_out, "static/index.html"))?
         assert worker_home.contains("Workers show live status. Static builds explain where to find it.")

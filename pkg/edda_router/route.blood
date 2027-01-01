@@ -272,7 +272,7 @@ priv fn match_pattern_against(
                     }
                     params.push(RouteParam {
                         name: pname.clone(),
-                        value: percent_decode(req_segs[i]),
+                        value: req_segs[i].clone(),
                     })
                 },
                 .Wildcard(_) => return .None,
@@ -284,7 +284,7 @@ priv fn match_pattern_against(
             if req_segs[j].is_empty() {
                 return .None
             }
-            tail_parts.push(percent_decode(req_segs[j]))
+            tail_parts.push(req_segs[j].clone())
         }
         params.push(RouteParam {
             name: wname.clone(),
@@ -314,7 +314,7 @@ priv fn match_pattern_against(
                 has_param = true
                 params.push(RouteParam {
                     name: pname.clone(),
-                    value: percent_decode(req_segs[i]),
+                    value: req_segs[i].clone(),
                 })
             },
             .Wildcard(_) => return .None,
@@ -339,7 +339,8 @@ priv fn split_normalized_request_path(raw_path: str) -> Option<Vec<str>> {
         let slash_idx = path_only.find_from("/", start) catch { NotFound { .. } => end }
         let limit = if slash_idx > end { end } else { slash_idx }
         let seg = path_only[start..limit].clone()
-        segs.push(move seg)
+        let .Some(decoded) = decode_path_segment(seg) else { return .None }
+        segs.push(move decoded)
         if limit == end {
             break
         }

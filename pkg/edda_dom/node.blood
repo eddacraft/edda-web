@@ -220,6 +220,44 @@ pub fn collect_links_and_ids(doc: Document) -> (Vec<str>, Vec<str>) {
     (move links, move ids)
 }
 
+priv fn starts_with_icase(s: str, prefix: str) -> bool {
+    if s.len() < prefix.len() {
+        return false
+    }
+    for i in 0..prefix.len() {
+        if ascii_lower_byte(s.byte(i)) != ascii_lower_byte(prefix.byte(i)) {
+            return false
+        }
+    }
+    true
+}
+
+priv fn attr_is_unsafe_scheme(val: str) -> bool {
+    starts_with_icase(val, "javascript:") || starts_with_icase(val, "vbscript:")
+}
+
+priv fn elem_is_rendered(tag: str, attrs: [Attr], actions: [Action]) -> bool {
+    if is_void_tag(tag) {
+        let tmp = html.Buffer.new()
+        tmp.void_element_with(tag, { mut t => write_elem_head(mut t, attrs, actions) })
+        return !tmp.to_str().is_empty()
+    }
+    render_open_tag(tag, attrs, actions).is_some()
+}
+
+priv fn attr_is_rendered(tag: str, key: str, val: str) -> bool {
+    let probe: [Attr] = [attr(key, val)]
+    if is_void_tag(tag) {
+        let tmp = html.Buffer.new()
+        tmp.void_element_with(tag, { mut t => write_tag_attr(mut t, key, val) })
+        return tmp.to_str().contains("=")
+    }
+    if render_open_tag(tag, probe, []) is .Some(open) {
+        return open.contains("=")
+    }
+    false
+}
+
 priv fn collect_node_links_and_ids(node: Node, mut links: Vec<str>, mut ids: Vec<str>) {
     match node {
         .Text(_) => {},
@@ -232,13 +270,20 @@ priv fn collect_node_links_and_ids(node: Node, mut links: Vec<str>, mut ids: Vec
                 collect_node_links_and_ids(children[i], mut links, mut ids)
             }
         },
-        .Elem { attrs, children, .. } => {
+        .Elem { tag, attrs, actions, children } => {
+            if !elem_is_rendered(tag, attrs, actions) {
+                return
+            }
             for i in 0..attrs.len() {
                 if (eq_ascii_icase(attrs[i].key, "href") || eq_ascii_icase(attrs[i].key, "src")) && !attrs[i].val.is_empty() {
-                    links.push(attrs[i].val.clone())
+                    if attr_is_unsafe_scheme(attrs[i].val) || attr_is_rendered(tag, attrs[i].key, attrs[i].val) {
+                        links.push(attrs[i].val.clone())
+                    }
                 }
                 if eq_ascii_icase(attrs[i].key, "id") && !attrs[i].val.is_empty() {
-                    ids.push(attrs[i].val.clone())
+                    if attr_is_rendered(tag, attrs[i].key, attrs[i].val) {
+                        ids.push(attrs[i].val.clone())
+                    }
                 }
             }
             for i in 0..children.len() {

@@ -91,7 +91,7 @@ Empty capability lists restrict ambient host operations. The runner, browser and
 pub fn policy_packs_markdown() -> str {
     r##"+++
 title = "Deterministic Policy Packs & Guardrails"
-description = "Enforce deterministic pre-write guardrails across AI coding agents: crypto signoff, secret detection, import boundaries, and reasoning checks."
+description = "Enforce deterministic pre-write guardrails across AI coding agents: crypto signoff, secret detection, capability boundaries, and clean writes."
 path = "/docs/policy-packs"
 date = "2026-12-28"
 section = "policy-packs"
@@ -101,14 +101,14 @@ tags = ["policy-packs", "crypto-signoff", "secret-detection", "boundaries"]
 
 # Deterministic Policy Packs
 
-The anvil example uses sample rules to demonstrate state updates in an edda-web island. It makes no changes to a repository and cannot enforce a real policy.
+The anvil example uses sample rules to demonstrate state updates in an edda-web island. It makes no changes to a repository and cannot enforce a real policy. The identifiers below are the rule IDs the [playground](/playground) emits.
 
 | Pack Rule ID | Enforcement Target | Default Verdict | Safe Default |
 | --- | --- | --- | --- |
 | `crypto-human-signoff` | `auth/`, `crypto/`, JWT verification, TLS config | `BLOCK` | `do-not-write` |
 | `secret-detection` | Credential literals, cloud tokens, private key material | `BLOCK` | `do-not-write` |
-| `import-boundaries` | Cross-layer package imports and capability escalations | `BLOCK` | `do-not-write` |
-| `appeal-to-authority` | Unverified bypass claims in proposed diffs or commit rationales | `WARN` / `BLOCK` | `do-not-write` |
+| `zero-cap-boundary` | Ambient host capabilities and cross-layer imports in `caps: []` packages | `BLOCK` | `do-not-write` |
+| `clean-prewrite` | Proposed writes that pass the active packs | `ALLOW` | `write` |
 
 Try sample decisions in the [anvil Policy Playground](/playground).
 
@@ -130,25 +130,29 @@ pub fn verify_jwt(tok: str) -> bool {
 
 - Detects cloud access identifiers, bearer tokens, signing keys, and inline credential assignments.
 - Distinguishes unchanged legacy lines on existing files from newly introduced lines so unrelated bugfixes are not deadlocked.
-- Directs agents to bind runtime secrets through typed `edda_edge.EdgeEnv` variables instead of source literals.
+- Directs agents to bind runtime secrets through Worker secret bindings, not source literals and not public `EdgeEnv` values.
 
 ```blood
-// Clean pattern: read configuration via typed EdgeEnv service layer
+// Clean pattern: public configuration through typed EdgeEnv
 pub fn read_region() -> str needs { edda_edge.EdgeEnv } {
     edda_edge.EdgeEnv.var("EDDA_REGION") ?? "global"
 }
 ```
 
-## import-boundaries
+Secrets stay in the Worker's secret bindings. `EdgeEnv` is only for public strings such as a region label.
 
-`import-boundaries` pairs with `anvil_query_boundary` and Blood's `caps: []` manifest declarations to keep architectural layers acyclic and capability-clean:
+## zero-cap-boundary
 
-- **UI & Content Packages (`edda_dom`, `edda_content`, `sites/*`)** — forbidden from importing build-orchestration internals or requesting `std.sys.Fs` / `std.sys.Net`.
-- **Edge Handlers (`edda_edge`)** — interact with storage and environment strictly through `needs { EdgeKv, EdgeEnv }` effect rows, enabling zero-socket deterministic loopback tests.
+`zero-cap-boundary` pairs with Blood's `caps: []` manifest declarations to keep packages free of ambient host I/O:
 
-## appeal-to-authority
+- **UI and content packages (`edda_dom`, `edda_content`, `sites/*`)**: forbidden from importing build-orchestration internals or requesting `std.sys.Fs` / `std.sys.Net`.
+- **Edge handlers (`edda_edge`)**: interact with storage and environment through `needs { EdgeKv, EdgeEnv }` effect rows, so loopback tests can stay zero-socket.
 
-Autonomous agents occasionally rationalize risky edits by inserting comments claiming pre-approval or emergency exemptions without verifiable receipts. The `appeal-to-authority` check scans added lines and patch rationales for unsubstantiated authority claims, ensuring only cryptographic or daemon-recorded steward approvals can satisfy protected pack gates. See [anvil Architecture](/docs/architecture#pre-write-validation-gate) for the full validation lifecycle.
+The playground flags snippets that mention `std.sys.Fs`, `std.sys.Net`, `std.sys.Process`, `std.os.Libc` or `internal/db`.
+
+## clean-prewrite
+
+When a proposed write has a path, no secret literals, no capability leaks and no protected auth/crypto edits, the playground records `clean-prewrite` with `ALLOW`. An empty path returns the same rule as a warning so the sample can still attribute a verdict. See [anvil Architecture](/docs/architecture#pre-write-validation-gate) for the full validation lifecycle.
 "##
 }
 

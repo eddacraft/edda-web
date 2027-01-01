@@ -164,8 +164,8 @@ test "all 6 tier 0 routes emit zero script tags and render required sections and
     let packs_html = edda_dom.render_document(packs.doc)
     assert packs_html.contains("crypto-human-signoff")
     assert packs_html.contains("secret-detection")
-    assert packs_html.contains("import-boundaries")
-    assert packs_html.contains("appeal-to-authority")
+    assert packs_html.contains("zero-cap-boundary")
+    assert packs_html.contains("clean-prewrite")
 
     // 5. `/docs/edda-web`
     let .Some(edda_guide) = find_static_page(bundle, "/docs/edda-web") else {
@@ -454,8 +454,8 @@ test "check_site, internal link and anchor graph, unique ids, and machine surfac
     let island_js = edda_dom.tier2_island_min_js()
 
     let assets: Vec<edda_verify.VerifiedAsset> = [
-        edda_verify.VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: dom_js.len(), brotli_bytes: 717u64 },
-        edda_verify.VerifiedAsset { url: "/_edda/island.min.js", raw_bytes: island_js.len(), brotli_bytes: 2253u64 },
+        edda_verify.VerifiedAsset { url: "/_edda/dom.min.js", raw_bytes: dom_js.len(), brotli_bytes: edda_dom.TIER1_DOM_MIN_BROTLI },
+        edda_verify.VerifiedAsset { url: "/_edda/island.min.js", raw_bytes: island_js.len(), brotli_bytes: edda_dom.TIER2_ISLAND_MIN_BROTLI },
         edda_verify.VerifiedAsset { url: cohort_wasm, raw_bytes: 24000u64, brotli_bytes: 9500u64 },
         edda_verify.VerifiedAsset { url: "/llms.txt", raw_bytes: llms_txt.len(), brotli_bytes: 400u64 },
         edda_verify.VerifiedAsset { url: "/llms-full.txt", raw_bytes: llms_full_txt.len(), brotli_bytes: 1800u64 },

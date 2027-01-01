@@ -82,6 +82,7 @@ pub struct BuildSiteInput {
     pub island_wasm_entry: str
     pub edge_wasm_entry: str
     pub access_paths: Vec<str> = []
+    pub public_env_keys: Vec<str> = []
 }
 
 @derive(Eq, Show, std.Json)
@@ -925,6 +926,11 @@ pub fn build_site(
             fail .AccessPolicy { detail: "invalid Access path '${path}', expected / or literal /path/segments" }
         }
     }
+    if protected && !edda_edge.access_compat_date_ok(options.compat_date) {
+        fail .AccessPolicy {
+            detail: "Access requires compatibility_date ${edda_edge.ACCESS_MIN_COMPAT_DATE} or later for fetch redirect: error",
+        }
+    }
     let norm_out = std.path.normalize(options.out_dir)
     let static_dir = match options.target {
         .Cloudflare => must_join(norm_out, "static", norm_out)?,
@@ -1304,7 +1310,9 @@ pub fn build_site(
         edge_wasm_raw = edge_measured.raw_bytes
         edge_wasm_br = edge_measured.brotli_bytes
 
-        let worker = edda_edge.WorkerConfig.new("./edda_app.wasm").with_access_paths(site.access_paths)
+        let worker = edda_edge.WorkerConfig.new("./edda_app.wasm")
+            .with_access_paths(site.access_paths)
+            .with_public_env_keys(site.public_env_keys)
         write_text_checked(worker_mjs_path, edda_edge.render_worker_mjs_with(worker))?
 
         write_text_checked(

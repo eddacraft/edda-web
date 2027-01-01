@@ -19,7 +19,10 @@ Site code declares its read keys when creating an `edda_edge.KvRequest`.
 The generated Worker resumes that request handle for each read and
 staged write, then closes the handle. Writes run in order: a later
 failure can leave earlier writes in place, and concurrent counter
-updates have no atomicity guarantee.
+updates have no atomicity guarantee. A `put` TTL of `0` means no expiry.
+Any other TTL must be at least 60 seconds, matching Cloudflare KV's
+minimum `expirationTtl`. Values from 1 to 59 fail in local memory layers
+and on the Worker instead of succeeding only until deploy.
 
 Run `node js/edge_test.mjs` from the framework root after a Cloudflare
 build to exercise the generated Worker locally with a KV double.

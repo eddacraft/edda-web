@@ -74,8 +74,16 @@ in `Cf-Access-Jwt-Assertion` with Web Crypto. It uses the configured team's
 [signing keys](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/),
 matches `kid`, and checks RS256, issuer, audience, expiry, issue time,
 not-before when present, and a nonempty subject. Public keys are cached
-in the isolate for up to 60 seconds. An unknown key ID triggers a refresh.
-Protected responses are marked private and are not stored.
+in the isolate for up to 60 seconds. An unknown key ID triggers at most one
+refresh every 10 seconds, then is rejected until the next refresh window so
+clients cannot drive a certs fetch on every request. Protected responses
+are marked private and are not stored.
+
+The certs fetch uses `redirect: "error"`. Cloudflare enables that mode by
+default only for [compatibility dates on or after 2026-12-22](https://developers.cloudflare.com/changelog/post/2026-11-28-fetch-redirect-error/).
+The generated `wrangler.toml` uses `2026-12-28` and, when Access is on,
+emits `compatibility_flags = ["fetch_redirect_error"]`. A build with
+`access_paths` fails if `compat_date` is earlier than 2026-12-22.
 
 ## Check a deployment
 

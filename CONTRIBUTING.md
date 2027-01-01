@@ -35,11 +35,12 @@ It exercises installation in a fresh directory and checks vendored notices.
 
 From the framework root after a Cloudflare build, use Node 24, npm and
 Chrome with its sandbox enabled. Set `CHROME_BIN` when Chrome lives outside
-`/usr/bin/google-chrome`. The two pinned npm dependencies are test-only.
+`/usr/bin/google-chrome`. The three pinned npm dependencies are test-only.
 
 ```sh
 npm ci --prefix tests --ignore-scripts --no-audit --no-fund
 node js/dom_test.mjs
+node js/check_minjs.mjs
 node tests/browser.mjs
 bash tests/external_workspace.sh --browser
 ```

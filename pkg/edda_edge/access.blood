@@ -1,6 +1,29 @@
 /// Access policies are literal, absolute, segment-aligned paths.
 namespace edda_edge
 
+/// `redirect: "error"` on the Access certs fetch needs this compatibility
+/// date or the `fetch_redirect_error` flag. See Cloudflare's 2026-11-28 note.
+pub const ACCESS_MIN_COMPAT_DATE: str = "2026-12-22"
+
+pub fn access_compat_date_ok(date: str) -> bool {
+    if date.len() != 10u64 {
+        return false
+    }
+    if date.byte(4) != '-' || date.byte(7) != '-' {
+        return false
+    }
+    for i in 0u64..10u64 {
+        if i == 4u64 || i == 7u64 {
+            continue
+        }
+        let b = date.byte(i)
+        if b < '0' || b > '9' {
+            return false
+        }
+    }
+    date >= ACCESS_MIN_COMPAT_DATE
+}
+
 pub fn valid_access_path(path: str) -> bool {
     if path == "/" {
         return true
@@ -41,9 +64,12 @@ function jwtBytes(segment) {
 async function accessKey(issuer, kid) {
   const select = keys => keys.find(k => k.kid === kid && k.kty === "RSA" &&
     (!k.use || k.use === "sig") && (!k.alg || k.alg === "RS256"));
-  if (signingKeys?.issuer === issuer && signingKeys.expires > Date.now()) {
+  const now = Date.now();
+  if (signingKeys?.issuer === issuer && signingKeys.expires > now) {
     const previous = select(signingKeys.keys);
     if (previous) return previous;
+    // Unknown kid: wait before hitting the certs endpoint again.
+    if (signingKeys.refreshAfter > now) return undefined;
   }
   // A new kid can appear during rotation before cached keys expire.
   const response = await fetch(issuer + "/cdn-cgi/access/certs", {
@@ -53,7 +79,7 @@ async function accessKey(issuer, kid) {
   const { keys } = await response.json();
   if (!Array.isArray(keys) || !keys.length || keys.length > 16) throw new Error("invalid key set");
   const selected = select(keys);
-  signingKeys = { issuer, keys, expires: Date.now() + 60000 };
+  signingKeys = { issuer, keys, expires: now + 60000, refreshAfter: now + 10000 };
   return selected;
 }
 

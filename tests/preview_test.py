@@ -134,6 +134,13 @@ class Eligibility(unittest.TestCase):
         with self.assertRaisesRegex(preview.Skip, "local"):
             preview.eligible(event, self.api.__getitem__)
 
+    def test_closed_event_cleans_up_after_author_loses_write_access(self):
+        event = {"repository": REPO, "pull_request": self.pr, "action": "closed"}
+        self.pr["state"] = "closed"
+        self.pr["author_association"] = "NONE"
+        self.api["/collaborators/author/permission"] = {"permission": "read"}
+        self.assertEqual(preview.eligible(event, self.api.__getitem__), (42, None))
+
     def dispatch(self, directory, mode, settings):
         root = Path(directory)
         (root / "event").write_text(json.dumps(self.event))
