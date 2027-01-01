@@ -50,6 +50,8 @@ pub fn BuildOptions.with_origin(move options: BuildOptions, origin: str) -> Buil
 }
 
 pub struct BuildPageInput {
+    pub js_mode: str = ""
+    pub integration: Option<JsIntegration> = .None
     pub route: str
     pub expected_tier: edda_dom.Tier
     pub doc: edda_dom.Document
@@ -71,6 +73,8 @@ pub fn BuildPageInput.new(
 }
 
 pub struct BuildSiteInput {
+    pub js_mode: str = ""
+    pub js_budget: u64 = 4096u64
     pub route_table: edda_router.RouteTable
     pub pages: Vec<BuildPageInput>
     pub content_docs: Vec<edda_content.ContentDoc>
@@ -92,6 +96,7 @@ pub struct AssetMeasurement {
 
 @derive(Eq, Show, std.Json)
 pub struct PageBuildSummary {
+    pub js_mode: str = "unclassified"
     pub route: str
     pub tier: edda_dom.Tier
     pub html_file: str
@@ -854,6 +859,21 @@ pub fn build_site(
         wrangler_toml_path = framework_path(mut reserved, wrangler_dir, "wrangler.toml")
     }
 
+    if !site.js_mode.is_empty() && policy_rank(site.js_mode) > 3u64 {
+        fail policy_error("/", "unknown site mode")
+    }
+    let modes: Vec<str> = []
+    let integrations: Vec<Option<AssetTarget>> = []
+    for i in 0..site.pages.len() {
+        modes.push(resolve_js(site.js_mode, site.pages[i])?)
+        if site.pages[i].integration is .Some(js) {
+            let digest = std.hash.blake3(std.bytes.of_str(js.source))
+            let id = bytes_prefix_hex(digest, 16u64)
+            integrations.push(.Some(framework_asset(mut reserved, static_dir, "/_edda/extra-${i}-${id}.js")))
+        } else {
+            integrations.push(.None)
+        }
+    }
     let outputs = plan_page_outputs(site.pages, static_dir, reserved)?
     let brotli_bin = discover_brotli_bin() ?? fail .MissingTool {
         tool: "brotli",
@@ -975,7 +995,15 @@ pub fn build_site(
 
         // Render HTML5 document
         let (links, ids) = edda_dom.collect_links_and_ids(doc)
-        let rendered_html = edda_dom.render_document(doc)
+        let extra_url = ""
+        let extra_bytes = 0u64
+        if integrations[i] is .Some(target) && page.integration is .Some(js) {
+            let measured = write_and_measure_text(brotli_bin, target, js.source)?
+            extra_url = target.url.clone()
+            extra_bytes = measured.brotli_bytes
+            assets.push(move measured)
+        }
+        let rendered_html = edda_dom.render_document_with_module(doc, extra_url)
         let html_measured = write_and_measure_text(brotli_bin, output.html, rendered_html)?
 
         if page.content_doc is .Some(cdoc) {
@@ -991,6 +1019,10 @@ pub fn build_site(
             .Tier0 => 0u64,
             .Tier1 => dom_js_brotli,
             .Tier2 => island_js_brotli,
+        }
+        page_js_br += extra_bytes
+        if !site.js_mode.is_empty() && page_js_br > site.js_budget {
+            fail policy_error(page.route, "combined script budget exceeded")
         }
         let page_wasm_br = if actual_tier == .Tier2 && !doc.cohort_wasm_url.is_empty() {
             lookup_asset_brotli(assets, doc.cohort_wasm_url)
@@ -1015,6 +1047,7 @@ pub fn build_site(
         })
 
         page_summaries.push(PageBuildSummary {
+            js_mode: modes[i].clone(),
             route: page.route.clone(),
             tier: actual_tier,
             html_file: output.html_file.clone(),
@@ -1030,6 +1063,7 @@ pub fn build_site(
         })
 
         verified_pages.push(edda_verify.VerifiedPage {
+            integration_url: move extra_url,
             route: page.route.clone(),
             expected_tier: page.expected_tier,
             actual_tier,

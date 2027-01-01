@@ -83,3 +83,7 @@ All ten locked Blood dependencies verified. No live credentials or deployments.
 | ZJS-004 | ZJ-05 | 3 exit paths cleared, copy survived and transfer raised cleanup error. |
 
 [Specification and open obligations](../../docs/specs/zero-js.md) · [APS](https://github.com/eddacraft/edda-web/blob/main/plans/modules/secret.aps.md)
+
+[Follow-up obligations and results](obligations.md) cover the JavaScript
+policy and the separate compiler experiment. The four-lane runner above
+does not include the blocked compiler gate.

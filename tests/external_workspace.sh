@@ -66,6 +66,15 @@ pub fn guide() -> edda_dom.Document {
 }
 BLOOD
 sed -i 's|.home_document(), .None)],|.home_document(), .None),\n            edda_build.BuildPageInput.new("/docs/start", .Tier0, northern_demo.guide(), .None),\n            edda_build.BuildPageInput.new("/docs/next", .Tier0, northern_demo.home_document(), .None)],|' runner/runner.blood
+# Raw fragments have unknown execution semantics. Check the new starter before
+# continuing the existing raw-link compatibility cases with a legacy runner.
+grep -Fq 'js_mode: "runtime"' runner/runner.blood
+if "$cli" build --target static --out-dir directory-site >"$tmp/policy-error" 2>&1; then
+    echo "Expected the constrained starter to reject raw HTML" >&2
+    exit 1
+fi
+grep -Fq 'js_policy' "$tmp/policy-error"
+sed -i '/js_mode: "runtime"/d' runner/runner.blood
 "$cli" build --target static --out-dir directory-site
 grep -Fq 'href="/docs/next?lang=en#top"' directory-site/docs/start/index.html
 

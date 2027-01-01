@@ -20,6 +20,7 @@ pub fn BudgetConfig.default() -> BudgetConfig {
 
 @derive(Eq, Show, std.Json)
 pub struct VerifiedPage {
+    pub integration_url: str = ""
     pub route: str
     pub expected_tier: edda_dom.Tier
     pub actual_tier: edda_dom.Tier
@@ -293,6 +294,12 @@ priv fn check_single_page(
     }
 
     let script_count = count_script_open_tags(p.html)
+    let extra = !p.integration_url.is_empty()
+    if extra && (p.expected_tier == .Tier0 || !p.integration_url.starts_with("/_edda/extra-")
+        || !has_asset_path(assets, p.integration_url)
+        || !p.html.ends_with("<script type=\"module\" src=\"${p.integration_url}\"></script></body></html>")) {
+        violations.push(Violation { kind: "js_integration", route: p.route.clone(), detail: "missing integration asset or tag" })
+    }
     match p.expected_tier {
         .Tier0 => {
             if script_count > 0u64 || contains_slice_icase(p.html, 0u64, p.html.len(), "<script") {
@@ -308,11 +315,11 @@ priv fn check_single_page(
             let refs_wasm = !p.cohort_wasm_url.is_empty()
                 || html_tags_reference_wasm(p.html)
                 || links_reference_wasm(p.internal_links)
-            if !has_dom_js || script_count != 1u64 || refs_wasm {
+            if !has_dom_js || script_count != (if extra { 2u64 } else { 1u64 }) || refs_wasm {
                 violations.push(Violation {
                     kind: "tier1_runtime_violation",
                     route: p.route.clone(),
-                    detail: "Tier 1 route requires exactly 1 <script> loading /_edda/dom.min.js and zero .wasm references",
+                    detail: "Tier 1 route requires the declared script count including /_edda/dom.min.js and zero .wasm references",
                 })
             }
         },

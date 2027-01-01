@@ -1,0 +1,109 @@
+/// Build-time policy for generated static documents. No runtime sandbox.
+namespace edda_build
+
+pub struct JsIntegration {
+    pub name: str
+    pub version: str
+    pub capabilities: Vec<str>
+    pub source: str
+    pub pin: str
+}
+
+priv fn policy_rank(mode: str) -> u64 {
+    match mode {
+        "none" => 0u64,
+        "runtime" => 1u64,
+        "explicit" => 2u64,
+        "unrestricted" => 3u64,
+        _ => 4u64,
+    }
+}
+
+priv fn policy_error(route: str, detail: str) -> BuildError {
+    .VerificationFailed { violations: [edda_verify.Violation {
+        kind: "js_policy", route: route.clone(), detail: detail.clone(),
+    }] }
+}
+
+// Constrained pages use only structured nodes. Never infer safety by parsing raw HTML.
+priv fn plain_name(s: str) -> bool {
+    if s.is_empty() { return false }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_') { return false }
+    }
+    true
+}
+
+priv fn check_attrs(attrs: [edda_dom.Attr]) -> bool {
+    for i in 0..attrs.len() {
+        let k = attrs[i].key
+        if !plain_name(k) || k.starts_with("on") || k == "srcdoc" || k == "is" { return false }
+        if k == "href" || k == "src" || k == "action" || k == "formaction" {
+            let v = attrs[i].val
+            if v.contains(":") && !v.starts_with("https://") && !v.starts_with("http://") && !v.starts_with("mailto:") {
+                return false
+            }
+        }
+    }
+    true
+}
+
+priv fn structured(node: edda_dom.Node) -> bool {
+    match node {
+        .Text(_) => true,
+        .RawHtml(_) => false,
+        .IslandMount { ssr_fallback, .. } => structured(ssr_fallback.view()),
+        .Fragment(children) => structured_children(children),
+        .Elem { tag, attrs, children, .. } => {
+            let blocked: Vec<str> = ["script", "iframe", "frame", "object", "embed", "base", "meta", "link", "style", "svg", "math", "noscript"]
+            plain_name(tag) && !blocked.contains(tag) && check_attrs(attrs) && structured_children(children)
+        },
+    }
+}
+
+priv fn structured_children(children: [edda_dom.Node]) -> bool {
+    for i in 0..children.len() {
+        if !structured(children[i]) { return false }
+    }
+    true
+}
+
+priv fn resolve_js(site_mode: str, page: BuildPageInput) -> str fails { BuildError } {
+    let tier0 = page.expected_tier == .Tier0
+    let mode = if !page.js_mode.is_empty() { page.js_mode.clone() }
+        else if tier0 && !site_mode.is_empty() { "none" }
+        else { site_mode.clone() }
+    if mode.is_empty() && page.integration is .None { return "unclassified" }
+    if policy_rank(mode) > 3u64 || policy_rank(mode) > policy_rank(site_mode) || site_mode.is_empty() {
+        fail policy_error(page.route, "invalid or wider route mode")
+    }
+    if tier0 != (mode == "none") {
+        fail policy_error(page.route, "none requires Tier 0 and Tier 0 requires none")
+    }
+    let doc = page.doc
+    if mode != "unrestricted" && (!structured(doc.body) || !check_attrs(doc.body_attrs)
+        || doc.inline_css.contains("<") || !doc.head_links.is_empty()) {
+        fail policy_error(page.route, "constrained pages require structured markup")
+    }
+    if page.integration is .Some(js) {
+        if policy_rank(mode) < 2u64 || js.source.is_empty() {
+            fail policy_error(page.route, "integration not permitted")
+        }
+        if mode == "explicit" {
+            if js.name.is_empty() || js.version.is_empty() || js.capabilities.is_empty()
+                || js.pin != blake3_content_hash(std.bytes.of_str(js.source)) {
+                fail policy_error(page.route, "missing declaration or incorrect integration pin")
+            }
+            for i in 0..js.capabilities.len() {
+                if !plain_name(js.capabilities[i]) { fail policy_error(page.route, "invalid capability") }
+            }
+            // Conservative rejection of common loaders. Pins require independent source review.
+            let forbidden = ["import", "eval", "Function", "createElement", "Worker", "setTimeout", "setInterval"]
+            for i in 0..forbidden.len() {
+                if js.source.contains(forbidden[i]) { fail policy_error(page.route, "use a reviewed self-contained bundle") }
+            }
+        }
+    }
+    move mode
+}

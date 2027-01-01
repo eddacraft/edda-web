@@ -176,6 +176,7 @@ pub fn format_build_receipt(receipt: edda_build.BuildReceipt) -> str {
     out.push_str(pad_left("HTML BR", 10u64))
     out.push_str(pad_left("JS BR", 10u64))
     out.push_str(pad_left("WASM BR", 11u64))
+    out.push_str("  JS MODE")
     out.push_byte('\n')
     out.push_str("  ────────────────────────────────────────────────────────────────────────────\n")
 
@@ -188,6 +189,7 @@ pub fn format_build_receipt(receipt: edda_build.BuildReceipt) -> str {
         out.push_str(pad_left("${p.html_brotli_bytes} B", 10u64))
         out.push_str(pad_left("${p.js_brotli_bytes} B", 10u64))
         out.push_str(pad_left("${p.wasm_brotli_bytes} B", 11u64))
+        out.push_str("  ${p.js_mode}")
         out.push_byte('\n')
     }
 
