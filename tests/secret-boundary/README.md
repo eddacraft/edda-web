@@ -82,4 +82,4 @@ All ten locked Blood dependencies verified. No live credentials or deployments.
 | ZJS-003 | ZJ-04 | 1 native test executed, 0 skipped. Reference accepted and all 15 mutations rejected. |
 | ZJS-004 | ZJ-05 | 3 exit paths cleared, copy survived and transfer raised cleanup error. |
 
-[Specification and open obligations](../../docs/specs/zero-js.md) · [APS](../../plans/modules/secret.aps.md)
+[Specification and open obligations](../../docs/specs/zero-js.md) · [APS](https://github.com/eddacraft/edda-web/blob/main/plans/modules/secret.aps.md)

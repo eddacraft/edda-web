@@ -1,6 +1,6 @@
 # Secret boundaries and JavaScript policy
 
-Design under accepted ADR-001 • 1 January 2027 • [Decision](../decisions/001-zero-js.md) • [Plan](../../plans/modules/secret.aps.md)
+Design under accepted ADR-001 • 1 January 2027 • [Decision](../decisions/001-zero-js.md) • [Plan](https://github.com/eddacraft/edda-web/blob/main/plans/modules/secret.aps.md)
 
 ## Obligations agreed before the run
 

@@ -1,6 +1,6 @@
 # ADR-001 — Optional JavaScript and secret handling
 
-Accepted on 1 January 2027 • [Specification](../specs/zero-js.md) • [APS](../../plans/modules/secret.aps.md)
+Accepted on 1 January 2027 • [Specification](../specs/zero-js.md) • [APS](https://github.com/eddacraft/edda-web/blob/main/plans/modules/secret.aps.md)
 
 ## Context
 
