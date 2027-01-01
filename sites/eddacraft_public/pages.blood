@@ -170,7 +170,7 @@ pub fn render_home_page(theme: Theme) -> edda_dom.Document {
                                 page: "/playground",
                                 delivery: "Static · Tier 2",
                                 interaction: "Evaluate a policy and inspect a receipt",
-                                runtime: "29,694 B JS and WASM",
+                                runtime: "27,541 B JS and WASM",
                             }),
                             delivery_row(DeliveryRowSpec {
                                 page: "/status",
@@ -593,7 +593,7 @@ pub fn render_cli_page(theme: Theme) -> edda_dom.Document {
         [
             edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("STEP 02 // DETERMINISTIC SSG & BYTE-BUDGET VERIFICATION")]),
             edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Build and verify the edda-web showcase")]),
-            edda_dom.p([], [edda_dom.text("Run from the framework checkout with Blood 0.0.28, Clang, wasm-ld and Brotli installed. The build writes dist/ and replaces wrangler.toml.")]),
+            edda_dom.p([], [edda_dom.text("Run from the framework checkout with Blood 0.0.30, Clang, wasm-ld and Brotli installed. The build writes dist/ and replaces wrangler.toml.")]),
             edda_dom.pre(
                 [edda_dom.attr("id", "cmd-edda-build")],
                 [edda_dom.code_el([], [edda_dom.text("blood pkg fetch\nblood build -o target/edda-web\n./target/edda-web build --target cloudflare --out-dir dist\n./target/edda-web verify")])],

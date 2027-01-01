@@ -9,10 +9,10 @@ Choose and document the licence for your own application separately.
 ## Blood
 
 The native executable and generated WebAssembly modules use
-[Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28)
+[Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30)
 and its standard library. The SDK requires a separate toolchain installation.
 The workspace lock pins the following packages from
-[the Blood source tree](https://github.com/anomalyco/blood/tree/c3b7430d145ebedb7248e0b92a86780d14c8c211/pkg).
+[the Blood source tree](https://github.com/anomalyco/blood/tree/c28f09053cb2fdabfd3bd6ee6aa8222ad3614309/pkg).
 
 - `ansi`, `brotli`, `html`, `http`, `md`
 - `schedule`, `tls`, `tls.io`, `toml`, `verify`

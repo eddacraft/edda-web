@@ -17,7 +17,7 @@ is native code with your user privileges. Only execute trusted code.
 - The framework checkout contains `cli/edda_web`, `pkg/`, `js/`, `sites/`
   and `tests/`. Build `target/edda-web` there. Its default site is the
   showcase. Changes to the embedded site require a new CLI build.
-- The candidate uses Blood 0.0.28, Clang and lld 22, and Brotli. Check
+- The candidate uses Blood 0.0.30, Clang and lld 22, and Brotli. Check
   `edda-web --version` and the generated manifest. For a mismatch, see
   [migration](../../docs/migration.md). Find local tool paths in
   [installation](../../docs/installation.md).

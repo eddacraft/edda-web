@@ -1,6 +1,6 @@
 /// Root workspace for edda-web: agent-delivery-first SSG, Edge WASM SSR, and Coalesced Islands in Blood.
 Workspace {
-    toolchain: "0.0.28"
+    toolchain: "0.0.30"
     members: [
         "pkg/edda_dom",
         "pkg/edda_router",

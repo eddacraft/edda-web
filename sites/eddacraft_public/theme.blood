@@ -592,7 +592,7 @@ pub fn render_shell(
     let machine_bar = edda_dom.div(
         [edda_dom.attr("class", "machine-strip")],
         [
-            edda_dom.span([], [edda_dom.text("edda-web // Blood v0.0.28 · caps: []")]),
+            edda_dom.span([], [edda_dom.text("edda-web // Blood v0.0.30 · caps: []")]),
             edda_dom.nav(
                 [edda_dom.attr("class", "machine-links"), edda_dom.attr("aria-label", "Agent machine surfaces")],
                 [

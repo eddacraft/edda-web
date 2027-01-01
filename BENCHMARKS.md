@@ -1,7 +1,7 @@
 # edda-web v0.2.0-rc.1 measurements
 
 The showcase needs **zero client code for documentation**, **981 B of
-Brotli-compressed JavaScript for the CLI page** and **29,694 B of
+Brotli-compressed JavaScript for the CLI page** and **27,541 B of
 compressed JS and WASM for the two islands on the playground**. These
 figures exclude HTML, styles, response headers and any requests an
 interaction initiates.
@@ -27,9 +27,10 @@ includes the JSON and checksum with the candidate on successful main
 runs. To reproduce a specific run, use its `BUILD.txt` commit and compare
 `environment` in both reports.
 
-The current playground uses 3,039 B of JavaScript and 26,655 B of WASM
-after the demo labels changed. The tables below preserve the earlier
-local run on 2026-12-31, when the WASM module was 46 B larger. The host was Linux
+The playground built with Blood 0.0.30 on 2027-01-01 uses 3,039 B of
+JavaScript and 24,502 B of WASM. The same demo on 0.0.28 used 26,655 B
+of WASM. The tables below preserve the earlier local run on 2026-12-31,
+before the demo labels changed. The host was Linux
 6.17.0-41-generic x86-64 on an AMD Ryzen 7 5800X with 16 logical CPUs.
 Tools were Blood 0.0.28, Clang and lld 22.1.8, Node 26.15.1, V8
 14.6.202.34-node.59, gzip 1.13 and Brotli 1.2.1. Compiler, compression
