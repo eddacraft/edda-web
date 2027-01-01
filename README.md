@@ -1,161 +1,156 @@
-# edda-web
+# ![edda-web — A Blood-native web framework](docs/assets/edda-web.svg)
 
-Build documentation sites, marketing pages and interactive web
-applications in [Blood](https://github.com/anomalyco/blood). Render
-static HTML by default, attach small DOM actions or freestanding
-WebAssembly islands only on pages that declare them, and add Cloudflare
-Worker routes for server rendering, APIs, storage and authenticated
-requests.
+[**Live showcase**](https://edda-web-preview.anvil-spikes.workers.dev) · [Quickstart](#run-the-showcase) · [Handbook](docs/handbook.md) · [API](docs/api.md) · [Benchmarks](BENCHMARKS.md) · [CI](https://github.com/eddacraft/edda-web/actions/workflows/ci.yml) · [Contributing](CONTRIBUTING.md)
 
-Explore the
-**[live Cloudflare Worker showcase](https://edda-web-preview.anvil-spikes.workers.dev)**
-— zero-script documentation at `/docs`, Tier 1 keyboard tabs at `/cli`,
-two coalesced WASM islands at `/playground`, Edge WASM SSR at `/status`
-and JSON health at `/api/health` (hosted in an isolated preview account
-with `ASSETS` only and no `KV` binding).
+**0 B of JavaScript for the docs. One WebAssembly download for two interactive tools.**
 
-**v0.2.0-rc.1 is a release candidate for evaluation.** Download the
-verified
-[Linux x86-64 SDK](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/edda-web-0.2.0-rc.1-linux-x86_64.tar.gz),
-[source archive](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/edda-web-0.2.0-rc.1-source.tar.gz),
-[build provenance](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/BUILD.txt)
-and
-[SHA-256 checksums](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/SHA256SUMS)
-from the
-[v0.2.0-rc.1 GitHub prerelease](https://github.com/eddacraft/edda-web/releases/tag/v0.2.0-rc.1),
-and read the [readiness assessment](docs/readiness.md),
-[changelog](CHANGELOG.md), [installation guide](docs/installation.md)
-and [upgrade guide](docs/migration.md) before adopting it. General
-`v0.2.0` release and authenticated production portals still require
-the hosted PR preview and live Cloudflare Access operator checks.
+edda-web lets you write pages, browser interactions and server handlers in
+[Blood](https://github.com/anomalyco/blood). You set a runtime budget for
+each route. The build fails if a page ships more client code than its tier allows.
 
-## Choose a project
+| `ROUTE` | `BEHAVIOUR` | `JS` | `WASM` |
+| --- | --- | ---: | ---: |
+| `/docs` | Read the guide with JavaScript disabled | `0 B` | `0 B` |
+| `/cli` | Switch tabs and copy a command | `981 B` | `0 B` |
+| `/playground` | Run a policy simulation and inspect a receipt | `3,039 B` | `26,701 B` |
 
-Use **edda-web** to program routes, views, browser interactions and
-Worker handlers in Blood. For searchable manuals, we use blodbok, a
-separate Markdown site generator currently in private preview.
+The playground renders both tools as HTML. The simulator starts on page load.
+The receipt inspector starts when it comes into view. Both use the same WASM module.
 
-Read the [edda-web handbook](docs/handbook.md) directly on GitHub.
-We build it with blodbok and render [the same tutorial](docs/portable/first-page.md)
-in the standalone site example. See [sharing articles](docs/interchange.md).
+[Showcase measurements](BENCHMARKS.md) use Brotli compression and exclude HTML and CSS.
 
-## Standalone sites
+**[v0.2.0-rc.1](https://github.com/eddacraft/edda-web/releases/tag/v0.2.0-rc.1)** · [Linux x86-64 SDK](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/edda-web-0.2.0-rc.1-linux-x86_64.tar.gz) · [Source archive](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/edda-web-0.2.0-rc.1-source.tar.gz) · [Build provenance](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/BUILD.txt) · [SHA-256 checksums](https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1/SHA256SUMS) · [Changelog](CHANGELOG.md)
 
-Use Linux x86-64 with Blood 0.0.28, Clang and lld 22, and Brotli.
-[Install the toolchain and SDK](docs/installation.md) first. With
-`edda-web` on `PATH` and the Blood dependency cache primed, create,
-verify and build a standalone workspace outside the framework checkout:
+> `[ NOTE ]` This release candidate is for evaluation.
+> Hosted previews and live Cloudflare Access sign-in still need
+> [operator verification](docs/readiness.md) before production adoption.
+
+## `RUN THE SHOWCASE`
+
+[Explore the live Worker](https://edda-web-preview.anvil-spikes.workers.dev)
+or run it locally. The hosted showcase uses an isolated Cloudflare account
+with only the `ASSETS` binding. It has no KV store.
+
+[Install Blood 0.0.28, Clang and lld 22, and Brotli](docs/installation.md#prepare-the-toolchain).
+You can build and run the site without Node.js, npm or a JavaScript bundler.
+
+> `[ WARN ]` Build only trusted projects. The native runner executes with your permissions.
 
 ```sh
-edda-web new my-app
-cd my-app
-blood check --all-errors
-blood lint
-blood test --engine native
-edda-web verify
-edda-web build --target static --out-dir public
-edda-web build --target cloudflare --out-dir cloud/output --worker-name my-app
-```
-
-Edit `home_document()` and `routes()` in `site.blood`, and register
-static documents in `bundle()` in `runner/runner.blood`. Follow the
-[first page walkthrough](docs/portable/first-page.md) or the
-[three-page Markdown tutorial](docs/installation.md#add-a-markdown-page)
-to emit static HTML and `llms-full.txt` from one source.
-
-Only run trusted projects. The CLI compiles and executes the native
-entry in `edda.toml` with your user privileges. `edda-web new` vendors
-the seven framework packages together with their Apache-2.0 licence and
-Blood notices under `pkg/`. Commit `pkg/`, the manifests,
-`package.lock`, `runner/`, tests and site files together. Run
-`blood pkg fetch` on each fresh checkout; replacing the CLI binary alone
-leaves vendored libraries unchanged.
-
-## Run the showcase
-
-Browse the deployed edition at
-[edda-web-preview.anvil-spikes.workers.dev](https://edda-web-preview.anvil-spikes.workers.dev),
-or build the CLI and serve the bundled showcase locally from a trusted
-framework checkout with a fresh `dist/`. The Cloudflare build also
-writes `wrangler.toml` in the checkout root.
-
-```sh
+git clone https://github.com/eddacraft/edda-web.git
+cd edda-web
 blood pkg fetch
 blood build -o target/edda-web
 export PATH="$PWD/target:$PATH"
-edda-web --version
 edda-web verify
-edda-web build --target cloudflare
 edda-web dev --port 4173
 ```
 
-Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/), use the keyboard
-to switch tabs at `/cli`, try both coalesced WASM islands at
-`/playground`, and inspect `/status` for server-rendered HTML and
-`/api/health` for JSON. Stop the server with Ctrl+C and restart after
-editing Blood or Markdown.
+Open [the showcase](http://127.0.0.1:4173/) and your browser’s Network tab.
 
-## Architecture and payload budgets
+1. Disable JavaScript and reload [the docs](http://127.0.0.1:4173/docs). Follow a link. The whole article is already in the HTML.
+2. Enable JavaScript, filter requests by `.wasm` and open [the playground](http://127.0.0.1:4173/playground). Use both tools. You should see one WASM request.
+3. Compare [a server-rendered page](http://127.0.0.1:4173/status) with [a JSON endpoint](http://127.0.0.1:4173/api/health). Both handlers run locally without a Cloudflare account.
 
-| Layer | Contract |
+The development server adds a live-reload script. Production builds omit it.
+Stop the server with Ctrl+C. Restart it after editing Blood or Markdown.
+
+## `STANDALONE SITES`
+
+In the same shell, create a project alongside the framework checkout.
+The starter includes a home page and a health API.
+
+```sh
+cd ..
+edda-web new field-guide
+cd field-guide
+```
+
+### `ADD A BUTTON AND VERIFY THE BUDGET`
+
+In `site.blood`, replace the paragraph in `home_document()` with these two
+children of `main_el`. Keep the heading.
+
+```blood
+edda_dom.button_action(
+    [edda_dom.attr("aria-controls", "kit"), edda_dom.attr("aria-expanded", "false")],
+    .ToggleAttr { target_id: "kit", attr: "hidden" },
+    [edda_dom.text("Packing list")],
+),
+edda_dom.p([edda_dom.attr("id", "kit"), edda_dom.attr("hidden", "")],
+    [edda_dom.text("Compass, paper map, chocolate.")]),
+```
+
+Run `edda-web verify`. The expected result is a `tier_mismatch` error.
+The home page declares Tier 0 (HTML only). The button requires the
+Tier 1 JavaScript module.
+
+Change `.Tier0` to `.Tier1` for `/` in both files. Keep `/api/health` at Tier 0.
+
+- In `site.blood`, change `expected_tier` on the home route.
+- In `runner/runner.blood`, change the second argument of `BuildPageInput.new`.
+
+```sh
+edda-web verify
+edda-web build --target static --out-dir public
+```
+
+Check the home page in the build report. The button adds 981 B of JavaScript.
+
+```text
+ROUTE                     TIER       HTML RAW   HTML BR     JS BR    WASM BR
+/                         Tier1         778 B     315 B     981 B        0 B
+```
+
+Run `edda-web dev --port 4173` and click **Packing list** on the
+[home page](http://127.0.0.1:4173/). Stop the server with Ctrl+C.
+
+### `CHOOSE A DEPLOYMENT TARGET`
+
+Serve `public/` on a static host for the page alone.
+To include the health API, build a Cloudflare Worker from the same project.
+
+```sh
+edda-web build --target cloudflare --out-dir cloud/output --worker-name field-guide
+```
+
+The build writes files locally and replaces `cloud/wrangler.toml`.
+Follow the [deployment guide](docs/deployment.md) to publish them.
+
+Commit the generated project’s `pkg/` directory and
+`package.lock` with your source. Run `blood pkg fetch` on fresh checkouts.
+
+## `BUILD WITH EDDA-WEB`
+
+| `PROJECT` | `START HERE` |
 | --- | --- |
-| `edda_dom`, `edda_router`, `edda_content`, `edda_island`, `edda_edge`, `edda_verify` | Pure Blood libraries with `caps: []` and `test_caps: []`. Views receive inputs explicitly. |
-| Site and island packages | Zero ambient capabilities. The browser and Worker execute host commands on behalf of these packages. |
-| `edda_build`, CLI and site runner | Trusted native build, file, compiler and local dev server operations. Native builds and runtime need no Node, npm or bundler. |
-| Browser | Static HTML (Tier 0), a small delegated action module (Tier 1), or an island loader and one freestanding WASM cohort per route shape (Tier 2). |
-| Cloudflare Worker | Static assets, a generated ES module and freestanding application WASM. Bind only the storage and identity services a handler uses. |
+| **A documentation site** | [Turn Markdown into pages](docs/installation.md#add-a-markdown-page) with HTML, a sitemap and `llms-full.txt` from the same source. |
+| **A product page** | [Explore the showcase views](sites/eddacraft_public/pages.blood) and add Tier 1 actions for tabs, disclosures and copy buttons. |
+| **An interactive tool** | [Read the island code](sites/eddacraft_islands/islands.blood) and use [keyed rows and browser commands](docs/api.md#keyed-rows-and-browser-commands) for Tier 2 state and effects. |
+| **An edge application** | Write [Worker handlers](docs/api.md), connect [KV, D1 or R2](docs/storage.md) and protect selected routes with [Cloudflare Access](docs/access.md). |
 
-| Tier | Showcase route | Brotli runtime | Budget |
-| --- | --- | ---: | --- |
-| 0 | `/docs` | 0 B | No scripts or WASM |
-| 1 | `/cli` | 981 B JS | JS < 3,072 B |
-| 2 | `/playground` | 3,039 B JS + 26,701 B WASM | JS ≤ 4,096 B and WASM ≤ 65,536 B |
+For a searchable manual, we use **blodbok**, a separate Markdown generator
+in private preview. The [handbook](docs/handbook.md) and the standalone
+site example both render [the same tutorial](docs/portable/first-page.md).
+[Share an article between projects](docs/interchange.md).
 
-The JavaScript test suite enforces a strict Tier 2 loader limit below
-4,096 B compressed (8,192 B raw). Runtime figures exclude HTML and CSS,
-and both islands on `/playground` share a single WASM download. See
-[measurements and reproduction steps](BENCHMARKS.md).
+## `VERIFICATION`
 
-Builds also emit `/_edda/routes.json`, `/_edda/openapi.json`, per-page
-Schema.org JSON-LD, `/llms.txt`, `/llms-full.txt`, `/robots.txt` and
-`/sitemap.xml`. Treat every generated file as public and keep drafts and
-private data out of build inputs even when Access protects Worker paths.
+- **Capabilities.** The six core libraries, site and islands declare
+  `caps: []`. Views receive data explicitly. The browser and Worker hosts
+  carry out commands returned by your Blood code.
+- **Navigation and size.** `edda-web verify` checks links, anchors, runtime
+  tiers and payload budgets, then explores the static navigation graph.
+  [See what it covers](docs/api.md#verification-limits) and
+  [smoke-test the target you ship](docs/deployment.md#smoke-checks).
+- **Browser behaviour.** [CI](.github/workflows/ci.yml) exercises keyboard
+  navigation, layout and accessibility in Chrome, Firefox and WebKit.
+  [Run the browser checks locally](CONTRIBUTING.md#browser-checks).
 
-## Documentation
+Treat generated files as public, including
+`/_edda/routes.json`, `/_edda/openapi.json`, JSON-LD and the LLM indexes.
+Keep private content and drafts out of build inputs.
 
-- **Get started:** [Handbook overview](docs/handbook.md),
-  [installation](docs/installation.md) and
-  [first page tutorial](docs/portable/first-page.md).
-- **Build applications:** [API reference](docs/api.md) (CLI commands,
-  routing, views, Markdown,
-  [keyed rows and browser commands](docs/api.md#keyed-rows-and-browser-commands)
-  and Edge handlers), [portable Markdown](docs/interchange.md),
-  [KV, D1 and R2 storage](docs/storage.md) and
-  [Cloudflare Access](docs/access.md).
-- **Operate and qualify:** [Deployment](docs/deployment.md),
-  [isolated Worker previews](docs/previews.md),
-  [upgrade guide](docs/migration.md),
-  [troubleshooting](docs/troubleshooting.md),
-  [release readiness](docs/readiness.md), [benchmarks](BENCHMARKS.md)
-  and the [agent workflow guide](skills/edda-web/SKILL.md).
+[First page](docs/portable/first-page.md) · [Upgrade](docs/migration.md) · [Troubleshoot](docs/troubleshooting.md) · [Worker previews](docs/previews.md) · [Agent guide](skills/edda-web/SKILL.md) · [Security](SECURITY.md)
 
-## Verification and contributing
-
-`edda-web verify` checks links, anchors, tiers and payload budgets and
-proves reachability across the declared navigation graph using
-development routes. Always build and smoke-test your real static or
-Cloudflare target in a fresh output directory as well: static hosts have
-no Worker handlers, so the static showcase renders an explanatory status
-page at `/status`.
-
-[CI](.github/workflows/ci.yml) runs native Blood checks, DOM and Worker
-simulations, Chrome, Firefox and WebKit layout and axe suites, Access
-denials, preview and handbook checks, archive rehearsals and payload
-measurements without deployment credentials. See the
-[contribution guide](CONTRIBUTING.md) (including
-[local browser checks](CONTRIBUTING.md#browser-checks)) and
-[security policy](SECURITY.md).
-
-edda-web is licensed under the [Apache License 2.0](LICENSE). See
-[acknowledgements](ACKNOWLEDGEMENTS.md) for Blood and third-party
-notices.
+[Apache 2.0](LICENSE) · [Acknowledgements](ACKNOWLEDGEMENTS.md)
