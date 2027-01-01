@@ -112,13 +112,34 @@ priv fn is_valid_canonical_path(path: str) -> bool {
     if path.is_empty() || !path.starts_with("/") {
         return false
     }
-    if path.contains("?") || path.contains("#") || path.contains("..") {
+    if path.contains("?") || path.contains("#") || path.contains("\\") ||
+        path.contains("\0") || path.contains("%") {
         return false
     }
-    for c in path.chars() {
-        if std.text.is_whitespace(c) {
+    for i in 0..path.len() {
+        let b = path.byte(i)
+        if b <= 0x20u8 || b == 0x7Fu8 {
             return false
         }
+    }
+    if path == "/" {
+        return true
+    }
+    if path.ends_with("/") {
+        return false
+    }
+    let i: u64 = 1
+    let n = path.len()
+    while i < n {
+        let slash = path.find_from("/", i) catch { NotFound { .. } => n }
+        let seg = path[i..slash].clone()
+        if seg.is_empty() || seg == "." || seg == ".." {
+            return false
+        }
+        if slash == n {
+            break
+        }
+        i = slash + 1
     }
     true
 }

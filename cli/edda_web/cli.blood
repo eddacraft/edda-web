@@ -689,14 +689,90 @@ pub fn inject_dev_reload_html(html_body: str) -> str {
     }
 }
 
+priv fn decode_url_path(path_str: str) -> str {
+    let cur = path_str.clone()
+    let round: u64 = 0
+    while round < 8u64 {
+        let next = edda_router.percent_decode(cur)
+        if next == cur {
+            break
+        }
+        cur = next
+        round += 1
+    }
+    move cur
+}
+
 priv fn is_safe_url_path(path_str: str) -> bool {
     if path_str.is_empty() || !path_str.starts_with("/") {
         return false
     }
-    if path_str.contains("..") || path_str.contains("\\") || path_str.contains("\0") {
+    if path_str.contains("\\") || path_str.contains("\0") {
         return false
     }
+    let decoded = decode_url_path(path_str)
+    if decoded.is_empty() || !decoded.starts_with("/") || decoded.contains("\\") ||
+        decoded.contains("\0") || decoded.contains("//") {
+        return false
+    }
+    let i: u64 = 1
+    let n = decoded.len()
+    while i < n {
+        let slash = decoded.find_from("/", i) catch { NotFound { .. } => n }
+        let seg = decoded[i..slash].clone()
+        if seg.is_empty() || seg == "." || seg == ".." {
+            return false
+        }
+        if slash == n {
+            break
+        }
+        i = slash + 1
+    }
     true
+}
+
+priv fn hostname_of_host_header(host: str) -> str {
+    let h = host.trim()
+    if h.is_empty() {
+        return ""
+    }
+    if h.starts_with("[") {
+        let close = h.find("]") catch { NotFound { .. } => return "" }
+        return h[0u64..(close + 1u64)].clone()
+    }
+    match (try h.find(":")).ok() {
+        .Some(idx) => h[0u64..idx].clone(),
+        .None => h.clone(),
+    }
+}
+
+priv fn is_loopback_host_header(host: str) -> bool {
+    if host.is_empty() || host.contains("\\") || host.contains("/") || host.contains("\0") ||
+        host.contains(" ") {
+        return false
+    }
+    let name = hostname_of_host_header(host)
+    if name.is_empty() {
+        return false
+    }
+    std.text.eq_fold(name, "localhost") || name == "127.0.0.1" || name == "::1" ||
+        std.text.eq_fold(name, "[::1]")
+}
+
+priv fn origin_matches_host(origin: str, host: str) -> bool {
+    let o = origin.trim()
+    if o.is_empty() || host.is_empty() {
+        return false
+    }
+    o == "http://${host}" || o == "https://${host}"
+}
+
+priv fn http_plain(status: u16, move body: str) -> http.Outcome {
+    http.Outcome.Reply(
+        http.Response.text(status, move body)
+            .with_content_type("text/plain; charset=utf-8")
+            .with_header("Cache-Control", "no-store"),
+    )
 }
 
 priv fn is_regular_file(disk_path: str) -> bool needs { std.sys.Fs } {
@@ -731,16 +807,23 @@ priv fn guess_media_type(disk_path: str) -> (str, bool) {
 }
 
 priv fn resolve_static_candidate(static_dir: str, url_path: str) -> Option<(str, str, bool)> needs { std.sys.Fs } {
+    if !is_safe_url_path(url_path) {
+        return .None
+    }
     if url_path != "/" {
         let rel = url_path[1u64..url_path.len()].clone()
-        let direct = std.path.join(static_dir, rel)
+        let .Some(direct) = edda_build.safe_join(static_dir, rel) else {
+            return .None
+        }
         if is_regular_file(direct) {
             let (ct, is_html) = guess_media_type(direct)
             return .Some((move direct, ct, is_html))
         }
     }
     let html_rel = edda_router.route_to_static_path(url_path)
-    let html_candidate = std.path.join(static_dir, html_rel)
+    let .Some(html_candidate) = edda_build.safe_join(static_dir, html_rel) else {
+        return .None
+    }
     if is_regular_file(html_candidate) {
         return .Some((move html_candidate, "text/html; charset=utf-8", true))
     }
@@ -819,6 +902,16 @@ pub layer DevExchange(static_dir: str, runner: Option<str>): http.Exchange needs
     }
 
     fn handle(meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
+        let host_hdr = req.header("host") ?? ""
+        if !is_loopback_host_header(host_hdr) {
+            return http_plain(403u16, "forbidden")
+        }
+        if req.header("origin") is .Some(origin) {
+            if !origin_matches_host(origin, host_hdr) {
+                return http_plain(403u16, "forbidden")
+            }
+        }
+
         if req.route_id() == 1u32 {
             let _ = http.SseHub.subscribe(meta.conn_id, DEV_RELOAD_TOPIC)
             return http.Outcome.Sse { head: http.ResponseHead.sse() }
@@ -826,8 +919,11 @@ pub layer DevExchange(static_dir: str, runner: Option<str>): http.Exchange needs
 
         let path_str = std.text.from_utf8_lossy(req.path())
         let query_str = std.text.from_utf8_lossy(req.query())
+        if !is_safe_url_path(path_str) {
+            return http_plain(400u16, "bad request")
+        }
 
-        if (req.method() == http.Method.Get || req.method() == http.Method.Head) && is_safe_url_path(path_str) {
+        if req.method() == http.Method.Get || req.method() == http.Method.Head {
             if resolve_static_candidate(static_dir, path_str) is .Some((disk_path, ct, is_html)) {
                 if (try std.sys.Fs.read(disk_path)).ok() is .Some(raw_bytes) {
                     if is_html {
@@ -848,7 +944,6 @@ pub layer DevExchange(static_dir: str, runner: Option<str>): http.Exchange needs
             }
         }
 
-        let host_hdr = req.header("host") ?? "127.0.0.1"
         let full_url = if query_str.is_empty() {
             "http://${host_hdr}${path_str}"
         } else {

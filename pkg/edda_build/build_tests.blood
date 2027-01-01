@@ -293,6 +293,55 @@ priv fn assert_framework_collision(site: BuildSiteInput, options: BuildOptions, 
     }
 }
 
+priv fn assert_output_escape(site: BuildSiteInput, options: BuildOptions)
+    needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock }
+{
+    match try build_site(site, options) {
+        .Err(.VerificationFailed { violations }) => {
+            assert violations[0].kind == "output_escape"
+        },
+        _ => assert false,
+    }
+}
+
+test "safe_join_contained keeps writes inside the output directory" {
+    let root = "/tmp/edda-out/static"
+    let contain = "/tmp/edda-out"
+    assert safe_join(root, "index.html") == .Some("/tmp/edda-out/static/index.html")
+    assert safe_join_contained(root, "files/.././shared.jsonld", contain) ==
+        .Some("/tmp/edda-out/static/shared.jsonld")
+    assert safe_join_contained(root, "../edda_app.wasm", contain) ==
+        .Some("/tmp/edda-out/edda_app.wasm")
+    assert safe_join_contained(root, "../../wrangler.toml", contain) is .None
+    assert safe_join(root, "/tmp/owned") is .None
+    assert safe_join(root, "/owned") is .None
+    assert safe_join(contain, "") is .None
+    assert safe_join(root, "a//b") == .Some("/tmp/edda-out/static/a/b")
+    assert safe_join(root, "..") is .None
+    assert safe_join(root, "foo\\bar") is .None
+}
+
+test "RC-005 a page route or JSON-LD URL cannot write outside --out-dir" {
+    provide { std.sys.Host } {
+        let tmp = std.r#test.TempDir.with_prefix("edda_build_escape_")?
+        defer { tmp.close() ?? () }
+        let options = BuildOptions.static_site(std.path.join(tmp.path(), "site"))
+        let marker = std.path.join(tmp.path(), "escaped.jsonld")
+        let site = two_page_site("/", "/help")?
+        site.pages[1].doc.json_ld_url = "/${marker}"
+        assert_output_escape(site, options)
+        assert !std.sys.Fs.exists(marker)?
+        assert !std.sys.Fs.exists(options.out_dir)?
+
+        let routed = two_page_site("/", "/help")?
+        let page_marker = std.path.join(tmp.path(), "owned-page/index.html")
+        routed.pages[1].route = "/${std.path.join(tmp.path(), "owned-page")}"
+        assert_output_escape(routed, options)
+        assert !std.sys.Fs.exists(page_marker)?
+        assert !std.sys.Fs.exists(options.out_dir)?
+    }
+}
+
 test "RC-007 metadata cannot replace runtimes, styles, headers or discovery files" {
     provide { std.sys.Host } {
         let tmp = std.r#test.TempDir.with_prefix("edda_build_reserved_")?
@@ -338,7 +387,7 @@ test "RC-007 reserve actual cohort paths and target-specific outputs before writ
         site.pages[1].doc.json_ld_url = "../worker.mjs"
         assert_framework_collision(site, worker, "${out}/worker.mjs")
         site.pages[1].doc.json_ld_url = "../../wrangler.toml"
-        assert_framework_collision(site, worker, std.path.join(tmp.path(), "wrangler.toml"))
+        assert_output_escape(site, worker)
         assert !std.sys.Fs.exists(out)?
     }
 }

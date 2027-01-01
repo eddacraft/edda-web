@@ -379,6 +379,107 @@ pub fn discover_brotli_bin() -> Option<str> needs { std.sys.Fs, std.sys.Env } {
     .None
 }
 
+priv fn path_segments(path: str) -> Vec<str> {
+    let out: Vec<str> = []
+    if path.is_empty() || path == "/" {
+        return out
+    }
+    let i: u64 = if path.starts_with("/") { 1u64 } else { 0u64 }
+    let n = path.len()
+    while i < n {
+        let slash = path.find_from("/", i) catch { NotFound { .. } => n }
+        out.push(path[i..slash].clone())
+        if slash >= n {
+            break
+        }
+        i = slash + 1
+    }
+    move out
+}
+
+priv fn join_segments(absolute: bool, segs: [str]) -> str {
+    if segs.is_empty() {
+        return if absolute { "/" } else { "." }
+    }
+    let out = std.bytes.Bytes.new()
+    if absolute {
+        out.push_byte('/')
+    }
+    for i in 0..segs.len() {
+        if i > 0 {
+            out.push_byte('/')
+        }
+        out.push_str(segs[i])
+    }
+    out.to_str() ?? "/"
+}
+
+/// Join `rel` onto `root` and require the canonical result to stay inside `contain`.
+/// Absolute `rel`, `//`, NUL, backslashes and `..` that would leave `contain` are refused.
+pub fn safe_join_contained(root: str, rel: str, contain: str) -> Option<str> {
+    if rel.is_empty() || rel.starts_with("/") || rel.starts_with("\\") {
+        return .None
+    }
+    if rel.contains("\\") || rel.contains("\0") {
+        return .None
+    }
+    let root_n = std.path.normalize(root)
+    let contain_n = std.path.normalize(contain)
+    let absolute = root_n.starts_with("/")
+    if absolute != contain_n.starts_with("/") {
+        return .None
+    }
+    let base = path_segments(root_n)
+    let floor = path_segments(contain_n)
+    if base.len() < floor.len() {
+        return .None
+    }
+    for i in 0..floor.len() {
+        if base[i] != floor[i] {
+            return .None
+        }
+    }
+    let segs = base.clone()
+    let parts = path_segments(rel)
+    if parts.is_empty() {
+        return .None
+    }
+    for i in 0..parts.len() {
+        let p = parts[i]
+        if p.is_empty() || p == "." {
+            continue
+        }
+        if p == ".." {
+            if segs.len() <= floor.len() {
+                return .None
+            }
+            let _ = segs.pop() catch { NotFound { .. } => return .None }
+            continue
+        }
+        segs.push(p.clone())
+    }
+    .Some(join_segments(absolute, segs))
+}
+
+pub fn safe_join(root: str, rel: str) -> Option<str> {
+    safe_join_contained(root, rel, root)
+}
+
+priv fn output_escape(route: str, rel: str) -> BuildError {
+    .VerificationFailed { violations: [edda_verify.Violation {
+        kind: "output_escape",
+        route: route.clone(),
+        detail: "Refusing to write '${rel}' outside the output directory",
+    }] }
+}
+
+priv fn must_join(root: str, rel: str, contain: str) -> str fails { BuildError } {
+    let .Some(path) = safe_join_contained(root, rel, contain) else {
+        fail output_escape("", rel)
+    }
+    move path
+}
+
 priv fn make_dir_checked(dir: str) -> () needs { std.sys.Fs } fails { BuildError } {
     std.sys.Fs.make_dir_all(dir) catch {
         err => fail .Io { path: dir.clone(), detail: std.text.show(err) },
@@ -722,16 +823,16 @@ priv struct PageOutput {
 
 // Use the same paths for collision detection and emission. Reserve only the
 // files this target will generate, leaving neighbouring files available.
-priv fn framework_path(mut reserved: Set<str>, dir: str, name: str) -> str {
-    let path = std.path.join(dir, name)
-    let _ = reserved.insert(std.path.normalize(path))
+priv fn framework_path(mut reserved: Set<str>, dir: str, name: str, contain: str) -> str fails { BuildError } {
+    let path = must_join(dir, name, contain)?
+    let _ = reserved.insert(path.clone())
     move path
 }
 
-priv fn framework_asset(mut reserved: Set<str>, dir: str, url: str) -> AssetTarget {
+priv fn framework_asset(mut reserved: Set<str>, dir: str, url: str, contain: str) -> AssetTarget fails { BuildError } {
     AssetTarget {
         url: url.clone(),
-        disk_path: framework_path(mut reserved, dir, trim_leading_slash(url)),
+        disk_path: framework_path(mut reserved, dir, trim_leading_slash(url), contain)?,
     }
 }
 
@@ -740,6 +841,7 @@ priv fn framework_asset(mut reserved: Set<str>, dir: str, url: str) -> AssetTarg
 priv fn plan_page_outputs(
     pages: [BuildPageInput],
     static_dir: str,
+    contain: str,
     reserved: Set<str>,
 ) -> Vec<PageOutput> fails { BuildError } {
     let outputs = Vec.with_capacity<PageOutput>(pages.len())
@@ -756,14 +858,19 @@ priv fn plan_page_outputs(
             }
         }
         let html_file = edda_router.route_to_static_path(page.route)
-        let html_disk = std.path.join(static_dir, html_file)
+        let .Some(html_disk) = safe_join_contained(static_dir, html_file, contain) else {
+            fail output_escape(page.route, html_file)
+        }
         let json_ld_url = if page.doc.json_ld_url.is_empty() {
             edda_router.route_to_jsonld_url(page.route)
         } else {
             page.doc.json_ld_url.clone()
         }
-        let ld_disk = std.path.join(static_dir, trim_leading_slash(json_ld_url))
-        let paths = [std.path.normalize(html_disk), std.path.normalize(ld_disk)]
+        let ld_rel = trim_leading_slash(json_ld_url)
+        let .Some(ld_disk) = safe_join_contained(static_dir, ld_rel, contain) else {
+            fail output_escape(page.route, json_ld_url)
+        }
+        let paths = [html_disk.clone(), ld_disk.clone()]
         for j in 0..paths.len() {
             let path = paths[j]
             if reserved.contains(path) {
@@ -814,28 +921,28 @@ pub fn build_site(
     }
     let norm_out = std.path.normalize(options.out_dir)
     let static_dir = match options.target {
-        .Cloudflare => std.path.join(norm_out, "static"),
+        .Cloudflare => must_join(norm_out, "static", norm_out)?,
         .Static => norm_out.clone(),
         .Development => norm_out.clone(),
     }
     let reserved: Set<str> = Set.new()
     let css_hash8 = blake3_hex8(std.bytes.of_str(site.css_text))
     let css_url = "/assets/site.${css_hash8}.css"
-    let css = framework_asset(mut reserved, static_dir, css_url)
+    let css = framework_asset(mut reserved, static_dir, css_url, norm_out)?
     let css_alias: Option<AssetTarget> = if options.target == .Static {
         .None
     } else {
-        .Some(framework_asset(mut reserved, static_dir, "/assets/site.css"))
+        .Some(framework_asset(mut reserved, static_dir, "/assets/site.css", norm_out)?)
     }
-    let dom_js_target = framework_asset(mut reserved, static_dir, "/_edda/dom.min.js")
-    let island_js_target = framework_asset(mut reserved, static_dir, "/_edda/island.min.js")
-    let llms_target = framework_asset(mut reserved, static_dir, "/llms.txt")
-    let llms_full_target = framework_asset(mut reserved, static_dir, "/llms-full.txt")
-    let sitemap_target = framework_asset(mut reserved, static_dir, "/sitemap.xml")
-    let robots_target = framework_asset(mut reserved, static_dir, "/robots.txt")
-    let openapi_target = framework_asset(mut reserved, static_dir, "/_edda/openapi.json")
-    let headers_target = framework_asset(mut reserved, static_dir, "/_headers")
-    let routes_target = framework_asset(mut reserved, static_dir, "/_edda/routes.json")
+    let dom_js_target = framework_asset(mut reserved, static_dir, "/_edda/dom.min.js", norm_out)?
+    let island_js_target = framework_asset(mut reserved, static_dir, "/_edda/island.min.js", norm_out)?
+    let llms_target = framework_asset(mut reserved, static_dir, "/llms.txt", norm_out)?
+    let llms_full_target = framework_asset(mut reserved, static_dir, "/llms-full.txt", norm_out)?
+    let sitemap_target = framework_asset(mut reserved, static_dir, "/sitemap.xml", norm_out)?
+    let robots_target = framework_asset(mut reserved, static_dir, "/robots.txt", norm_out)?
+    let openapi_target = framework_asset(mut reserved, static_dir, "/_edda/openapi.json", norm_out)?
+    let headers_target = framework_asset(mut reserved, static_dir, "/_headers", norm_out)?
+    let routes_target = framework_asset(mut reserved, static_dir, "/_edda/routes.json", norm_out)?
 
     let route_islands: Vec<(str, Vec<edda_dom.IslandRef>)> = Vec.with_capacity<(str, Vec<edda_dom.IslandRef>)>(site.pages.len())
     for i in 0..site.pages.len() {
@@ -845,7 +952,7 @@ pub fn build_site(
     let cohorts = edda_island.plan_cohorts(route_islands)
     let modules: Vec<AssetTarget> = Vec.with_capacity<AssetTarget>(cohorts.len())
     for i in 0..cohorts.len() {
-        modules.push(framework_asset(mut reserved, static_dir, cohorts[i].wasm_url))
+        modules.push(framework_asset(mut reserved, static_dir, cohorts[i].wasm_url, norm_out)?)
     }
 
     let worker_mjs_path = ""
@@ -854,9 +961,9 @@ pub fn build_site(
     if options.target == .Cloudflare {
         let raw_parent = std.path.parent(norm_out) catch { NotFound { .. } => "." }
         let wrangler_dir = if raw_parent.is_empty() { "." } else { move raw_parent }
-        worker_mjs_path = framework_path(mut reserved, norm_out, "worker.mjs")
-        edge_wasm_path = framework_path(mut reserved, norm_out, "edda_app.wasm")
-        wrangler_toml_path = framework_path(mut reserved, wrangler_dir, "wrangler.toml")
+        worker_mjs_path = framework_path(mut reserved, norm_out, "worker.mjs", norm_out)?
+        edge_wasm_path = framework_path(mut reserved, norm_out, "edda_app.wasm", norm_out)?
+        wrangler_toml_path = framework_path(mut reserved, wrangler_dir, "wrangler.toml", wrangler_dir)?
     }
 
     if !site.js_mode.is_empty() && policy_rank(site.js_mode) > 3u64 {
@@ -869,20 +976,22 @@ pub fn build_site(
         if site.pages[i].integration is .Some(js) {
             let digest = std.hash.blake3(std.bytes.of_str(js.source))
             let id = bytes_prefix_hex(digest, 16u64)
-            integrations.push(.Some(framework_asset(mut reserved, static_dir, "/_edda/extra-${i}-${id}.js")))
+            integrations.push(.Some(framework_asset(
+                mut reserved, static_dir, "/_edda/extra-${i}-${id}.js", norm_out,
+            )?))
         } else {
             integrations.push(.None)
         }
     }
-    let outputs = plan_page_outputs(site.pages, static_dir, reserved)?
+    let outputs = plan_page_outputs(site.pages, static_dir, norm_out, reserved)?
     let brotli_bin = discover_brotli_bin() ?? fail .MissingTool {
         tool: "brotli",
         detail: "brotli CLI not found on PATH or /home/linuxbrew/.linuxbrew/bin/brotli",
     }
     make_dir_checked(norm_out)?
     make_dir_checked(static_dir)?
-    make_dir_checked(std.path.join(static_dir, "assets"))?
-    make_dir_checked(std.path.join(static_dir, "_edda/ld"))?
+    make_dir_checked(must_join(static_dir, "assets", norm_out)?)?
+    make_dir_checked(must_join(static_dir, "_edda/ld", norm_out)?)?
 
     // 1. Static pages use the content hash. SSR can use the stable alias.
     let assets: Vec<AssetMeasurement> = []
@@ -920,7 +1029,7 @@ pub fn build_site(
             wasm_ld: wasm_ld_opt.clone() ?? "wasm-ld",
             isolated_db_dir: isolated_db_dir.clone(),
         }
-        make_dir_checked(std.path.join(static_dir, "_edda/islands"))?
+        make_dir_checked(must_join(static_dir, "_edda/islands", norm_out)?)?
         for i in 0..modules.len() {
             let asset = modules[i]
             // A Worker does not implement the island ABI. Surface the actual
