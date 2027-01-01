@@ -31,17 +31,23 @@ data out of static files, generated indexes and build inputs.
 
 ## Rebuild this handbook
 
-The searchable edition uses blodbok, currently in private preview.
-You can read these pages on GitHub and build edda-web without blodbok.
-The following steps are for maintainers with access to the generator. The same [first page tutorial](portable/first-page.md) can be
-rendered by edda-web. Keep that file free of generator-specific metadata.
+You only need blodbok for the searchable manual. It is in private preview.
+You can read these pages on GitHub and build edda-web without it.
+To render the [first page tutorial](portable/first-page.md)
+in an edda-web site, follow [the Markdown example](installation.md#add-a-markdown-page).
 
-From an edda-web checkout with Python 3.10 or newer and the Blood build
-of blodbok on your path, run the following commands.
+Maintainers with access to blodbok need Python 3.10 or later and the Blood build of blodbok.
+On Linux x86-64 you can reuse Clang 22. Run `make` in the blodbok checkout
+to download its pinned compiler and build `target/blood/blodbok`.
+
+From the edda-web repository root, run these commands. Adjust the path if
+your blodbok checkout is elsewhere. If `blodbok` is already on your
+`PATH`, skip the export.
 
 ```sh
-python3 tests/handbook_test.py
-BLODBOK_BIN="$(command -v blodbok)" python3 scripts/build-handbook.py
+export BLODBOK_BIN="$PWD/../blodbok/target/blood/blodbok"
+python3 -I -B tests/handbook_test.py
+python3 -I -B scripts/build-handbook.py
 python3 -m http.server 8000 --bind 127.0.0.1 --directory target/handbook/dist
 ```
 
@@ -64,12 +70,11 @@ Chrome is outside `/usr/bin/google-chrome`.
 
 ## Publish a checked download
 
-Use a trusted, clean edda-web checkout and the Blood build of
-blodbok.
-After installing the browser test dependencies, run the following command.
+Start from a clean, trusted edda-web checkout. Use the same `BLODBOK_BIN`
+or `PATH` and browser dependencies as in the rebuild steps above.
 
 ```sh
-BLODBOK_BIN="$(command -v blodbok)" bash scripts/stage-handbook.sh
+bash scripts/stage-handbook.sh
 ```
 
 The script builds the edition, checks it in Chrome and prints review and
