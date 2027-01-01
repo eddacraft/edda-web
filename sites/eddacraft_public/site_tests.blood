@@ -124,7 +124,7 @@ test "all 6 tier 0 routes emit zero script tags and render required sections and
     assert home_html.contains("Share a WASM module")
     assert home_html.contains("Serve a Worker route")
     assert home_html.contains("Client runtime")
-    assert home_html.contains("29,740 B")
+    assert home_html.contains("29,694 B")
     let version = edda_content.FRAMEWORK_VERSION
     assert home_html.contains("edda-web v${version}")
     assert home_html.contains("href=\"/docs#control-points\"")
@@ -253,6 +253,12 @@ test "tier 2 playground coalesces 2 islands into 1 cohort and passes full edop v
     assert play_html.contains("id=\"__edda_props_island_policy_eval\"")
     assert play_html.contains("id=\"__edda_props_island_receipt_inspector\"")
     assert play_html.contains("src=\"/_edda/island.min.js\"")
+    assert play_html.contains("Two components. One WASM download.")
+    assert play_html.contains("Both anvil examples use sample data")
+    assert play_html.contains("DEMO DECISION:")
+    assert play_html.contains("SAMPLE RECEIPT:")
+    assert play_html.contains("View simulator source")
+    assert play_html.contains("View inspector source")
     assert play_html.contains(cohorts[0u64].wasm_url)
 
     // Full WASM ABI lifecycle across BOTH coalesced islands simultaneously
@@ -289,7 +295,7 @@ test "tier 2 playground coalesces 2 islands into 1 cohort and passes full edop v
     // Click Preset 2 (Pure Zero-Cap DOM View -> slot 2) -> `ALLOW` + `clean-prewrite`
     let ne_p2 = edda_island_event(h_policy, 2u32, "", mut out.items.slice_mut(0u64, out.len()))
     let ops_p2 = edda_island.decode_ops(out.view_of()[0u64..ne_p2.to_u64()])?
-    assert has_set_text_containing(ops_p2, "DECISION: ALLOW")
+    assert has_set_text_containing(ops_p2, "DEMO DECISION: ALLOW")
     assert has_set_text_containing(ops_p2, "clean-prewrite")
 
     // Click Preset 3 (Cross-Boundary Import -> slot 3) with tiny 6-byte buffer -> verify overflow & `edda_island_flush`
@@ -299,23 +305,23 @@ test "tier 2 playground coalesces 2 islands into 1 cohort and passes full edop v
     let flushed_p3 = edda_island_flush(h_policy, mut out.items.slice_mut(0u64, needed_p3.to_u64()))
     assert flushed_p3 == needed_p3
     let ops_p3 = edda_island.decode_ops(out.view_of()[0u64..flushed_p3.to_u64()])?
-    assert has_set_text_containing(ops_p3, "DECISION: BLOCK")
+    assert has_set_text_containing(ops_p3, "DEMO DECISION: BLOCK")
     assert has_set_text_containing(ops_p3, "zero-cap-boundary")
 
     // Toggle `zero-cap-boundary` checkbox off (slot 8) -> downgrades BLOCK to WARN!
     let ne_chk = edda_island_event(h_policy, 8u32, "", mut out.items.slice_mut(0u64, out.len()))
     let ops_chk = edda_island.decode_ops(out.view_of()[0u64..ne_chk.to_u64()])?
-    assert has_set_text_containing(ops_chk, "DECISION: WARN")
+    assert has_set_text_containing(ops_chk, "DEMO DECISION: WARN")
 
     // Edit path (slot 4) and snippet (slot 5) via `on_input`, then click `RunEval` (slot 9)
     let ne_path = edda_island_event(h_policy, 4u32, "sites/eddacraft_public/theme.blood", mut out.items.slice_mut(0u64, out.len()))
     let _ = edda_island.decode_ops(out.view_of()[0u64..ne_path.to_u64()])?
     let ne_snip = edda_island_event(h_policy, 5u32, "pub fn ok_view() -> str { \"nordic\" }", mut out.items.slice_mut(0u64, out.len()))
     let ops_snip = edda_island.decode_ops(out.view_of()[0u64..ne_snip.to_u64()])?
-    assert has_set_text_containing(ops_snip, "DECISION: ALLOW")
+    assert has_set_text_containing(ops_snip, "DEMO DECISION: ALLOW")
     let ne_run = edda_island_event(h_policy, 9u32, "", mut out.items.slice_mut(0u64, out.len()))
     let ops_run = edda_island.decode_ops(out.view_of()[0u64..ne_run.to_u64()])?
-    assert has_set_text_containing(ops_run, "Validate Pre-Write Gate (Runs: 8)")
+    assert has_set_text_containing(ops_run, "Run simulation (Runs: 8)")
 
     // Island 2 slots: 0..2 = mode buttons (0, 1, 2), 3 = include_source_egress checkbox.
     let (_, d0) = build_gatt006_envelope(0u32, false)
@@ -333,13 +339,13 @@ test "tier 2 playground coalesces 2 islands into 1 cohort and passes full edop v
     let ne_r2 = edda_island_event(h_receipt, 2u32, "", mut out.items.slice_mut(0u64, out.len()))
     let ops_r2 = edda_island.decode_ops(out.view_of()[0u64..ne_r2.to_u64()])?
     assert has_set_text_containing(ops_r2, "gatt6_cur_0050_eddacraft")
-    assert has_set_text_containing(ops_r2, "RECEIPT: ${d2}")
+    assert has_set_text_containing(ops_r2, "SAMPLE RECEIPT: ${d2}")
 
     // Toggle `include_source_egress` (slot 3) -> switches egress to `identity_plus_source`
     let ne_re = edda_island_event(h_receipt, 3u32, "", mut out.items.slice_mut(0u64, out.len()))
     let ops_re = edda_island.decode_ops(out.view_of()[0u64..ne_re.to_u64()])?
     assert has_set_text_containing(ops_re, "identity_plus_source")
-    assert has_set_text_containing(ops_re, "RECEIPT: ${d2_src}")
+    assert has_set_text_containing(ops_re, "SAMPLE RECEIPT: ${d2_src}")
 
     assert edda_island_close(h_policy) == 1u32
     assert edda_island_close(h_receipt) == 1u32
@@ -573,7 +579,8 @@ test "edge handle_edge and edda_edge_fetch loopback persist kv evaluations and r
         assert ssr_resp.header("content-type") == .Some("text/html; charset=utf-8")
         assert ssr_resp.header("x-content-type-options") == .Some("nosniff")
         assert !ssr_resp.body.contains("<script")
-        assert ssr_resp.body.contains("Edge Telemetry &amp; Pre-Write Decision Ledger")
+        assert ssr_resp.body.contains("edda-web Worker demo")
+        assert ssr_resp.body.contains("Browser simulations never update these values")
         assert ssr_resp.body.contains("<td>sin</td>")
         assert ssr_resp.body.contains("<td>2</td>")
         assert ssr_resp.body.contains("<td>ALLOW</td>")

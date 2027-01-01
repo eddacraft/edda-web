@@ -112,7 +112,7 @@ pub fn render_home_page(theme: Theme) -> edda_dom.Document {
                     control_stage_card(theme, StageCardSpec {
                         stage_num: "03",
                         title: "Share a WASM module",
-                        detail: "Two islands run independent models on one page. Try the anvil policy simulation and inspect its sample receipt.",
+                        detail: "Two components share one download. Try a simulated anvil decision and a separate sample receipt.",
                         link_href: "/playground",
                         link_label: "Open the playground",
                     }),
@@ -121,7 +121,7 @@ pub fn render_home_page(theme: Theme) -> edda_dom.Document {
                         title: "Serve a Worker route",
                         detail: "The same application can answer requests with HTML or JSON. Inspect the status page on each build target.",
                         link_href: "/status",
-                        link_label: "View site status",
+                        link_label: "View the Worker demo",
                     }),
                 ],
             ),
@@ -170,7 +170,7 @@ pub fn render_home_page(theme: Theme) -> edda_dom.Document {
                                 page: "/playground",
                                 delivery: "Static · Tier 2",
                                 interaction: "Evaluate a policy and inspect a receipt",
-                                runtime: "29,740 B JS and WASM",
+                                runtime: "29,694 B JS and WASM",
                             }),
                             delivery_row(DeliveryRowSpec {
                                 page: "/status",
@@ -228,29 +228,29 @@ pub fn render_docs_index_page(theme: Theme) -> edda_dom.Document {
                     edda_dom.article(
                         [edda_dom.attr("class", theme.card_cls)],
                         [
-                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/architecture")], [edda_dom.text("01 · anvil example and capability boundaries")])]),
-                            edda_dom.p([], [edda_dom.text("Pre-write validation gate semantics, GATT-006 graph completeness attestation envelopes, and Blood capability isolation.")]),
-                        ],
-                    ),
-                    edda_dom.article(
-                        [edda_dom.attr("class", theme.card_cls)],
-                        [
-                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/policy-packs")], [edda_dom.text("02 · Deterministic Policy Packs & Guardrails")])]),
-                            edda_dom.p([], [edda_dom.text("Reference rules for crypto-human-signoff, secret-detection, import-boundaries, and appeal-to-authority checks.")]),
-                        ],
-                    ),
-                    edda_dom.article(
-                        [edda_dom.attr("class", theme.card_cls)],
-                        [
-                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/edda-web")], [edda_dom.text("03 · edda-web Framework Guide")])]),
+                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/edda-web")], [edda_dom.text("01 · edda-web framework guide")])]),
                             edda_dom.p([], [edda_dom.text("Authoring zero-capability views, automatic Tier 0/1/2 classification, route-cohort WASM coalescing, and Edge Workers.")]),
                         ],
                     ),
                     edda_dom.article(
                         [edda_dom.attr("class", theme.card_cls)],
                         [
-                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/cli")], [edda_dom.text("04 · Build and deploy edda-web")])]),
+                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/cli")], [edda_dom.text("02 · Build and deploy edda-web")])]),
                             edda_dom.p([], [edda_dom.text("Create a site, build the showcase and check your Worker configuration.")]),
+                        ],
+                    ),
+                    edda_dom.article(
+                        [edda_dom.attr("class", theme.card_cls)],
+                        [
+                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/architecture")], [edda_dom.text("03 · anvil demo architecture")])]),
+                            edda_dom.p([], [edda_dom.text("Pre-write validation gate semantics, GATT-006 graph completeness attestation envelopes, and Blood capability isolation.")]),
+                        ],
+                    ),
+                    edda_dom.article(
+                        [edda_dom.attr("class", theme.card_cls)],
+                        [
+                            edda_dom.h3([], [edda_dom.a([edda_dom.attr("href", "/docs/policy-packs")], [edda_dom.text("04 · anvil demo rules")])]),
+                            edda_dom.p([], [edda_dom.text("Reference rules for crypto-human-signoff, secret-detection, import-boundaries, and appeal-to-authority checks.")]),
                         ],
                     ),
                 ],
@@ -565,6 +565,16 @@ pub fn render_cli_page(theme: Theme) -> edda_dom.Document {
                 [edda_dom.code_el([], [edda_dom.text("edda-web new field-guide\ncd field-guide\nedda-web dev")])],
             ),
             copy_command("cmd-starter", "Copy starter commands"),
+            edda_dom.h3([edda_dom.attr("id", "packing-list")], [edda_dom.text("Try the field guide demo")]),
+            edda_dom.p([], [edda_dom.text("This button uses the same Tier 1 action module as the tabs. It toggles a hidden paragraph without loading WebAssembly.")]),
+            edda_dom.button_action(
+                [edda_dom.attr("class", "drawer-btn"), edda_dom.attr("aria-controls", "kit"), edda_dom.attr("aria-expanded", "false")],
+                .ToggleAttr { target_id: "kit", attr: "hidden" },
+                [edda_dom.text("Packing list")],
+            ),
+            edda_dom.p([edda_dom.attr("id", "kit"), edda_dom.attr("hidden", "")],
+                [edda_dom.text("Compass, paper map, chocolate.")]),
+            edda_dom.p([], [edda_dom.a([edda_dom.attr("href", "https://github.com/eddacraft/edda-web#add-a-button-and-verify-the-budget")], [edda_dom.text("Build this button in Blood")])]),
         ],
     )
 
@@ -676,6 +686,13 @@ pub fn render_cli_page(theme: Theme) -> edda_dom.Document {
     )
 }
 
+priv fn demo_links(label: str, line: str) -> edda_dom.Node {
+    edda_dom.p([edda_dom.attr("class", "cta-row")], [
+        edda_dom.a([edda_dom.attr("href", "https://github.com/eddacraft/edda-web/blob/main/sites/eddacraft_islands/islands.blood#L${line}")], [edda_dom.text("View ${label} source")]),
+        edda_dom.a([edda_dom.attr("href", "/docs/edda-web#share-a-wasm-module")], [edda_dom.text("How the ${label} works")]),
+    ])
+}
+
 pub fn render_playground_page(theme: Theme) -> edda_dom.Document {
     let policy_ssr = anvil_policy_eval_view(anvil_policy_eval_init("{}"))
     let receipt_ssr = anvil_receipt_inspector_view(anvil_receipt_inspector_init("{}"))
@@ -698,36 +715,38 @@ pub fn render_playground_page(theme: Theme) -> edda_dom.Document {
     let intro = edda_dom.section(
         [edda_dom.attr("class", theme.hero_cls)],
         [
-            edda_dom.span([edda_dom.attr("class", "eyebrow")], [edda_dom.text("TIER 2 COALESCED WASM32 // 2 ISLANDS -> 1 FREESTANDING .WASM COHORT")]),
-            edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("anvil Policy & GATT-006 Attestation Playground")]),
+            edda_dom.span([edda_dom.attr("class", "eyebrow")], [edda_dom.text("edda-web // INTERACTIVE DEMO · TIER 2")]),
+            edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("Two components. One WASM download.")]),
             edda_dom.p(
                 [edda_dom.attr("class", "hero-lead")],
-                [edda_dom.text("Both interactive Blood islands below hydrate in-place via OP_ADOPT_SSR and share a single coalesced freestanding wasm32-unknown binary.")],
+                [edda_dom.text("edda-web renders both components as HTML. The simulator starts on page load. The inspector starts when visible. Change a sample rule, then switch receipt modes. Each component keeps its own state.")],
             ),
+            edda_dom.p([], [edda_dom.text("[ DEMO ] Both anvil examples use sample data. They cannot read your repository, enforce a policy or issue a real attestation.")]),
+            edda_dom.a([edda_dom.attr("href", "/cli#packing-list")], [edda_dom.text("Start smaller with a packing list button")]),
         ],
     )
 
     let islands_grid = edda_dom.div(
         [edda_dom.attr("class", "grid-2")],
         [
-            edda_dom.div([edda_dom.attr("class", theme.card_cls)], [move island_1]),
-            edda_dom.div([edda_dom.attr("class", theme.card_cls)], [move island_2]),
+            edda_dom.div([edda_dom.attr("class", theme.card_cls)], [move island_1, demo_links("simulator", "266")]),
+            edda_dom.div([edda_dom.attr("class", theme.card_cls)], [move island_2, demo_links("inspector", "470")]),
         ],
     )
 
     let api_parity_note = edda_dom.section(
         [edda_dom.attr("class", "section-block")],
         [
-            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("CLIENT / EDGE ENGINE PARITY")]),
-            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("Shared Pure Blood Policy Engine Across Client WASM & Edge API")]),
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("BROWSER AND WORKER")]),
+            edda_dom.h2([edda_dom.attr("class", "section-title")], [edda_dom.text("One Blood function, two ways to run it")]),
             edda_dom.p(
                 [],
                 [
-                    edda_dom.text("The exact evaluate_policy function compiled into this page's client cohort WASM also powers "),
+                    edda_dom.text("The simulator runs in your browser. A separate Worker endpoint runs the same sample rules at "),
                     edda_dom.code_el([], [edda_dom.text("POST /api/evaluate")]),
-                    edda_dom.text(" on Cloudflare Workers, persisting aggregate decision counters into "),
+                    edda_dom.text(". Only API requests can update counters in "),
                     edda_dom.code_el([], [edda_dom.text("EdgeKv")]),
-                    edda_dom.text(" visible on "),
+                    edda_dom.text(" when a store is configured. See "),
                     edda_dom.a([edda_dom.attr("href", "/status")], [edda_dom.text("/status")]),
                     edda_dom.text("."),
                 ],
@@ -749,8 +768,8 @@ pub fn render_playground_page(theme: Theme) -> edda_dom.Document {
     wrap_document(
         DocumentMeta {
             origin: theme.origin.clone(),
-            title: "Interactive anvil Policy & Attestation Playground — eddacraft",
-            description: "Interactive Tier 2 WASM32 playground coalescing the anvil Pre-Write Policy Evaluator and GATT-006 Graph Attestation Receipt Inspector.",
+            title: "edda-web playground — two interactive components",
+            description: "Explore two independent edda-web components with a shared WebAssembly module and simulated anvil data.",
             route: "/playground",
             cohort_wasm_url: cohort_url,
             include_json_ld: true,
@@ -776,11 +795,11 @@ pub fn render_edge_status_page(
     let hero = edda_dom.section(
         [edda_dom.attr("class", theme.hero_cls)],
         [
-            edda_dom.span([edda_dom.attr("class", "eyebrow")], [edda_dom.text("DYNAMIC EDGE WASM SSR // TIER 0 · 0 B CLIENT JS")]),
-            edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("Edge Telemetry & Pre-Write Decision Ledger")]),
+            edda_dom.span([edda_dom.attr("class", "eyebrow")], [edda_dom.text("[ DEMO ] SERVER-RENDERED HTML · 0 B CLIENT JS")]),
+            edda_dom.h1([edda_dom.attr("class", "hero-title")], [edda_dom.text("edda-web Worker demo")]),
             edda_dom.p(
                 [edda_dom.attr("class", "hero-lead")],
-                [edda_dom.text("Server-rendered on demand inside freestanding wasm32-unknown using typed EdgeEnv and EdgeKv service layers.")],
+                [edda_dom.text("The Worker renders this page on request. The public showcase has no KV binding. Its counters and KV status use defaults. Browser simulations never update these values.")],
             ),
         ],
     )
@@ -788,7 +807,7 @@ pub fn render_edge_status_page(
     let ledger_table = edda_dom.section(
         [edda_dom.attr("class", "section-block")],
         [
-            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("LIVE WORKER TELEMETRY")]),
+            edda_dom.div([edda_dom.attr("class", "mono-label")], [edda_dom.text("[ DEMO ] RESPONSE DATA")]),
             scrollable_table(
                 [
                     edda_dom.thead(
@@ -797,9 +816,9 @@ pub fn render_edge_status_page(
                             edda_dom.tr(
                                 [],
                                 [
-                                    edda_dom.th([], [edda_dom.text("Telemetry Field")]),
-                                    edda_dom.th([], [edda_dom.text("Live Value")]),
-                                    edda_dom.th([], [edda_dom.text("Source Capability Layer")]),
+                                    edda_dom.th([], [edda_dom.text("Field")]),
+                                    edda_dom.th([], [edda_dom.text("Value")]),
+                                    edda_dom.th([], [edda_dom.text("Source")]),
                                 ],
                             ),
                         ],
@@ -853,8 +872,8 @@ pub fn render_edge_status_page(
     wrap_document(
         DocumentMeta {
             origin: theme.origin.clone(),
-            title: "Edge Telemetry & Decision Ledger — eddacraft",
-            description: "Live freestanding wasm32-unknown Edge SSR telemetry and persisted anvil policy evaluation ledger backed by EdgeKv and EdgeEnv.",
+            title: "edda-web Worker demo",
+            description: "See how edda-web renders HTML on the server, with default values when storage is absent.",
             route: "/status",
             cohort_wasm_url: "",
             include_json_ld: false,

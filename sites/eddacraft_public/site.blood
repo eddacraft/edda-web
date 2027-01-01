@@ -179,7 +179,7 @@ pub fn build_route_table_with_origin(origin: str) -> edda_router.RouteTable {
         pattern: "/playground",
         mode: .Static,
         expected_tier: .Tier2,
-        summary: "Interactive Tier 2 coalesced WASM anvil Policy & GATT-006 Attestation Playground",
+        summary: "edda-web playground with two independent anvil simulations",
         public_index: true,
     })
     push_route_checked(mut rt, edda_router.RouteSpec {
@@ -188,7 +188,7 @@ pub fn build_route_table_with_origin(origin: str) -> edda_router.RouteTable {
         pattern: "/status",
         mode: .EdgeSsr,
         expected_tier: .Tier0,
-        summary: "Dynamic Edge WASM SSR telemetry and pre-write decision ledger",
+        summary: "edda-web Worker demo with optional KV storage",
         public_index: false,
     })
     push_route_checked(mut rt, edda_router.RouteSpec {
@@ -206,7 +206,7 @@ pub fn build_route_table_with_origin(origin: str) -> edda_router.RouteTable {
         pattern: "/api/evaluate",
         mode: .EdgeApi,
         expected_tier: .Tier0,
-        summary: "Evaluate a proposed file write against anvil policy packs and persist KV counters",
+        summary: "Simulate a write with sample anvil rules and optional KV counters",
         public_index: false,
     })
     push_route_checked(mut rt, edda_router.RouteSpec {

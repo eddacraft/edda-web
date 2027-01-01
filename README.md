@@ -12,9 +12,11 @@ each route. The build fails if a page ships more client code than its tier allow
 | --- | --- | ---: | ---: |
 | `/docs` | Read the guide with JavaScript disabled | `0 B` | `0 B` |
 | `/cli` | Switch tabs and copy a command | `981 B` | `0 B` |
-| `/playground` | Run a policy simulation and inspect a receipt | `3,039 B` | `26,701 B` |
+| `/playground` | Simulate an anvil decision and inspect a sample receipt | `3,039 B` | `26,655 B` |
 
-The playground renders both tools as HTML. The simulator starts on page load.
+The playground uses anvil as an example. The simulation runs in your browser and cannot enforce repository policy.
+
+edda-web renders both tools as HTML. The simulator starts on page load.
 The receipt inspector starts when it comes into view. Both use the same WASM module.
 
 [Showcase measurements](BENCHMARKS.md) use Brotli compression and exclude HTML and CSS.
