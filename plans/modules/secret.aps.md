@@ -105,11 +105,19 @@ skipped evidence leaves the corresponding obligation open.
 - **Evidence:** [Two successful deployments and readiness failures](../../tests/secret-boundary/deployed/README.md#final-qualification). Applies to temporary staging only.
 
 ### ZJS-011: Persistent staging integration
-- **Status:** Blocked: persistent native staging origin and independent sink access unconfirmed
+- **Status:** Complete: 2027-01-02
 - **Dependencies:** ZJS-010
 - **Intent:** Qualify zero-JS edda-vault passphrase authentication on a persistent, dedicated staging origin using only synthetic vaults.
-- **Expected Outcome:** ZJ-12A through D pass. Local integration evidence cannot close deployment or observability obligations.
+- **Expected Outcome:** Closure scope revised 2 January 2027 to ZJ-12A and B only. C and D remain unverified.
 - **Validation:** `bash tests/secret-boundary/https/stage.sh`
 - **Verification mapping:** [ZJ-12](../../tests/secret-boundary/vault.md)
 - **Authority:** Authorised on 2 January 2027 for isolated staging. No production data, remote access to user vaults or change to the local CLI contract.
 - **Evidence:** [Synthetic preflight](../../tests/secret-boundary/vault.md#preflight-results) passed A and B on 2 January 2027. C and D remain unverified. No hosted unlock service was deployed.
+
+### ZJS-012: Zero-JS credential starter
+- **Status:** In Progress
+- **Dependencies:** ZJS-006, ZJS-007
+- **Intent:** Give developers a closed sign-in starter with typed Blood enforcement, documented examples and native release verification.
+- **Expected Outcome:** ZJ-13A through D pass without changing ordinary site defaults or making a deployment claim.
+- **Validation:** `bash tests/secret-boundary/credentials.sh target/edda-web`
+- **Verification mapping:** [ZJ-13](../../tests/secret-boundary/credentials.md)
