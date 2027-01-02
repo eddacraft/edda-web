@@ -59,6 +59,11 @@ Stop the server with Ctrl+C. Restart it after editing Blood or Markdown.
 
 ## `STANDALONE SITES`
 
+For a fixed sign-in form with no page JavaScript, follow the
+[credentials starter walkthrough](docs/credentials.md). Run
+`edda-web new login --credentials` to generate the form and its policy.
+You supply the native authentication backend.
+
 In the same shell, create a project alongside the framework checkout.
 The starter includes a home page and a health API.
 

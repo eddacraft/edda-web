@@ -19,3 +19,14 @@ check the actual output independently. The offline CLI cannot verify
 deployment, native authentication, external telemetry or memory erasure.
 No new deployment or crypto dependency is required. Record negative
 controls and CI evidence here before completion.
+
+## Review and baseline
+
+The independent mapping and boundary reviews passed revision 1 before
+implementation. Both require separate compiler and final-output evidence.
+At 093b65d the baseline CLI exited 1 for `new login --credentials`
+with an unexpected argument diagnostic. Keep the compile checks paired
+with a successful unchanged site and require the rejected variant's name.
+The direct HTTPS matrix packages a freshly built starter after comparing
+it with the independently approved fixture. The proxy matrix retains its
+existing inputs. Neither test accesses a production system.

@@ -135,3 +135,23 @@ frozen extraction roots. It does not authenticate a signer, observe a
 network, or certify HTTPS, service workers, logging or the deployed host.
 Those checks remain with ZJS-007. The SDK installation test uses synthetic
 host evidence to test both distributions. It provides no deployment approval.
+
+## Credential starter contract
+
+[Create a closed sign-in project](../credentials.md) with
+`edda-web new login --credentials`. The target must be new. The starter
+does not permit overwrite or a development server. Ordinary sites retain
+their existing JavaScript policies. The credential site has no capabilities.
+Its native build runner needs standard output only.
+
+The Blood compiler checks a closed profile. Its only supported combination
+is `script: .None`, `receiver: .Native`, `action: .Submit`. There is no
+raw script, URL or credential parameter in this interface. The receiver
+choice declares a deployment requirement. No receiver is installed.
+
+The CLI accepts the reviewed HTML only, emits its fixed CSP and checks
+the two-file inventory with the release verifier. A second build accepts
+an identical directory and refuses a changed directory. Verification
+never creates a missing bundle. Neither command authenticates an operator
+or establishes the behaviour of a deployed host. The ZJ-07 release
+protocol and deployment obligations still apply.
