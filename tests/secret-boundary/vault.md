@@ -22,3 +22,30 @@ be exercised without deployed infrastructure. The APS command names the
 preflight step in the instrumented checkout. Ordinary edda-web CI alone
 does not validate the vault backend. Require independent operator evidence
 for C and D before completion.
+
+## Preflight results
+
+On 2 January 2027, independent method and boundary review passed revision 1
+for the internal preflight only. The initial fixture lacked native vault
+authentication. The internal harness replaced its comparison with a fresh
+local process for each check. A separate verifier reviewed the harness and
+reconciled its patch digest, browser output and restart evidence. Detailed
+build identities and logs remain in the internal repository.
+
+| Browser | Passing rounds | Three-form interval |
+| --- | --- | --- |
+| Chromium 158.0.8127.88 | 4/4 | 1722–2308 ms |
+| Firefox 162.0 | 4/4 | 1910–2376 ms |
+| WebKit 27.2 | 4/4 | 2207–2486 ms |
+
+ZJ-12A@1 and B@1 passed on the instrumented ae3d176 fixture. Each engine
+kept its own synthetic encrypted vault across four receiver instances.
+Missing files failed before setup. Each round observed incorrect, correct
+and foreign-origin results of 403, 200 and 403. No markers were found in
+the inspected browser, package, proxy or receiver outputs. All three
+engines overlapped for 1909, 1889, 1722 and 1911 ms respectively.
+
+ZJ-12C@1 and D@1 remain open. The hosted CI runner used loopback and a
+test CA. A persistent service needs its own approved native origin,
+deployment and restart evidence, and read-only access to its log and
+trace destinations. No user vault or CLI was exposed to a network.
