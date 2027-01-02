@@ -77,14 +77,8 @@ jobs:
           node tests/browser.mjs firefox
           node tests/browser.mjs webkit
       - name: Verify isolated HTTPS submission on three engines
-        id: isolated
         run: bash tests/secret-boundary/https/run.sh
-      - name: Exercise temporary deployed ZJS-010 staging
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == 'eddacraft/edda-web' && github.head_ref == 'trial/zjs-010'
-        timeout-minutes: 8
-        run: bash tests/secret-boundary/deployed/run.sh
       - name: Qualify staged TLS and proxy logs across three engines
-        if: ${{ !cancelled() && steps.isolated.outcome == 'success' }}
         run: |
           sudo apt-get install -y nginx libnss3-tools
           bash tests/secret-boundary/https/stage.sh

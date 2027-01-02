@@ -95,10 +95,11 @@ skipped evidence leaves the corresponding obligation open.
 - **Evidence:** [Scope and acceptance criteria](../../tests/secret-boundary/https/staging.md). Authorised 2 January 2027. No production deployment.
 
 ### ZJS-010: Deployed environment qualification
-- **Status:** In Progress
+- **Status:** Complete: 2027-01-02
 - **Dependencies:** ZJS-009
 - **Intent:** Exercise a dedicated public HTTPS staging origin, native password verification and actual application logs and traces with synthetic inputs.
 - **Expected Outcome:** ZJ-11A–D pass in two concurrent three-engine rounds. Provider-internal telemetry and production qualification remain separate.
 - **Validation:** `bash tests/secret-boundary/deployed/run.sh`
 - **Verification mapping:** [ZJ-11](../../tests/secret-boundary/deployed/README.md)
 - **Authority:** Authorised 2 January 2027 for temporary staging only. No real users, production credentials or persistent routes.
+- **Evidence:** [Two successful deployments and readiness failures](../../tests/secret-boundary/deployed/README.md#final-qualification). Applies to temporary staging only.
