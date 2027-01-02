@@ -55,3 +55,14 @@ to those systems.
 - Baseline 35f129d has no public receiver or OTLP evidence. No deployment
   can pass on that state. The existing collector-independent audit accepts
   clean samples and rejects four seeded logs and a missing POST.
+
+Independent design review of 0f18048 by mapping and boundary returned
+REPLAN for incomplete package binding, origin controls, sink scope and
+cleanup. Both reviewers passed revision 2 at 3098a28 before implementation.
+
+Before publication, the verifier identified redirect propagation of a
+custom gate header and incomplete shutdown evidence. Use a host-only,
+Secure, HttpOnly test cookie instead. Limit browser CONNECT requests to
+the assigned hostname on port 443 with no TLS interception. Node probes
+reject redirects. Read tunnel logs after stop and require a successful
+container listing to confirm removal.
