@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="../">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review an isolated Worker preview · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="../assets/mark.svg">
+<script src="../assets/mode.js"></script>
+<link rel="stylesheet" href="../assets/blodbok.css">
+
+<script defer src="../assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="../assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="../installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="../previews/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="../troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Operate</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="review-an-isolated-worker-preview">Review an isolated Worker preview</h1>
+    <article>
+<p>Previews are off by default. A successful <a href="https://github.com/eddacraft/edda-web/blob/main/.github/workflows/ci.yml">CI run</a>
+does not prove a deployment. Open the corresponding <strong>Worker preview</strong> run
+and check its summary for the PR number, full commit SHA and public URL.
+Use only test data. The page, JavaScript and Worker can all come from the PR.</p>
+<h2 id="standing-showcase-preview">Standing showcase preview</h2>
+<p>The public framework showcase runs in the isolated preview account at
+<a href="https://edda-web-preview.anvil-spikes.workers.dev">https://edda-web-preview.anvil-spikes.workers.dev</a>
+with only <code>ASSETS</code> bound (no <code>KV</code>, <code>D1</code>, <code>R2</code>, secrets or production zone
+routes). Static pages, <code>/cli</code> actions, <code>/playground</code> WASM islands,
+<code>/status</code> Edge SSR and <code>/api/health</code> return 200; KV-backed evaluation
+endpoints return 503 by design.</p>
+<ul>
+<li>
+<p><strong>Automated refresh on <code>main</code>:</strong> Once the <code>worker-previews</code> environment
+below is configured, set the repository variable
+<code>EDDA_SHOWCASE_PREVIEW_ENABLED</code> to <code>true</code> (and optional environment
+variable <code>SHOWCASE_WORKER_NAME</code>, defaulting to <code>edda-web-preview</code>).
+The <a href="https://github.com/eddacraft/edda-web/blob/main/.github/workflows/showcase-preview.yml">Showcase preview workflow</a>
+and <a href="https://github.com/eddacraft/edda-web/blob/main/.github/scripts/showcase_preview.py">publisher</a> build <code>main</code>
+with <code>--origin "https://${worker}.${PREVIEW_SUBDOMAIN}.workers.dev"</code>,
+verify that <code>refs/heads/main</code> has not moved ahead, upload the bundle
+directly without storage bindings and run anonymous byte-exact, sitemap
+and canonical probes without deleting the standing Worker on transient
+probe errors. Run <code>python3 -I -B tests/showcase_preview_test.py -v</code> for
+offline checks.</p>
+</li>
+<li>
+<p><strong>Manual maintainer refresh:</strong> From a clean <code>main</code> checkout with
+Wrangler authenticated, stage with the deployment's actual hostname,
+deploy explicitly into the isolated preview account and verify every
+published URL:</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command"><span class="keyword">set</span> -euo pipefail</span>
+<span class="command">SITE_URL=<span class="string">&quot;https://edda-web-preview.${PREVIEW_SUBDOMAIN}.workers.dev&quot;</span></span>
+<span class="command">blood build -o target/edda-web</span>
+<span class="command">stage=$(mktemp -d target/showcase-preview.XXXXXXXX)</span>
+<span class="command">./target/edda-web verify</span>
+<span class="command">./target/edda-web build --target cloudflare --worker-name edda-web-preview \</span>
+<span class="command">  --origin <span class="string">&quot;$SITE_URL&quot;</span> --out-dir <span class="string">&quot;$stage/cloud/output&quot;</span></span>
+<span class="command">CLOUDFLARE_ACCOUNT_ID=<span class="string">&quot;$PREVIEW_ACCOUNT_ID&quot;</span> \</span>
+<span class="command">  npx wrangler deploy --config <span class="string">&quot;$stage/cloud/wrangler.toml&quot;</span></span>
+<span class="command">python3 -I -B scripts/check-deployment.py <span class="string">&quot;$SITE_URL&quot;</span> \</span>
+<span class="command">  --static-dir <span class="string">&quot;$stage/cloud/output/static&quot;</span></span></code></pre></div>
+</li>
+</ul>
+<h2 id="enable-previews-once">Enable previews once</h2>
+<ol>
+<li>Use a <strong>separate Cloudflare account</strong> with an existing
+<a href="https://developers.cloudflare.com/workers/configuration/routing/workers-dev/">workers.dev subdomain</a>.
+Reserve it for these previews. Keep production zones, routes, credentials,
+data stores and service bindings out of this account. Create an API token
+with <a href="https://developers.cloudflare.com/workers/authorization/workers/">Account → Workers Scripts → Edit</a>
+scoped to this account alone.
+The publisher checks the expected subdomain before writing. The operator
+must verify that the account is isolated.</li>
+<li>In <a href="https://github.com/eddacraft/edda-web/settings/environments">Settings → Environments</a>,
+create <code>worker-previews</code>. Under <strong>Deployment branches and tags</strong>, select
+<strong>Selected branches and tags</strong> and allow only the branch <code>main</code>, with no
+tags. Require an independent reviewer, prevent self-review and disallow
+administrator bypass. Protect changes to <code>main</code> and review workflow and
+publisher changes before merging. Leave previews disabled if the
+<a href="https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments">environment protection rules</a>
+are unavailable.</li>
+<li>In that environment, add the secrets <code>PREVIEW_ACCOUNT_ID</code> (32 lowercase
+hexadecimal characters) and <code>PREVIEW_API_TOKEN</code>, and the variable
+<code>PREVIEW_SUBDOMAIN</code> (only the label before <code>.workers.dev</code>). Never put
+these credentials in repository or organisation secrets, PRs or logs.</li>
+<li>Once both workflows are on <code>main</code>, set the
+<a href="https://github.com/eddacraft/edda-web/settings/variables/actions">repository Actions variable</a>
+<code>EDDA_PREVIEWS_ENABLED</code> to exactly <code>true</code>. Run CI on a new eligible PR.
+Approve only requests from the trusted <code>Worker preview</code> workflow on
+<code>main</code>. Review the proposed code and its exact SHA before approval.</li>
+</ol>
+<h2 id="what-runs">What runs</h2>
+<p>CI checks out the PR head SHA explicitly. It runs the Blood and DOM checks,
+builds and verifies the showcase, exercises the generated Worker and an
+independent workspace, then runs the publisher tests. There is no Cloudflare
+credential or deployment environment in CI. Eligible builds retain the
+Worker and static files for three days, named <code>preview-&lt;sha&gt;-&lt;run_attempt&gt;</code>.</p>
+<p>The <a href="https://github.com/eddacraft/edda-web/blob/main/.github/workflows/preview.yml">publisher</a> uses GitHub's
+<a href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run">workflow_run and pull_request_target events</a>
+from the default branch. Only PR closure uses the latter. All jobs use fresh
+GitHub-hosted runners. The publisher checks out only trusted default-branch
+logic and restores no CI caches.</p>
+<p>Publishing requires a successful, current CI attempt linked to one open,
+non-draft PR from this repository to <code>main</code>. The head SHA, branch and CI
+workflow definition must still match. The author must be a human owner,
+member or collaborator with current write or admin access. Forks, bots,
+ambiguous associations and stale runs are ineligible. A PR changing
+<code>ci.yml</code> needs a subsequent eligible run once its workflow is on <code>main</code>.
+The publisher checks eligibility before requesting the environment, after
+approval and again before writing.</p>
+<p>The <a href="https://github.com/eddacraft/edda-web/blob/main/.github/scripts/preview.py">publisher script</a> checks the run,
+artifact name and GitHub's SHA-256 digest. It reads the archive in memory
+(up to 256 files and 16 MiB), never executing the bundle locally, and
+retargets static discovery and canonical URLs to the preview Worker's
+actual <code>workers.dev</code> hostname. Only <code>worker.mjs</code>, <code>edda_app.wasm</code> and
+static content go to Cloudflare through
+<a href="https://developers.cloudflare.com/workers/static-assets/direct-upload/">direct upload</a>.
+The trusted metadata supplies only the <code>ASSETS</code> binding. It sends <code>/api/*</code>
+and <code>/status</code> to the Worker first. The publisher ignores the project's
+Wrangler file and excludes <code>_headers</code>. No zone route, custom domain, KV,
+D1, R2, service binding or secret is configured. Features that need a store
+can return 503 in a preview.</p>
+<h2 id="verify-a-live-candidate">Verify a live candidate</h2>
+<p>The URL is <code>https://edda-web-pr-&lt;number&gt;-&lt;commit-prefix&gt;.&lt;subdomain&gt;.workers.dev</code>.
+The prefix is the first 40 hex characters of the commit ID so the Worker
+name fits in a DNS label. CI and artifact selection use the full commit ID.
+The publisher makes anonymous HTTPS requests without redirects. It compares
+<code>/</code> and <code>/_edda/dom.min.js</code> with the uploaded bytes, verifies <code>/sitemap.xml</code>
+entries and <code>&lt;link rel="canonical"&gt;</code> tags across static and Edge SSR routes,
+and expects <code>/api/health</code> to return JSON with <code>status</code> equal to <code>ok</code>. The
+publisher waits five seconds between attempts and stops retrying after two
+minutes or 25 attempts. A newly assigned Worker can return transient 404s
+while its route propagates.</p>
+<p>Record the passing CI and publisher run links, commit, URL,
+probe results and cleanup evidence. With <code>PREVIEW_URL</code> set to the approved
+run's URL and the same revision built locally with <code>--origin "$PREVIEW_URL"</code>,
+run these checks.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command"><span class="keyword">set</span> -euo pipefail</span>
+<span class="command">test -n <span class="string">&quot;$PREVIEW_URL&quot;</span> &amp;&amp; curl -fsS <span class="string">&quot;$PREVIEW_URL/&quot;</span> | grep -qi <span class="string">&#39;&lt;html&#39;</span> &amp;&amp; curl -fsS <span class="string">&quot;$PREVIEW_URL/api/health&quot;</span> | jq -e <span class="string">&#39;.status == &quot;ok&quot;&#39;</span></span>
+<span class="command">python3 -I -B scripts/check-deployment.py <span class="string">&quot;$PREVIEW_URL&quot;</span> --static-dir dist/static</span></code></pre></div>
+<p>A skipped job or missing credential leaves live verification open.
+<code>python3 -I -B tests/preview_test.py -v</code> exercises policy, upload and
+cleanup offline without contacting either service.</p>
+<h2 id="retry-and-clean-up">Retry and clean up</h2>
+<ul>
+<li>Rerun the publisher for the same successful CI attempt after correcting
+settings or a transient failure. Rerun CI for a missing or expired
+artifact, a newer head or a PR that has become ready for review.</li>
+<li>A new healthy preview replaces earlier Workers for that PR. A failed
+probe or a head change during verification triggers deletion of the
+candidate. The previous healthy SHA can remain available after failed CI.</li>
+<li>Closing or merging the PR queues cleanup through the same protected
+environment. Approve that run too. It rechecks that the PR is closed
+and removes only exact names for its PR number and 40-character prefix. Record
+the run and verify removal in the isolated account.</li>
+<li>If a run was cancelled, access changed or cleanup failed, rerun the
+closure workflow while the PR is closed. For manual recovery, open
+<strong>Workers &amp; Pages</strong> in the isolated account, check the PR number and
+commit prefix against the full SHA in the run, then <a href="https://developers.cloudflare.com/api/workers/legacy/scripts/methods/delete/">delete that Worker</a>.
+Check the Worker list again. Artifact expiry does not remove a Worker.</li>
+<li>To stop deployment, set <code>EDDA_PREVIEWS_ENABLED</code> to <code>false</code>, cancel
+pending runs and revoke the token. Clean up any remaining previews
+manually. Disable the publisher workflow if needed.</li>
+</ul>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="prev" href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span><small>Previous</small>Deployment</span></a><a rel="next" href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><small>Next</small>Migration</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#review-an-isolated-worker-preview" class="level0">Overview</a><a href="#standing-showcase-preview" class="level2">Standing showcase preview</a><a href="#enable-previews-once" class="level2">Enable previews once</a><a href="#what-runs" class="level2">What runs</a><a href="#verify-a-live-candidate" class="level2">Verify a live candidate</a><a href="#retry-and-clean-up" class="level2">Retry and clean up</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># Review an isolated Worker preview
+
+Previews are off by default. A successful [CI run](https://github.com/eddacraft/edda-web/blob/main/.github/workflows/ci.yml)
+does not prove a deployment. Open the corresponding **Worker preview** run
+and check its summary for the PR number, full commit SHA and public URL.
+Use only test data. The page, JavaScript and Worker can all come from the PR.
+
+## Standing showcase preview
+
+The public framework showcase runs in the isolated preview account at
+[https://edda-web-preview.anvil-spikes.workers.dev](https://edda-web-preview.anvil-spikes.workers.dev)
+with only `ASSETS` bound (no `KV`, `D1`, `R2`, secrets or production zone
+routes). Static pages, `/cli` actions, `/playground` WASM islands,
+`/status` Edge SSR and `/api/health` return 200; KV-backed evaluation
+endpoints return 503 by design.
+
+- **Automated refresh on `main`:** Once the `worker-previews` environment
+  below is configured, set the repository variable
+  `EDDA_SHOWCASE_PREVIEW_ENABLED` to `true` (and optional environment
+  variable `SHOWCASE_WORKER_NAME`, defaulting to `edda-web-preview`).
+  The [Showcase preview workflow](https://github.com/eddacraft/edda-web/blob/main/.github/workflows/showcase-preview.yml)
+  and [publisher](https://github.com/eddacraft/edda-web/blob/main/.github/scripts/showcase_preview.py) build `main`
+  with `--origin &quot;https://${worker}.${PREVIEW_SUBDOMAIN}.workers.dev&quot;`,
+  verify that `refs/heads/main` has not moved ahead, upload the bundle
+  directly without storage bindings and run anonymous byte-exact, sitemap
+  and canonical probes without deleting the standing Worker on transient
+  probe errors. Run `python3 -I -B tests/showcase_preview_test.py -v` for
+  offline checks.
+- **Manual maintainer refresh:** From a clean `main` checkout with
+  Wrangler authenticated, stage with the deployment&#39;s actual hostname,
+  deploy explicitly into the isolated preview account and verify every
+  published URL:
+
+  ```sh
+  set -euo pipefail
+  SITE_URL=&quot;https://edda-web-preview.${PREVIEW_SUBDOMAIN}.workers.dev&quot;
+  blood build -o target/edda-web
+  stage=$(mktemp -d target/showcase-preview.XXXXXXXX)
+  ./target/edda-web verify
+  ./target/edda-web build --target cloudflare --worker-name edda-web-preview \
+    --origin &quot;$SITE_URL&quot; --out-dir &quot;$stage/cloud/output&quot;
+  CLOUDFLARE_ACCOUNT_ID=&quot;$PREVIEW_ACCOUNT_ID&quot; \
+    npx wrangler deploy --config &quot;$stage/cloud/wrangler.toml&quot;
+  python3 -I -B scripts/check-deployment.py &quot;$SITE_URL&quot; \
+    --static-dir &quot;$stage/cloud/output/static&quot;
+  ```
+
+## Enable previews once
+
+1. Use a **separate Cloudflare account** with an existing
+   [workers.dev subdomain](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
+   Reserve it for these previews. Keep production zones, routes, credentials,
+   data stores and service bindings out of this account. Create an API token
+   with [Account → Workers Scripts → Edit](https://developers.cloudflare.com/workers/authorization/workers/)
+   scoped to this account alone.
+   The publisher checks the expected subdomain before writing. The operator
+   must verify that the account is isolated.
+2. In [Settings → Environments](https://github.com/eddacraft/edda-web/settings/environments),
+   create `worker-previews`. Under **Deployment branches and tags**, select
+   **Selected branches and tags** and allow only the branch `main`, with no
+   tags. Require an independent reviewer, prevent self-review and disallow
+   administrator bypass. Protect changes to `main` and review workflow and
+   publisher changes before merging. Leave previews disabled if the
+   [environment protection rules](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+   are unavailable.
+3. In that environment, add the secrets `PREVIEW_ACCOUNT_ID` (32 lowercase
+   hexadecimal characters) and `PREVIEW_API_TOKEN`, and the variable
+   `PREVIEW_SUBDOMAIN` (only the label before `.workers.dev`). Never put
+   these credentials in repository or organisation secrets, PRs or logs.
+4. Once both workflows are on `main`, set the
+   [repository Actions variable](https://github.com/eddacraft/edda-web/settings/variables/actions)
+   `EDDA_PREVIEWS_ENABLED` to exactly `true`. Run CI on a new eligible PR.
+   Approve only requests from the trusted `Worker preview` workflow on
+   `main`. Review the proposed code and its exact SHA before approval.
+
+## What runs
+
+CI checks out the PR head SHA explicitly. It runs the Blood and DOM checks,
+builds and verifies the showcase, exercises the generated Worker and an
+independent workspace, then runs the publisher tests. There is no Cloudflare
+credential or deployment environment in CI. Eligible builds retain the
+Worker and static files for three days, named `preview-&lt;sha&gt;-&lt;run_attempt&gt;`.
+
+The [publisher](https://github.com/eddacraft/edda-web/blob/main/.github/workflows/preview.yml) uses GitHub&#39;s
+[workflow_run and pull_request_target events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
+from the default branch. Only PR closure uses the latter. All jobs use fresh
+GitHub-hosted runners. The publisher checks out only trusted default-branch
+logic and restores no CI caches.
+
+Publishing requires a successful, current CI attempt linked to one open,
+non-draft PR from this repository to `main`. The head SHA, branch and CI
+workflow definition must still match. The author must be a human owner,
+member or collaborator with current write or admin access. Forks, bots,
+ambiguous associations and stale runs are ineligible. A PR changing
+`ci.yml` needs a subsequent eligible run once its workflow is on `main`.
+The publisher checks eligibility before requesting the environment, after
+approval and again before writing.
+
+The [publisher script](https://github.com/eddacraft/edda-web/blob/main/.github/scripts/preview.py) checks the run,
+artifact name and GitHub&#39;s SHA-256 digest. It reads the archive in memory
+(up to 256 files and 16 MiB), never executing the bundle locally, and
+retargets static discovery and canonical URLs to the preview Worker&#39;s
+actual `workers.dev` hostname. Only `worker.mjs`, `edda_app.wasm` and
+static content go to Cloudflare through
+[direct upload](https://developers.cloudflare.com/workers/static-assets/direct-upload/).
+The trusted metadata supplies only the `ASSETS` binding. It sends `/api/*`
+and `/status` to the Worker first. The publisher ignores the project&#39;s
+Wrangler file and excludes `_headers`. No zone route, custom domain, KV,
+D1, R2, service binding or secret is configured. Features that need a store
+can return 503 in a preview.
+
+## Verify a live candidate
+
+The URL is `https://edda-web-pr-&lt;number&gt;-&lt;commit-prefix&gt;.&lt;subdomain&gt;.workers.dev`.
+The prefix is the first 40 hex characters of the commit ID so the Worker
+name fits in a DNS label. CI and artifact selection use the full commit ID.
+The publisher makes anonymous HTTPS requests without redirects. It compares
+`/` and `/_edda/dom.min.js` with the uploaded bytes, verifies `/sitemap.xml`
+entries and `&lt;link rel=&quot;canonical&quot;&gt;` tags across static and Edge SSR routes,
+and expects `/api/health` to return JSON with `status` equal to `ok`. The
+publisher waits five seconds between attempts and stops retrying after two
+minutes or 25 attempts. A newly assigned Worker can return transient 404s
+while its route propagates.
+
+Record the passing CI and publisher run links, commit, URL,
+probe results and cleanup evidence. With `PREVIEW_URL` set to the approved
+run&#39;s URL and the same revision built locally with `--origin &quot;$PREVIEW_URL&quot;`,
+run these checks.
+
+```sh
+set -euo pipefail
+test -n &quot;$PREVIEW_URL&quot; &amp;&amp; curl -fsS &quot;$PREVIEW_URL/&quot; | grep -qi &#39;&lt;html&#39; &amp;&amp; curl -fsS &quot;$PREVIEW_URL/api/health&quot; | jq -e &#39;.status == &quot;ok&quot;&#39;
+python3 -I -B scripts/check-deployment.py &quot;$PREVIEW_URL&quot; --static-dir dist/static
+```
+
+A skipped job or missing credential leaves live verification open.
+`python3 -I -B tests/preview_test.py -v` exercises policy, upload and
+cleanup offline without contacting either service.
+
+## Retry and clean up
+
+* Rerun the publisher for the same successful CI attempt after correcting
+  settings or a transient failure. Rerun CI for a missing or expired
+  artifact, a newer head or a PR that has become ready for review.
+* A new healthy preview replaces earlier Workers for that PR. A failed
+  probe or a head change during verification triggers deletion of the
+  candidate. The previous healthy SHA can remain available after failed CI.
+* Closing or merging the PR queues cleanup through the same protected
+  environment. Approve that run too. It rechecks that the PR is closed
+  and removes only exact names for its PR number and 40-character prefix. Record
+  the run and verify removal in the isolated account.
+* If a run was cancelled, access changed or cleanup failed, rerun the
+  closure workflow while the PR is closed. For manual recovery, open
+  **Workers &amp; Pages** in the isolated account, check the PR number and
+  commit prefix against the full SHA in the run, then [delete that Worker](https://developers.cloudflare.com/api/workers/legacy/scripts/methods/delete/).
+  Check the Worker list again. Artifact expiry does not remove a Worker.
+* To stop deployment, set `EDDA_PREVIEWS_ENABLED` to `false`, cancel
+  pending runs and revoke the token. Clean up any remaining previews
+  manually. Disable the publisher workflow if needed.
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>

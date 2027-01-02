@@ -1,0 +1,1079 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="../">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>edda-web API reference · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="../assets/mark.svg">
+<script src="../assets/mode.js"></script>
+<link rel="stylesheet" href="../assets/blodbok.css">
+
+<script defer src="../assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="../assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="../installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../api/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="../troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Build</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="edda-web-api-reference">edda-web API reference</h1>
+    <article>
+<p>Use the CLI to select a site and build target. Use Blood to define the
+routes, documents, interactive controls and request handlers. Start with a
+<a href="https://github.com/eddacraft/edda-web/blob/main/README.md#standalone-sites">standalone site</a> or inspect the
+<a href="https://github.com/eddacraft/edda-web/tree/main/docs/examples/guide-site">Markdown example</a>.</p>
+<h2 id="commands">Commands</h2>
+<p>Run these commands in a <strong>trusted workspace</strong>. From the site root, <code>build</code>,
+<code>dev</code> and <code>verify</code> compile and execute the native runner in <code>edda.toml</code> with
+your user privileges. In the framework root they use the bundled showcase
+when there is no manifest.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Behaviour and defaults</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>edda-web help</code></td>
+<td>Show usage. No arguments, <code>--help</code> and <code>-h</code> also work.</td>
+</tr>
+<tr>
+<td><code>edda-web --version</code></td>
+<td>Print <code>edda-web v0.2.0-rc.1</code> for this release candidate.</td>
+</tr>
+<tr>
+<td><code>edda-web secret-release-report DIR REV RECEIVER_SHA256</code></td>
+<td>Emit a deterministic review record for the <a href="https://github.com/eddacraft/edda-web/blob/main/docs/specs/zero-js.md#zj-07-offline-release-protocol">closed sign-in profile</a>.</td>
+</tr>
+<tr>
+<td><code>edda-web verify-secret-release DIR REV RECEIVER_SHA256 APPROVAL HOST</code></td>
+<td>Verify freshly unpacked output against independent approval and host records. Does not run a site adapter.</td>
+</tr>
+<tr>
+<td><code>edda-web new DIR [--force]</code></td>
+<td>Copy the starter and seven library packages into a new or empty directory, then run <code>blood pkg lock --offline</code> automatically. If the cache is cold, run <code>blood pkg lock</code> in the new directory. Empty names, <code>.</code>, <code>..</code> and the current directory are refused. A non-empty target is refused unless <code>--force</code> is passed.</td>
+</tr>
+<tr>
+<td><code>edda-web build [--target cloudflare|static] [--out-dir DIR] [--worker-name NAME] [--origin URL]</code></td>
+<td>Default to <code>cloudflare</code> and <code>dist</code>. Write files, check the build and print a receipt. <code>--origin URL</code> (or <code>EDDA_ORIGIN</code> when <code>--origin</code> is omitted) overrides the site's <code>http(s)://host[:port]</code> origin across canonical tags, JSON-LD, <code>sitemap.xml</code>, <code>robots.txt</code>, LLM indexes, <code>routes.json</code> and <code>openapi.json</code>. See <a href="../deployment/">deployment</a> for output paths and replacement rules.</td>
+</tr>
+<tr>
+<td><code>edda-web verify [--out-dir DIR]</code></td>
+<td>Rebuild in development mode, check the result and explore the navigation graph. Use a temporary directory under <code>target/</code> by default. An explicit directory keeps the files directly in <code>DIR</code>.</td>
+</tr>
+<tr>
+<td><code>edda-web dev [--port PORT] [--out-dir DIR]</code></td>
+<td>Build into <code>DIR/static/</code> and serve on <code>127.0.0.1</code>. Defaults are <code>target/dev-dist</code> and port <code>4173</code>. Valid ports are 1–65535. The previous <code>DIR/static/</code> tree is removed first so stale files cannot shadow routes.</td>
+</tr>
+</tbody>
+</table>
+<p>Options with values accept both <code>--out-dir public</code> and <code>--out-dir=public</code>
+syntax. Success returns 0. An invalid option on <code>build</code>, <code>verify</code> or <code>dev</code>,
+a compilation failure or a failed build check returns 1 with diagnostics
+on stderr. Discard a failed build's output.</p>
+<p>Use <code>EDDA_WEB_ROOT</code> to locate the starter and libraries for <code>new</code> if you
+moved the executable. <code>BLOOD_BIN</code>, <code>BLOOD_WASM_LD</code> and <code>EDDA_BROTLI_BIN</code>
+select tool paths before the usual <code>PATH</code> search. An existing site builds
+with its own copy of <code>pkg/</code>. Check that copy when the manifest version
+differs from the CLI.</p>
+<h2 id="add-a-static-page">Add a static page</h2>
+<p>In a project created with <code>edda-web new field-guide</code>, <code>edda.toml</code> selects
+<code>runner = "field_guide_runner.main"</code>. Keep the site and island packages at
+<code>caps: []</code> and <code>test_caps: []</code>. The native runner reads files and calls
+<code>edda_build.build_site</code>. Pass plain values into rendering code. The DOM,
+router, content, island, edge and verification libraries declare no host
+capabilities.</p>
+<p>Add this function to <code>site.blood</code>. Use <code>text</code> for ordinary strings.
+<code>raw_html</code>, inline CSS and the <code>style</code> and <code>srcset</code> attributes take trusted
+input. Capability checks do not sanitise content.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="keyword">pub</span> <span class="keyword">fn</span> <span class="command">packing_document</span>() -&gt; edda_dom.Document {
+    <span class="keyword">let</span> body = edda_dom.<span class="command">main_el</span>([], [
+        edda_dom.<span class="command">h1</span>([], [edda_dom.<span class="command">text</span>(<span class="string">&quot;Packing list&quot;</span>)]),
+        edda_dom.<span class="command">button_action</span>(
+            [edda_dom.<span class="command">attr</span>(<span class="string">&quot;aria-controls&quot;</span>, <span class="string">&quot;kit&quot;</span>), edda_dom.<span class="command">attr</span>(<span class="string">&quot;aria-expanded&quot;</span>, <span class="string">&quot;false&quot;</span>)],
+            .ToggleAttr { target_id: <span class="string">&quot;kit&quot;</span>, attr: <span class="string">&quot;hidden&quot;</span> },
+            [edda_dom.<span class="command">text</span>(<span class="string">&quot;Show or hide equipment&quot;</span>)],
+        ),
+        edda_dom.<span class="command">p</span>([edda_dom.<span class="command">attr</span>(<span class="string">&quot;id&quot;</span>, <span class="string">&quot;kit&quot;</span>), edda_dom.<span class="command">attr</span>(<span class="string">&quot;hidden&quot;</span>, <span class="string">&quot;&quot;</span>)],
+            [edda_dom.<span class="command">text</span>(<span class="string">&quot;Pack a compass and a paper map.&quot;</span>)]),
+    ])
+    edda_dom.Document.<span class="command">new</span>(<span class="string">&quot;Packing list&quot;</span>, <span class="string">&quot;Equipment for the walk.&quot;</span>,
+        <span class="string">&quot;https://example.com/packing&quot;</span>, <span class="keyword">move</span> body)
+}</code></pre></div>
+<p>Register the page in <code>routes()</code> before <code>move table</code>. Give each route a
+distinct ID. Use your site's origin in both <code>RouteTable.new</code> and the
+document's canonical URL.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="keyword">assert</span> (<span class="keyword">try</span> table.<span class="command">add</span>(edda_router.RouteSpec {
+    id: <span class="string">&quot;packing&quot;</span>, method: .Get, pattern: <span class="string">&quot;/packing&quot;</span>, mode: .Static,
+    expected_tier: .Tier1, summary: <span class="string">&quot;Packing list&quot;</span>, public_index: true,
+})).<span class="command">is_ok</span>()</code></pre></div>
+<p>In <code>runner/runner.blood</code>, replace the <code>pages</code> field in <code>bundle()</code>. The
+builder renders these entries and checks each entry's <code>expected_tier</code>.
+Keep this value aligned with the route declaration.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code>pages: [
+    edda_build.BuildPageInput.<span class="command">new</span>(<span class="string">&quot;/&quot;</span>, .Tier0, field_guide.<span class="command">home_document</span>(), .None),
+    edda_build.BuildPageInput.<span class="command">new</span>(<span class="string">&quot;/packing&quot;</span>, .Tier1, field_guide.<span class="command">packing_document</span>(), .None),
+],</code></pre></div>
+<p>In <code>home_document()</code>, add this link to the children of <code>main_el</code>.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code>edda_dom.<span class="command">a</span>([edda_dom.<span class="command">attr</span>(<span class="string">&quot;href&quot;</span>, <span class="string">&quot;/packing&quot;</span>)], [edda_dom.<span class="command">text</span>(<span class="string">&quot;Packing list&quot;</span>)]),</code></pre></div>
+<p>Run <code>edda-web verify</code>, then <code>edda-web dev</code>. Open <code>http://127.0.0.1:4173/</code>
+and follow <strong>Packing list</strong>. Activate the button twice to show and hide
+the equipment and check that <code>aria-expanded</code> follows its visibility.
+Restart <code>dev</code> after editing Blood or Markdown. The server watches the
+built static tree. It injects a script that listens on <code>/_edda/reload</code>
+even on Tier 0 pages. Inspect the built HTML for script counts.</p>
+<h2 id="match-a-route">Match a route</h2>
+<p><code>edda_router.RouteTable.new(origin, site_name, site_tagline)</code> creates an
+empty table. <code>table.add(spec)</code> can fail with <code>EmptyPattern</code>,
+<code>MissingLeadingSlash</code>, <code>InvalidParam</code> or <code>DuplicateRoute</code>. For one method,
+<code>/walks/{id}</code> and <code>/walks/{name}/</code> count as the same pattern.</p>
+<ul>
+<li>Use a concrete GET path for each <code>.Static</code> page. The builder does not
+expand parameters into files. Reserve <code>.EdgeSsr</code> for dynamic HTML and
+<code>.EdgeApi</code> for endpoints served by your handler.</li>
+<li><code>table.match_url(method, path)</code> returns an optional <code>RouteMatch</code> with
+<code>route_id</code>, <code>mode</code> and decoded parameters. It prefers literal paths,
+then parameterised paths, then wildcards. A final <code>{*rest}</code> captures one or more
+segments. Use unique ASCII identifier names and <code>matched.param("rest")</code>.</li>
+<li>Methods are GET, HEAD, POST, PUT, DELETE, PATCH and OPTIONS. HEAD falls
+back to GET when there is no HEAD match. <code>table.allowed_methods(path)</code>
+includes this fallback. The table describes routes. Your handler
+decides how to dispatch them and how to respond to unsupported methods.</li>
+<li><code>edda_router.parse_query(req.query)</code> preserves repeated keys.
+<code>edda_router.query_get(pairs, "tag")</code> returns the first value. A literal
+<code>+</code> becomes a space in queries and stays a plus sign in path parameters.</li>
+</ul>
+<h3 id="map-a-url-to-a-file">Map a URL to a file</h3>
+<table>
+<thead>
+<tr>
+<th>Route</th>
+<th>HTML file</th>
+<th>Default JSON-LD URL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/</code></td>
+<td><code>index.html</code></td>
+<td><code>/_edda/ld/index.jsonld</code></td>
+</tr>
+<tr>
+<td><code>/docs/start</code></td>
+<td><code>docs/start/index.html</code></td>
+<td><code>/_edda/ld/docs__start.jsonld</code></td>
+</tr>
+<tr>
+<td><code>/404.html</code></td>
+<td><code>404.html</code></td>
+<td><code>/_edda/ld/404.jsonld</code></td>
+</tr>
+</tbody>
+</table>
+<p>Choose paths that yield distinct files under both mappings. For example,
+<code>/docs/start</code> and <code>/docs__start</code> share a default JSON-LD URL. Choose a
+different route or give one document a unique <code>doc.json_ld_url</code>, such as
+<code>/meta/start.jsonld</code>.</p>
+<p>Before writing files, the builder compares normalised HTML and JSON-LD
+paths with each other and with the files it will generate for the target.
+These include scripts, styles, island modules, discovery files, headers
+and Worker output. A conflict such as <code>/_edda/routes.json</code> produces
+<code>output_collision</code>. Use trusted paths and a fresh directory. The check
+compares path names and cannot detect aliases through symbolic links.</p>
+<p>During a build, relative <code>href</code> and <code>src</code> values use the directory of
+the declared route. On <code>/docs/start</code>, <code>next?lang=en#top</code>
+becomes <code>/docs/next?lang=en#top</code> even when a visitor opens
+<code>/docs/start/index.html</code>. Fragment-only and query-only links stay local.</p>
+<h2 id="render-markdown">Render Markdown</h2>
+<p>Use <a href="../interchange/">portable articles</a> to share a plain H1-first source
+with blodbok. The portable parser gets route metadata from the runner.
+The following describes the native edda-web TOML convention.</p>
+<p>Add <code>Dep { name: "edda_content", caps: [] }</code> to the packages that use it
+and refresh the lockfile. Read the file in the runner and call
+<code>edda_content.parse_markdown_doc(source)</code>. It returns a <code>ContentDoc</code> with
+<code>meta</code>, <code>raw_markdown</code>, <code>html_body</code> and <code>headings</code>, or fails with a
+<code>ContentError</code>. The <a href="https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/guide.md">example article</a>
+starts with TOML between <code>+++</code> lines.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Requirement or default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>title</code></td>
+<td>Non-empty after trimming</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>50–160 characters after trimming</td>
+</tr>
+<tr>
+<td><code>path</code></td>
+<td>Starts with <code>/</code> and excludes whitespace, <code>?</code>, <code>#</code> and <code>..</code></td>
+</tr>
+<tr>
+<td><code>date</code></td>
+<td>A valid calendar date in <code>YYYY-MM-DD</code> form from 2000 through 2100</td>
+</tr>
+<tr>
+<td><code>section</code>, <code>schema_type</code></td>
+<td>Default to <code>docs</code> and <code>TechArticle</code></td>
+</tr>
+<tr>
+<td><code>draft</code>, <code>tags</code></td>
+<td>Default to <code>false</code> and an empty array of strings</td>
+</tr>
+</tbody>
+</table>
+<p>Render trusted <code>html_body</code> in a document. Pass <code>.Some(article.clone())</code> as
+the last <code>BuildPageInput.new</code> argument for metadata and heading IDs. Add
+the article to <code>BuildSiteInput.content_docs</code> for the documentation index
+and full text. These are separate inputs. Exclude unpublished material
+from both collections before building.</p>
+<h2 id="choose-a-browser-runtime">Choose a browser runtime</h2>
+<p><code>edda_dom.compute_tier(doc.body)</code> selects the highest tier in the tree.
+<code>edda_dom.render_document(doc)</code> adds the corresponding scripts. Both
+JavaScript files ship in the asset directory, even for an all-static
+Tier 0 site.</p>
+<table>
+<thead>
+<tr>
+<th>Page body</th>
+<th>Tier</th>
+<th>Browser loads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plain elements and text</td>
+<td><code>.Tier0</code></td>
+<td>HTML and styles, no framework scripts</td>
+</tr>
+<tr>
+<td>An element with actions</td>
+<td><code>.Tier1</code></td>
+<td><code>/_edda/dom.min.js</code></td>
+</tr>
+<tr>
+<td>An island mount</td>
+<td><code>.Tier2</code></td>
+<td><code>/_edda/island.min.js</code> including Tier 1 controls, plus one cohort WASM module</td>
+</tr>
+</tbody>
+</table>
+<p>For styles, pass CSS in <code>BuildSiteInput.css_text</code>. To build rules in Blood,
+create a sheet with <code>edda_dom.StyleSheet.new()</code>. Apply the class returned
+by <code>sheet.scope(name, declarations)</code> with <code>edda_dom.attr("class", cls)</code>
+and supply <code>sheet.render()</code> as the CSS. The builder links a content-hashed
+file on every built page.</p>
+<h3 id="attach-an-action">Attach an action</h3>
+<p>Use <code>edda_dom.button_action(attrs, action, children)</code> for a single
+<code>edda_dom.Action</code>. It defaults to <code>type="button"</code>. The
+<a href="https://github.com/eddacraft/edda-web/blob/main/js/dom.js">DOM runtime</a> delegates clicks and tab navigation.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Supply</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CopyText</code></td>
+<td><code>target_selector</code> for the source. An unmatched selector is copied literally. Add a <code>data-edda-feedback</code> attribute with the ID of a status element for success and failure messages.</td>
+</tr>
+<tr>
+<td><code>ToggleAttr</code></td>
+<td><code>target_id</code> and <code>attr</code>, such as <code>hidden</code> in the packing list</td>
+</tr>
+<tr>
+<td><code>SwitchTab</code></td>
+<td><code>group</code> and <code>index</code>. Pair with <code>data-edda-panel</code> and <code>data-edda-panel-idx</code> on each panel. Set initial roles, selected state and focus order in the HTML.</td>
+</tr>
+<tr>
+<td><code>ToggleTheme</code></td>
+<td><code>storage_key</code> for the preference. Style the document root's <code>data-theme</code> attribute for <code>light</code> and <code>dark</code>.</td>
+</tr>
+<tr>
+<td><code>ToggleDialog</code></td>
+<td><code>dialog_id</code> of a dialog to open or close</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mount-an-island">Mount an island</h3>
+<ol>
+<li>Add a dependency on <code>edda_island</code> with <code>caps: []</code>. Define state, a
+message type, an initialiser that reads JSON props, an update function
+and a function that builds an <code>edda_island.View&lt;Msg&gt;</code>. Use the same
+initial view for server rendering and hydration.</li>
+<li>Return <code>edda_island.mount_island(module_name, island_id, props_json, trigger, view)</code> in the page body. Give each mount a unique HTML ID and
+keep props public. The helper renders <code>data-ei</code> markers so the browser
+can reuse the elements. Choose <code>.Load</code>, <code>.Idle</code>, <code>.Visible</code> or
+<code>.Interact</code>. The last starts hydration on pointer entry, focus or
+click. It does not replay that first interaction.</li>
+<li>Set <code>island_wasm_entry</code> to a Blood entry such as
+<code>eddacraft_islands.island_root</code> in the <a href="https://github.com/eddacraft/edda-web/blob/main/sites/eddacraft_islands/islands.blood">showcase</a>.
+<code>edda_island.plan_cohorts</code> groups pages with the same set of module
+names. The builder compiles the <strong>same supplied entry</strong> for every
+cohort. It must open every mounted module. A missing or failing entry
+stops the build. A successful compile still needs a browser check.</li>
+<li>The <a href="https://github.com/eddacraft/edda-web/blob/main/js/island.js">island runtime</a> opens a handle per mount and
+hydrates it. <code>IslandHost.binding_at(slot)</code> maps each event to a message.
+Input and change events send the control value, keydown sends the key,
+and click and submit send an empty string. The host updates the view
+and returns EDOP v1 DOM patches. A larger buffer uses the flush export
+to retrieve the same patch.</li>
+<li>Call <code>closeIsland(root)</code> from <code>/_edda/island.min.js</code> before removing a
+mount. It cancels pending work and releases the handle. See
+<a href="#keyed-rows-and-browser-commands">keyed rows and browser commands</a>
+for timers, fetch and navigation. The runtime installs automatically.
+<code>installIslands(document)</code> can discover added mounts or retry a failed
+installation. Its promise covers immediate mounts only.</li>
+</ol>
+<h3 id="keyed-rows-and-browser-commands">Keyed rows and browser commands</h3>
+<p>Use <code>v.key(row_id)</code> inside the element builder for a list row. Within one
+parent the first occurrence of each key owns its node and event slots.
+Reordering uses the EDOP append operation to move that node. A changed tag
+or a second occurrence of the same key gets a fresh node. Unkeyed siblings
+keep positional matching. Keys stay out of the SSR markup.</p>
+<p>Use <code>v.on_command(id, msg)</code> on each render that should receive a reply. IDs
+are local to an island and must fit in 31 bits. Give concurrent requests
+distinct IDs. Emit the operation only on the initiating render so a reply
+does not trigger another request. The update function receives the
+registered message and a JSON string through the normal event ABI.</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Reply</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>v.fetch(id, url)</code></td>
+<td>GET response with <code>status</code> and text <code>body</code>, or <code>error</code> on rejection</td>
+</tr>
+<tr>
+<td><code>v.timer(id, ms)</code></td>
+<td><code>{}</code> once after the delay. Reusing the ID replaces the timer.</td>
+</tr>
+<tr>
+<td><code>v.cancel_timer(id)</code></td>
+<td>Cancels that island's pending timer without a reply</td>
+</tr>
+<tr>
+<td><code>v.push_history(id, url)</code></td>
+<td><code>url</code> after pushState, or <code>error</code> on failure</td>
+</tr>
+<tr>
+<td><code>v.on_navigation(id)</code></td>
+<td>Current <code>url</code> on each popstate event</td>
+</tr>
+</tbody>
+</table>
+<p>Call the runtime's <code>closeIsland(root)</code> before removing the mount. It cancels
+pending work, detaches navigation listeners and closes the WASM handle.
+<a href="https://github.com/eddacraft/edda-web/blob/main/tests/command_cohort/cohort.blood">The test cohort</a> shows the Blood side.
+Run <code>node js/dom_test.mjs</code> from the framework root with Node 24 and the
+Blood toolchain to compile it and test both runtime builds.</p>
+<h2 id="handle-an-edge-request">Handle an Edge request</h2>
+<p>The generated <code>handle_edge</code> in <code>site.blood</code> checks the path and method.
+When adding a route, update the handler as well as the route table.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="keyword">pub</span> <span class="keyword">fn</span> <span class="command">handle_edge</span>(req: edda_edge.EdgeRequest) -&gt; edda_edge.EdgeResponse {
+    <span class="keyword">if</span> req.path != <span class="string">&quot;/api/health&quot;</span> {
+        <span class="keyword">return</span> edda_edge.EdgeResponse.<span class="command">not_found</span>(<span class="string">&quot;unknown_path&quot;</span>)
+    }
+    <span class="keyword">if</span> req.method != <span class="string">&quot;GET&quot;</span> &amp;&amp; req.method != <span class="string">&quot;HEAD&quot;</span> {
+        <span class="keyword">return</span> edda_edge.EdgeResponse.<span class="command">method_not_allowed</span>(<span class="string">&quot;GET, HEAD&quot;</span>)
+    }
+    edda_edge.EdgeResponse.<span class="command">json</span>(<span class="number">200u16</span>, <span class="string">&quot;{\&quot;status\&quot;:\&quot;ok\&quot;}&quot;</span>)
+        .<span class="command">with_cache_control</span>(<span class="string">&quot;no-store&quot;</span>)
+}</code></pre></div>
+<p>The starter tests the handler directly in <code>site_tests.blood</code>. Here is a
+short version of its method check.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="keyword">test</span> <span class="string">&quot;health rejects writes&quot;</span> {
+    <span class="keyword">let</span> reply = <span class="command">handle_edge</span>(edda_edge.EdgeRequest.<span class="command">post_json</span>(<span class="string">&quot;/api/health&quot;</span>, <span class="string">&quot;{}&quot;</span>))
+    <span class="keyword">assert</span> reply.status == <span class="number">405u16</span>
+    <span class="keyword">assert</span> reply.<span class="command">header</span>(<span class="string">&quot;allow&quot;</span>) == .Some(<span class="string">&quot;GET, HEAD&quot;</span>)
+}</code></pre></div>
+<p><code>EdgeRequest</code> carries <code>method</code>, <code>url</code>, <code>path</code>, <code>query</code>, <code>headers</code>, a text
+<code>body</code> and optional <code>access</code>. Use <code>req.header(name)</code> for case-insensitive
+lookup. Use <code>EdgeRequest.get(path).with_query(query)</code> to test a query.
+<code>EdgeResponse.json</code> takes an already encoded string. Use <code>std.json.encode</code>
+for structured values. <code>text</code>, <code>html</code>, <code>redirect</code> and <code>ssr_document</code> also
+take a status. <code>ssr_document</code> renders a document with security headers.
+Link <code>/assets/site.css</code> explicitly for dynamic pages that need the site CSS.</p>
+<h3 id="connect-the-host">Connect the host</h3>
+<ul>
+<li>The <a href="https://github.com/eddacraft/edda-web/blob/main/cli/edda_web/starter/runner/runner.blood.in">native runner</a>
+accepts <code>build</code> and JSON <code>BuildOptions</code> as arguments and writes a JSON
+<code>BuildReceipt</code> to stdout. During <code>dev</code>, static GET and HEAD requests take
+precedence. Each remaining site request runs a fresh <code>fetch</code> process
+with JSON <code>EdgeRequest</code> on stdin and JSON <code>EdgeResponse</code> on stdout.
+Write diagnostics to stderr. The CLI sets a ten-second timeout and
+returns 502 on runner failure or invalid response JSON. The development
+server forwards only <code>accept</code>, <code>content-type</code>, <code>authorization</code>,
+<code>user-agent</code>, <code>cookie</code>, <code>if-none-match</code> and <code>x-requested-with</code>.</li>
+<li>The <a href="https://github.com/eddacraft/edda-web/blob/main/cli/edda_web/starter/wasm.blood.in">starter WASM entry</a>
+uses synchronous <code>edda_edge_fetch</code> with <code>LastReplyCache</code>. Keep
+<code>edda_edge_flush</code> for encoded replies over 16 KiB. The generated Worker
+limits incoming bodies to 1,048,576 bytes and expects UTF-8. Oversized
+bodies return 413. Invalid UTF-8 returns 400.</li>
+<li>Test injected services with <code>EdgeKv.Memory</code>, <code>EdgeKv.Seeded</code> or
+<code>EdgeKv.ReadOnly</code>, <code>EdgeEnv.Empty</code> or <code>EdgeEnv.FromPairs</code>, and
+<code>EdgeClock.Fixed</code>. The default clock is fixed too. For persistent
+operations use a request handle and the begin, resume, flush and close
+exports described in <a href="../storage/#worker-kv">Worker KV</a> and
+<a href="../storage/">D1 and R2</a>. Binding a namespace alone leaves the starter
+on its synchronous in-memory path.</li>
+<li>Use <code>req.access</code> for <a href="../access/">Cloudflare Access</a> identity. Enforce
+permissions in the handler. Only trust request envelopes from your host.</li>
+</ul>
+<p>For a custom Worker host, <code>edda_edge.render_worker_mjs_with(config)</code> takes
+a <a href="https://github.com/eddacraft/edda-web/blob/main/pkg/edda_edge/cloudflare.blood">WorkerConfig</a>. Start with
+<code>WorkerConfig.new("./edda_app.wasm")</code>. The default static prefixes are
+<code>/_edda/</code> and <code>/assets/</code>. The host reserves <code>x-edda-env-*</code> headers and
+forwards no environment values by default. Use <code>with_public_env_keys</code>
+only for public strings and <code>EdgeEnv.RequestOverlay</code> to read them. These
+settings belong to the host generator. The CLI exposes no flags for them.</p>
+<h2 id="inspect-the-build">Inspect the build</h2>
+<p><code>edda_build.build_site(site, options)</code> takes a <code>BuildSiteInput</code> and
+<code>BuildOptions</code>. Use <code>BuildOptions.static_site(dir)</code>,
+<code>BuildOptions.cloudflare(dir, name)</code> or <code>BuildOptions.development(dir)</code>.</p>
+<table>
+<thead>
+<tr>
+<th><code>BuildSiteInput</code> field</th>
+<th>Value to supply</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>route_table</code>, <code>pages</code></td>
+<td>The route declarations and concrete documents to render</td>
+</tr>
+<tr>
+<td><code>content_docs</code>, <code>css_text</code></td>
+<td>The articles to index and the site stylesheet</td>
+</tr>
+<tr>
+<td><code>island_wasm_entry</code></td>
+<td>Browser entry symbol, or <code>""</code> with no islands</td>
+</tr>
+<tr>
+<td><code>edge_wasm_entry</code></td>
+<td>Server entry symbol, such as <code>field_guide.wasm_root</code>. Required for Cloudflare builds.</td>
+</tr>
+<tr>
+<td><code>access_paths</code></td>
+<td>Protected prefixes. Defaults to <code>[]</code> for a public site.</td>
+</tr>
+<tr>
+<td><code>public_env_keys</code></td>
+<td>Public Worker environment names forwarded as <code>x-edda-env-*</code>. Defaults to <code>[]</code>. The showcase sets <code>EDDA_REGION</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>The returned <code>BuildReceipt</code> includes paths, pages, assets, cohorts,
+Worker sizes, <code>requires_access</code> and <code>verification_input</code>. The CLI prints a
+summary. On failure, inspect <code>BuildError</code> for the policy, path, missing
+tool, compiler diagnostic, Brotli error or verification violations.</p>
+<h3 id="files-for-agents-and-crawlers">Files for agents and crawlers</h3>
+<table>
+<thead>
+<tr>
+<th>Generated file</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/llms.txt</code></td>
+<td>Non-draft documents grouped by section, plus public pages and public literal GET routes available on the target</td>
+</tr>
+<tr>
+<td><code>/llms-full.txt</code></td>
+<td>Metadata and raw Markdown for every non-draft entry in <code>content_docs</code></td>
+</tr>
+<tr>
+<td><code>/sitemap.xml</code>, <code>/robots.txt</code></td>
+<td>Deduplicated URLs and dates, plus crawler instructions allowing all paths</td>
+</tr>
+<tr>
+<td><code>/_edda/ld/*.jsonld</code></td>
+<td>Schema.org metadata linked from each built page. Without article metadata, dates default to the compatibility date.</td>
+</tr>
+<tr>
+<td><code>/_edda/routes.json</code></td>
+<td>Paths, modes, tiers, HTML files, JSON-LD links and island details. Built pages include HTML byte counts and a BLAKE3 hash prefix. Dynamic entries use declared tiers and have no measured HTML.</td>
+</tr>
+<tr>
+<td><code>/_edda/openapi.json</code></td>
+<td>OpenAPI 3.1.0 discovery for Edge routes with path parameters and generic 200 responses. Static builds have empty <code>paths</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><code>public_index: false</code> suppresses route-based entries in <code>llms.txt</code> and
+the sitemap. It cannot hide a document in <code>content_docs</code> or remove metadata
+from the route manifest and OpenAPI. A page with attached article metadata marked
+as a draft fails verification before writing files. The builder cannot detect draft
+text copied into an unrelated view. Always build into a fresh directory
+so previously published files cannot survive a later exclusion.</p>
+<h3 id="verification-limits">Verification limits</h3>
+<p><code>edda_verify.check_full_build</code> checks the rendered pages, collected links,
+static anchors, tiers, asset budgets and five required non-empty files
+(<code>llms.txt</code>, <code>llms-full.txt</code>, sitemap, robots and the route manifest).
+Inspect OpenAPI and JSON-LD separately. Raw HTML is limited to 262,144
+bytes per page. The verifier requires non-empty browser assets and checks
+Brotli sizes below 3,072 bytes for Tier 1 JavaScript, at most 4,096 for
+Tier 2 JavaScript and at most 65,536 for each browser WASM module.</p>
+<p><code>verify</code> also explores static page links from <code>/</code> or the first page. A
+dynamic GET pattern can satisfy a link during development. A POST-only
+route cannot. A static build needs a real static destination. The proof
+does not execute handlers, follow external URLs or exercise browser
+events. Run the <a href="https://github.com/eddacraft/edda-web/blob/main/CONTRIBUTING.md#browser-checks">browser checks</a> and test the
+<a href="../deployment/#smoke-checks">deployment target</a> separately.</p>
+<h2 id="optional-javascript-policy-for-generated-pages">Optional JavaScript policy for generated pages</h2>
+<p>Set <code>BuildSiteInput.js_mode</code> in the trusted Blood runner. New starters use
+<code>"runtime"</code>. Existing runners that omit it retain their tier checks and show
+<code>unclassified</code> in the build receipt. To opt in, start with a clean output
+directory and run <code>edda-web verify</code> and <code>edda-web build</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Ceiling</th>
+<th>What the builder accepts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code></td>
+<td>Tier 0 structured pages</td>
+</tr>
+<tr>
+<td><code>runtime</code></td>
+<td>Also the framework runtime selected by the tier</td>
+</tr>
+<tr>
+<td><code>explicit</code></td>
+<td>Also one reviewed, self-contained module per interactive page</td>
+</tr>
+<tr>
+<td><code>unrestricted</code></td>
+<td>Legacy markup and unpinned integration code, subject to existing tier checks</td>
+</tr>
+</tbody>
+</table>
+<p>A blank <code>BuildPageInput.js_mode</code> inherits the site ceiling. A declared page
+may narrow it. Tier 0 automatically narrows to <code>none</code> on classified sites.
+A declared site also sets a combined Brotli budget per page through
+<code>js_budget</code> (4,096 bytes by default). This counts the selected framework
+runtime plus the generated integration file. Framework limits still apply.</p>
+<p>For an explicit integration, set the site ceiling to <code>"explicit"</code> and assign
+the following to a Tier 1 or Tier 2 page. Supply the reviewed source and a
+separately stored pin from <code>edda_build.blake3_content_hash</code> over its UTF-8
+bytes. Recomputing the expected pin at build time would defeat the check.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code>page.integration = .Some(edda_build.JsIntegration {
+    name: <span class="string">&quot;theme&quot;</span>, version: <span class="string">&quot;1&quot;</span>, capabilities: [<span class="string">&quot;dom&quot;</span>],
+    source: <span class="keyword">move</span> source, pin: <span class="keyword">move</span> reviewed_pin,
+})</code></pre></div>
+<p>Use structured DOM nodes. Constrained pages reject raw HTML (including
+pre-rendered Markdown), custom head links, inline handlers and unsupported
+element or attribute names. Convert these inputs before migration. A clean
+build still contains shared assets that an individual route never loads.</p>
+<p>The check covers files generated for static pages. The native runner and
+pinned source must be trusted. Capability names are declarations. Common
+loader tokens are rejected conservatively, including inside comments or
+strings. This check cannot prove arbitrary JavaScript behaviour. Review
+the whole source and isolate untrusted code outside the page. Dynamic
+handlers, post-build changes, delivered headers and code loaded at runtime
+are outside this check. Unrestricted and unclassified routes have no
+complete inventory guarantee. No mode certifies a secret-handling path.</p>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="prev" href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span><small>Previous</small>First page</span></a><a rel="next" href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><small>Next</small>Portable Markdown</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#edda-web-api-reference" class="level0">Overview</a><a href="#commands" class="level2">Commands</a><a href="#add-a-static-page" class="level2">Add a static page</a><a href="#match-a-route" class="level2">Match a route</a><a href="#map-a-url-to-a-file" class="level3">Map a URL to a file</a><a href="#render-markdown" class="level2">Render Markdown</a><a href="#choose-a-browser-runtime" class="level2">Choose a browser runtime</a><a href="#attach-an-action" class="level3">Attach an action</a><a href="#mount-an-island" class="level3">Mount an island</a><a href="#keyed-rows-and-browser-commands" class="level3">Keyed rows and browser commands</a><a href="#handle-an-edge-request" class="level2">Handle an Edge request</a><a href="#connect-the-host" class="level3">Connect the host</a><a href="#inspect-the-build" class="level2">Inspect the build</a><a href="#files-for-agents-and-crawlers" class="level3">Files for agents and crawlers</a><a href="#verification-limits" class="level3">Verification limits</a><a href="#optional-javascript-policy-for-generated-pages" class="level2">Optional JavaScript policy for generated pages</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># edda-web API reference
+
+Use the CLI to select a site and build target. Use Blood to define the
+routes, documents, interactive controls and request handlers. Start with a
+[standalone site](https://github.com/eddacraft/edda-web/blob/main/README.md#standalone-sites) or inspect the
+[Markdown example](https://github.com/eddacraft/edda-web/tree/main/docs/examples/guide-site).
+
+## Commands
+
+Run these commands in a **trusted workspace**. From the site root, `build`,
+`dev` and `verify` compile and execute the native runner in `edda.toml` with
+your user privileges. In the framework root they use the bundled showcase
+when there is no manifest.
+
+| Command | Behaviour and defaults |
+| --- | --- |
+| `edda-web help` | Show usage. No arguments, `--help` and `-h` also work. |
+| `edda-web --version` | Print `edda-web v0.2.0-rc.1` for this release candidate. |
+| `edda-web secret-release-report DIR REV RECEIVER_SHA256` | Emit a deterministic review record for the [closed sign-in profile](https://github.com/eddacraft/edda-web/blob/main/docs/specs/zero-js.md#zj-07-offline-release-protocol). |
+| `edda-web verify-secret-release DIR REV RECEIVER_SHA256 APPROVAL HOST` | Verify freshly unpacked output against independent approval and host records. Does not run a site adapter. |
+| `edda-web new DIR [--force]` | Copy the starter and seven library packages into a new or empty directory, then run `blood pkg lock --offline` automatically. If the cache is cold, run `blood pkg lock` in the new directory. Empty names, `.`, `..` and the current directory are refused. A non-empty target is refused unless `--force` is passed. |
+| `edda-web build [--target cloudflare\|static] [--out-dir DIR] [--worker-name NAME] [--origin URL]` | Default to `cloudflare` and `dist`. Write files, check the build and print a receipt. `--origin URL` (or `EDDA_ORIGIN` when `--origin` is omitted) overrides the site&#39;s `http(s)://host[:port]` origin across canonical tags, JSON-LD, `sitemap.xml`, `robots.txt`, LLM indexes, `routes.json` and `openapi.json`. See [deployment](deployment.md) for output paths and replacement rules. |
+| `edda-web verify [--out-dir DIR]` | Rebuild in development mode, check the result and explore the navigation graph. Use a temporary directory under `target/` by default. An explicit directory keeps the files directly in `DIR`. |
+| `edda-web dev [--port PORT] [--out-dir DIR]` | Build into `DIR/static/` and serve on `127.0.0.1`. Defaults are `target/dev-dist` and port `4173`. Valid ports are 1–65535. The previous `DIR/static/` tree is removed first so stale files cannot shadow routes. |
+
+Options with values accept both `--out-dir public` and `--out-dir=public`
+syntax. Success returns 0. An invalid option on `build`, `verify` or `dev`,
+a compilation failure or a failed build check returns 1 with diagnostics
+on stderr. Discard a failed build&#39;s output.
+
+Use `EDDA_WEB_ROOT` to locate the starter and libraries for `new` if you
+moved the executable. `BLOOD_BIN`, `BLOOD_WASM_LD` and `EDDA_BROTLI_BIN`
+select tool paths before the usual `PATH` search. An existing site builds
+with its own copy of `pkg/`. Check that copy when the manifest version
+differs from the CLI.
+
+## Add a static page
+
+In a project created with `edda-web new field-guide`, `edda.toml` selects
+`runner = &quot;field_guide_runner.main&quot;`. Keep the site and island packages at
+`caps: []` and `test_caps: []`. The native runner reads files and calls
+`edda_build.build_site`. Pass plain values into rendering code. The DOM,
+router, content, island, edge and verification libraries declare no host
+capabilities.
+
+Add this function to `site.blood`. Use `text` for ordinary strings.
+`raw_html`, inline CSS and the `style` and `srcset` attributes take trusted
+input. Capability checks do not sanitise content.
+
+```blood
+pub fn packing_document() -&gt; edda_dom.Document {
+    let body = edda_dom.main_el([], [
+        edda_dom.h1([], [edda_dom.text(&quot;Packing list&quot;)]),
+        edda_dom.button_action(
+            [edda_dom.attr(&quot;aria-controls&quot;, &quot;kit&quot;), edda_dom.attr(&quot;aria-expanded&quot;, &quot;false&quot;)],
+            .ToggleAttr { target_id: &quot;kit&quot;, attr: &quot;hidden&quot; },
+            [edda_dom.text(&quot;Show or hide equipment&quot;)],
+        ),
+        edda_dom.p([edda_dom.attr(&quot;id&quot;, &quot;kit&quot;), edda_dom.attr(&quot;hidden&quot;, &quot;&quot;)],
+            [edda_dom.text(&quot;Pack a compass and a paper map.&quot;)]),
+    ])
+    edda_dom.Document.new(&quot;Packing list&quot;, &quot;Equipment for the walk.&quot;,
+        &quot;https://example.com/packing&quot;, move body)
+}
+```
+
+Register the page in `routes()` before `move table`. Give each route a
+distinct ID. Use your site&#39;s origin in both `RouteTable.new` and the
+document&#39;s canonical URL.
+
+```blood
+assert (try table.add(edda_router.RouteSpec {
+    id: &quot;packing&quot;, method: .Get, pattern: &quot;/packing&quot;, mode: .Static,
+    expected_tier: .Tier1, summary: &quot;Packing list&quot;, public_index: true,
+})).is_ok()
+```
+
+In `runner/runner.blood`, replace the `pages` field in `bundle()`. The
+builder renders these entries and checks each entry&#39;s `expected_tier`.
+Keep this value aligned with the route declaration.
+
+```blood
+pages: [
+    edda_build.BuildPageInput.new(&quot;/&quot;, .Tier0, field_guide.home_document(), .None),
+    edda_build.BuildPageInput.new(&quot;/packing&quot;, .Tier1, field_guide.packing_document(), .None),
+],
+```
+
+In `home_document()`, add this link to the children of `main_el`.
+
+```blood
+edda_dom.a([edda_dom.attr(&quot;href&quot;, &quot;/packing&quot;)], [edda_dom.text(&quot;Packing list&quot;)]),
+```
+
+Run `edda-web verify`, then `edda-web dev`. Open `http://127.0.0.1:4173/`
+and follow **Packing list**. Activate the button twice to show and hide
+the equipment and check that `aria-expanded` follows its visibility.
+Restart `dev` after editing Blood or Markdown. The server watches the
+built static tree. It injects a script that listens on `/_edda/reload`
+even on Tier 0 pages. Inspect the built HTML for script counts.
+
+## Match a route
+
+`edda_router.RouteTable.new(origin, site_name, site_tagline)` creates an
+empty table. `table.add(spec)` can fail with `EmptyPattern`,
+`MissingLeadingSlash`, `InvalidParam` or `DuplicateRoute`. For one method,
+`/walks/{id}` and `/walks/{name}/` count as the same pattern.
+
+- Use a concrete GET path for each `.Static` page. The builder does not
+  expand parameters into files. Reserve `.EdgeSsr` for dynamic HTML and
+  `.EdgeApi` for endpoints served by your handler.
+- `table.match_url(method, path)` returns an optional `RouteMatch` with
+  `route_id`, `mode` and decoded parameters. It prefers literal paths,
+  then parameterised paths, then wildcards. A final `{*rest}` captures one or more
+  segments. Use unique ASCII identifier names and `matched.param(&quot;rest&quot;)`.
+- Methods are GET, HEAD, POST, PUT, DELETE, PATCH and OPTIONS. HEAD falls
+  back to GET when there is no HEAD match. `table.allowed_methods(path)`
+  includes this fallback. The table describes routes. Your handler
+  decides how to dispatch them and how to respond to unsupported methods.
+- `edda_router.parse_query(req.query)` preserves repeated keys.
+  `edda_router.query_get(pairs, &quot;tag&quot;)` returns the first value. A literal
+  `+` becomes a space in queries and stays a plus sign in path parameters.
+
+### Map a URL to a file
+
+| Route | HTML file | Default JSON-LD URL |
+| --- | --- | --- |
+| `/` | `index.html` | `/_edda/ld/index.jsonld` |
+| `/docs/start` | `docs/start/index.html` | `/_edda/ld/docs__start.jsonld` |
+| `/404.html` | `404.html` | `/_edda/ld/404.jsonld` |
+
+Choose paths that yield distinct files under both mappings. For example,
+`/docs/start` and `/docs__start` share a default JSON-LD URL. Choose a
+different route or give one document a unique `doc.json_ld_url`, such as
+`/meta/start.jsonld`.
+
+Before writing files, the builder compares normalised HTML and JSON-LD
+paths with each other and with the files it will generate for the target.
+These include scripts, styles, island modules, discovery files, headers
+and Worker output. A conflict such as `/_edda/routes.json` produces
+`output_collision`. Use trusted paths and a fresh directory. The check
+compares path names and cannot detect aliases through symbolic links.
+
+During a build, relative `href` and `src` values use the directory of
+the declared route. On `/docs/start`, `next?lang=en#top`
+becomes `/docs/next?lang=en#top` even when a visitor opens
+`/docs/start/index.html`. Fragment-only and query-only links stay local.
+
+## Render Markdown
+
+Use [portable articles](interchange.md) to share a plain H1-first source
+with blodbok. The portable parser gets route metadata from the runner.
+The following describes the native edda-web TOML convention.
+
+Add `Dep { name: &quot;edda_content&quot;, caps: [] }` to the packages that use it
+and refresh the lockfile. Read the file in the runner and call
+`edda_content.parse_markdown_doc(source)`. It returns a `ContentDoc` with
+`meta`, `raw_markdown`, `html_body` and `headings`, or fails with a
+`ContentError`. The [example article](https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/guide.md)
+starts with TOML between `+++` lines.
+
+| Field | Requirement or default |
+| --- | --- |
+| `title` | Non-empty after trimming |
+| `description` | 50–160 characters after trimming |
+| `path` | Starts with `/` and excludes whitespace, `?`, `#` and `..` |
+| `date` | A valid calendar date in `YYYY-MM-DD` form from 2000 through 2100 |
+| `section`, `schema_type` | Default to `docs` and `TechArticle` |
+| `draft`, `tags` | Default to `false` and an empty array of strings |
+
+Render trusted `html_body` in a document. Pass `.Some(article.clone())` as
+the last `BuildPageInput.new` argument for metadata and heading IDs. Add
+the article to `BuildSiteInput.content_docs` for the documentation index
+and full text. These are separate inputs. Exclude unpublished material
+from both collections before building.
+
+## Choose a browser runtime
+
+`edda_dom.compute_tier(doc.body)` selects the highest tier in the tree.
+`edda_dom.render_document(doc)` adds the corresponding scripts. Both
+JavaScript files ship in the asset directory, even for an all-static
+Tier 0 site.
+
+| Page body | Tier | Browser loads |
+| --- | --- | --- |
+| Plain elements and text | `.Tier0` | HTML and styles, no framework scripts |
+| An element with actions | `.Tier1` | `/_edda/dom.min.js` |
+| An island mount | `.Tier2` | `/_edda/island.min.js` including Tier 1 controls, plus one cohort WASM module |
+
+For styles, pass CSS in `BuildSiteInput.css_text`. To build rules in Blood,
+create a sheet with `edda_dom.StyleSheet.new()`. Apply the class returned
+by `sheet.scope(name, declarations)` with `edda_dom.attr(&quot;class&quot;, cls)`
+and supply `sheet.render()` as the CSS. The builder links a content-hashed
+file on every built page.
+
+### Attach an action
+
+Use `edda_dom.button_action(attrs, action, children)` for a single
+`edda_dom.Action`. It defaults to `type=&quot;button&quot;`. The
+[DOM runtime](https://github.com/eddacraft/edda-web/blob/main/js/dom.js) delegates clicks and tab navigation.
+
+| Action | Supply |
+| --- | --- |
+| `CopyText` | `target_selector` for the source. An unmatched selector is copied literally. Add a `data-edda-feedback` attribute with the ID of a status element for success and failure messages. |
+| `ToggleAttr` | `target_id` and `attr`, such as `hidden` in the packing list |
+| `SwitchTab` | `group` and `index`. Pair with `data-edda-panel` and `data-edda-panel-idx` on each panel. Set initial roles, selected state and focus order in the HTML. |
+| `ToggleTheme` | `storage_key` for the preference. Style the document root&#39;s `data-theme` attribute for `light` and `dark`. |
+| `ToggleDialog` | `dialog_id` of a dialog to open or close |
+
+### Mount an island
+
+1. Add a dependency on `edda_island` with `caps: []`. Define state, a
+   message type, an initialiser that reads JSON props, an update function
+   and a function that builds an `edda_island.View&lt;Msg&gt;`. Use the same
+   initial view for server rendering and hydration.
+2. Return `edda_island.mount_island(module_name, island_id, props_json,
+   trigger, view)` in the page body. Give each mount a unique HTML ID and
+   keep props public. The helper renders `data-ei` markers so the browser
+   can reuse the elements. Choose `.Load`, `.Idle`, `.Visible` or
+   `.Interact`. The last starts hydration on pointer entry, focus or
+   click. It does not replay that first interaction.
+3. Set `island_wasm_entry` to a Blood entry such as
+   `eddacraft_islands.island_root` in the [showcase](https://github.com/eddacraft/edda-web/blob/main/sites/eddacraft_islands/islands.blood).
+   `edda_island.plan_cohorts` groups pages with the same set of module
+   names. The builder compiles the **same supplied entry** for every
+   cohort. It must open every mounted module. A missing or failing entry
+   stops the build. A successful compile still needs a browser check.
+4. The [island runtime](https://github.com/eddacraft/edda-web/blob/main/js/island.js) opens a handle per mount and
+   hydrates it. `IslandHost.binding_at(slot)` maps each event to a message.
+   Input and change events send the control value, keydown sends the key,
+   and click and submit send an empty string. The host updates the view
+   and returns EDOP v1 DOM patches. A larger buffer uses the flush export
+   to retrieve the same patch.
+5. Call `closeIsland(root)` from `/_edda/island.min.js` before removing a
+   mount. It cancels pending work and releases the handle. See
+   [keyed rows and browser commands](#keyed-rows-and-browser-commands)
+   for timers, fetch and navigation. The runtime installs automatically.
+   `installIslands(document)` can discover added mounts or retry a failed
+   installation. Its promise covers immediate mounts only.
+
+### Keyed rows and browser commands
+
+Use `v.key(row_id)` inside the element builder for a list row. Within one
+parent the first occurrence of each key owns its node and event slots.
+Reordering uses the EDOP append operation to move that node. A changed tag
+or a second occurrence of the same key gets a fresh node. Unkeyed siblings
+keep positional matching. Keys stay out of the SSR markup.
+
+Use `v.on_command(id, msg)` on each render that should receive a reply. IDs
+are local to an island and must fit in 31 bits. Give concurrent requests
+distinct IDs. Emit the operation only on the initiating render so a reply
+does not trigger another request. The update function receives the
+registered message and a JSON string through the normal event ABI.
+
+| Operation | Reply |
+| --- | --- |
+| `v.fetch(id, url)` | GET response with `status` and text `body`, or `error` on rejection |
+| `v.timer(id, ms)` | `{}` once after the delay. Reusing the ID replaces the timer. |
+| `v.cancel_timer(id)` | Cancels that island&#39;s pending timer without a reply |
+| `v.push_history(id, url)` | `url` after pushState, or `error` on failure |
+| `v.on_navigation(id)` | Current `url` on each popstate event |
+
+Call the runtime&#39;s `closeIsland(root)` before removing the mount. It cancels
+pending work, detaches navigation listeners and closes the WASM handle.
+[The test cohort](https://github.com/eddacraft/edda-web/blob/main/tests/command_cohort/cohort.blood) shows the Blood side.
+Run `node js/dom_test.mjs` from the framework root with Node 24 and the
+Blood toolchain to compile it and test both runtime builds.
+
+## Handle an Edge request
+
+The generated `handle_edge` in `site.blood` checks the path and method.
+When adding a route, update the handler as well as the route table.
+
+```blood
+pub fn handle_edge(req: edda_edge.EdgeRequest) -&gt; edda_edge.EdgeResponse {
+    if req.path != &quot;/api/health&quot; {
+        return edda_edge.EdgeResponse.not_found(&quot;unknown_path&quot;)
+    }
+    if req.method != &quot;GET&quot; &amp;&amp; req.method != &quot;HEAD&quot; {
+        return edda_edge.EdgeResponse.method_not_allowed(&quot;GET, HEAD&quot;)
+    }
+    edda_edge.EdgeResponse.json(200u16, &quot;{\&quot;status\&quot;:\&quot;ok\&quot;}&quot;)
+        .with_cache_control(&quot;no-store&quot;)
+}
+```
+
+The starter tests the handler directly in `site_tests.blood`. Here is a
+short version of its method check.
+
+```blood
+test &quot;health rejects writes&quot; {
+    let reply = handle_edge(edda_edge.EdgeRequest.post_json(&quot;/api/health&quot;, &quot;{}&quot;))
+    assert reply.status == 405u16
+    assert reply.header(&quot;allow&quot;) == .Some(&quot;GET, HEAD&quot;)
+}
+```
+
+`EdgeRequest` carries `method`, `url`, `path`, `query`, `headers`, a text
+`body` and optional `access`. Use `req.header(name)` for case-insensitive
+lookup. Use `EdgeRequest.get(path).with_query(query)` to test a query.
+`EdgeResponse.json` takes an already encoded string. Use `std.json.encode`
+for structured values. `text`, `html`, `redirect` and `ssr_document` also
+take a status. `ssr_document` renders a document with security headers.
+Link `/assets/site.css` explicitly for dynamic pages that need the site CSS.
+
+### Connect the host
+
+- The [native runner](https://github.com/eddacraft/edda-web/blob/main/cli/edda_web/starter/runner/runner.blood.in)
+  accepts `build` and JSON `BuildOptions` as arguments and writes a JSON
+  `BuildReceipt` to stdout. During `dev`, static GET and HEAD requests take
+  precedence. Each remaining site request runs a fresh `fetch` process
+  with JSON `EdgeRequest` on stdin and JSON `EdgeResponse` on stdout.
+  Write diagnostics to stderr. The CLI sets a ten-second timeout and
+  returns 502 on runner failure or invalid response JSON. The development
+  server forwards only `accept`, `content-type`, `authorization`,
+  `user-agent`, `cookie`, `if-none-match` and `x-requested-with`.
+- The [starter WASM entry](https://github.com/eddacraft/edda-web/blob/main/cli/edda_web/starter/wasm.blood.in)
+  uses synchronous `edda_edge_fetch` with `LastReplyCache`. Keep
+  `edda_edge_flush` for encoded replies over 16 KiB. The generated Worker
+  limits incoming bodies to 1,048,576 bytes and expects UTF-8. Oversized
+  bodies return 413. Invalid UTF-8 returns 400.
+- Test injected services with `EdgeKv.Memory`, `EdgeKv.Seeded` or
+  `EdgeKv.ReadOnly`, `EdgeEnv.Empty` or `EdgeEnv.FromPairs`, and
+  `EdgeClock.Fixed`. The default clock is fixed too. For persistent
+  operations use a request handle and the begin, resume, flush and close
+  exports described in [Worker KV](storage.md#worker-kv) and
+  [D1 and R2](storage.md). Binding a namespace alone leaves the starter
+  on its synchronous in-memory path.
+- Use `req.access` for [Cloudflare Access](access.md) identity. Enforce
+  permissions in the handler. Only trust request envelopes from your host.
+
+For a custom Worker host, `edda_edge.render_worker_mjs_with(config)` takes
+a [WorkerConfig](https://github.com/eddacraft/edda-web/blob/main/pkg/edda_edge/cloudflare.blood). Start with
+`WorkerConfig.new(&quot;./edda_app.wasm&quot;)`. The default static prefixes are
+`/_edda/` and `/assets/`. The host reserves `x-edda-env-*` headers and
+forwards no environment values by default. Use `with_public_env_keys`
+only for public strings and `EdgeEnv.RequestOverlay` to read them. These
+settings belong to the host generator. The CLI exposes no flags for them.
+
+## Inspect the build
+
+`edda_build.build_site(site, options)` takes a `BuildSiteInput` and
+`BuildOptions`. Use `BuildOptions.static_site(dir)`,
+`BuildOptions.cloudflare(dir, name)` or `BuildOptions.development(dir)`.
+
+| `BuildSiteInput` field | Value to supply |
+| --- | --- |
+| `route_table`, `pages` | The route declarations and concrete documents to render |
+| `content_docs`, `css_text` | The articles to index and the site stylesheet |
+| `island_wasm_entry` | Browser entry symbol, or `&quot;&quot;` with no islands |
+| `edge_wasm_entry` | Server entry symbol, such as `field_guide.wasm_root`. Required for Cloudflare builds. |
+| `access_paths` | Protected prefixes. Defaults to `[]` for a public site. |
+| `public_env_keys` | Public Worker environment names forwarded as `x-edda-env-*`. Defaults to `[]`. The showcase sets `EDDA_REGION`. |
+
+The returned `BuildReceipt` includes paths, pages, assets, cohorts,
+Worker sizes, `requires_access` and `verification_input`. The CLI prints a
+summary. On failure, inspect `BuildError` for the policy, path, missing
+tool, compiler diagnostic, Brotli error or verification violations.
+
+### Files for agents and crawlers
+
+| Generated file | Contents |
+| --- | --- |
+| `/llms.txt` | Non-draft documents grouped by section, plus public pages and public literal GET routes available on the target |
+| `/llms-full.txt` | Metadata and raw Markdown for every non-draft entry in `content_docs` |
+| `/sitemap.xml`, `/robots.txt` | Deduplicated URLs and dates, plus crawler instructions allowing all paths |
+| `/_edda/ld/*.jsonld` | Schema.org metadata linked from each built page. Without article metadata, dates default to the compatibility date. |
+| `/_edda/routes.json` | Paths, modes, tiers, HTML files, JSON-LD links and island details. Built pages include HTML byte counts and a BLAKE3 hash prefix. Dynamic entries use declared tiers and have no measured HTML. |
+| `/_edda/openapi.json` | OpenAPI 3.1.0 discovery for Edge routes with path parameters and generic 200 responses. Static builds have empty `paths`. |
+
+`public_index: false` suppresses route-based entries in `llms.txt` and
+the sitemap. It cannot hide a document in `content_docs` or remove metadata
+from the route manifest and OpenAPI. A page with attached article metadata marked
+as a draft fails verification before writing files. The builder cannot detect draft
+text copied into an unrelated view. Always build into a fresh directory
+so previously published files cannot survive a later exclusion.
+
+### Verification limits
+
+`edda_verify.check_full_build` checks the rendered pages, collected links,
+static anchors, tiers, asset budgets and five required non-empty files
+(`llms.txt`, `llms-full.txt`, sitemap, robots and the route manifest).
+Inspect OpenAPI and JSON-LD separately. Raw HTML is limited to 262,144
+bytes per page. The verifier requires non-empty browser assets and checks
+Brotli sizes below 3,072 bytes for Tier 1 JavaScript, at most 4,096 for
+Tier 2 JavaScript and at most 65,536 for each browser WASM module.
+
+`verify` also explores static page links from `/` or the first page. A
+dynamic GET pattern can satisfy a link during development. A POST-only
+route cannot. A static build needs a real static destination. The proof
+does not execute handlers, follow external URLs or exercise browser
+events. Run the [browser checks](https://github.com/eddacraft/edda-web/blob/main/CONTRIBUTING.md#browser-checks) and test the
+[deployment target](deployment.md#smoke-checks) separately.
+
+## Optional JavaScript policy for generated pages
+
+Set `BuildSiteInput.js_mode` in the trusted Blood runner. New starters use
+`&quot;runtime&quot;`. Existing runners that omit it retain their tier checks and show
+`unclassified` in the build receipt. To opt in, start with a clean output
+directory and run `edda-web verify` and `edda-web build`.
+
+| Ceiling | What the builder accepts |
+| --- | --- |
+| `none` | Tier 0 structured pages |
+| `runtime` | Also the framework runtime selected by the tier |
+| `explicit` | Also one reviewed, self-contained module per interactive page |
+| `unrestricted` | Legacy markup and unpinned integration code, subject to existing tier checks |
+
+A blank `BuildPageInput.js_mode` inherits the site ceiling. A declared page
+may narrow it. Tier 0 automatically narrows to `none` on classified sites.
+A declared site also sets a combined Brotli budget per page through
+`js_budget` (4,096 bytes by default). This counts the selected framework
+runtime plus the generated integration file. Framework limits still apply.
+
+For an explicit integration, set the site ceiling to `&quot;explicit&quot;` and assign
+the following to a Tier 1 or Tier 2 page. Supply the reviewed source and a
+separately stored pin from `edda_build.blake3_content_hash` over its UTF-8
+bytes. Recomputing the expected pin at build time would defeat the check.
+
+```blood
+page.integration = .Some(edda_build.JsIntegration {
+    name: &quot;theme&quot;, version: &quot;1&quot;, capabilities: [&quot;dom&quot;],
+    source: move source, pin: move reviewed_pin,
+})
+```
+
+Use structured DOM nodes. Constrained pages reject raw HTML (including
+pre-rendered Markdown), custom head links, inline handlers and unsupported
+element or attribute names. Convert these inputs before migration. A clean
+build still contains shared assets that an individual route never loads.
+
+The check covers files generated for static pages. The native runner and
+pinned source must be trusted. Capability names are declarations. Common
+loader tokens are rejected conservatively, including inside comments or
+strings. This check cannot prove arbitrary JavaScript behaviour. Review
+the whole source and isolate untrusted code outside the page. Dynamic
+handlers, post-build changes, delivered headers and code loaded at runtime
+are outside this check. Unrestricted and unclassified routes have no
+complete inventory guarantee. No mode certifies a secret-handling path.
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>

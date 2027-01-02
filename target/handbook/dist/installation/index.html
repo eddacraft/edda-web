@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="../">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install edda-web v0.2.0-rc.1 · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="../assets/mark.svg">
+<script src="../assets/mode.js"></script>
+<link rel="stylesheet" href="../assets/blodbok.css">
+
+<script defer src="../assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="../assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="../installation/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="../troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Get started</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="install-edda-web-v020-rc1">Install edda-web v0.2.0-rc.1</h1>
+    <article>
+<p>The published v0.2.0-rc.1 SDK and source downloads use <strong>Blood 0.0.28</strong>.
+For those archives, follow the <a href="https://github.com/eddacraft/edda-web/blob/v0.2.0-rc.1/docs/installation.md">tagged installation guide</a>.
+The instructions below prepare the current development checkout. Match
+the compiler to the workspace pin or the archive’s <code>BUILD.txt</code>.</p>
+<p>Use a trusted Linux x86-64 machine. The development workflow uses Ubuntu 24.04 with Blood
+0.0.30, Clang 22, lld 22 and the Brotli command-line tool. The native CLI
+needs this toolchain even when you use the binary SDK. A site runner is a
+local program that runs with your permissions.</p>
+<h2 id="prepare-the-toolchain">Prepare the toolchain</h2>
+<p>Install Clang, lld and Brotli using your package manager. On Ubuntu with
+the LLVM 22 package source configured, use <code>clang-22</code>, <code>lld-22</code> and
+<code>brotli</code>. Add <code>/usr/lib/llvm-22/bin</code> to the front of PATH. The
+<a href="https://github.com/eddacraft/edda-web/blob/main/.github/workflows/ci.yml">CI workflow</a> contains the Ubuntu package
+source and key fingerprint used on the runner.</p>
+<p>If you need Blood, unpack the exact toolchain used by CI in a new directory.
+Keep the whole distribution on disk. Run shell examples in Bash.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command"><span class="keyword">set</span> -euo pipefail</span>
+<span class="command">toolchain=<span class="string">&quot;$HOME/.local/share/edda-blood-0.0.30&quot;</span></span>
+<span class="command">mkdir -p <span class="string">&quot;$HOME/.local/share&quot;</span></span>
+<span class="command">mkdir <span class="string">&quot;$toolchain&quot;</span></span>
+<span class="command">(</span>
+<span class="command">  cd <span class="string">&quot;$toolchain&quot;</span></span>
+<span class="command">  curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.<span class="number">0.30</span>/blood-<span class="number">0.0</span>.<span class="number">30</span>-linux-x86_64.tar.gz -o blood.tar.gz</span>
+<span class="command">  <span class="keyword">echo</span> <span class="string">&#39;634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab  blood.tar.gz&#39;</span> | sha256sum --check</span>
+<span class="command">  tar -xzf blood.tar.gz</span>
+<span class="command">)</span>
+<span class="command"><span class="keyword">export</span> PATH=<span class="string">&quot;$toolchain:$PATH&quot;</span></span>
+<span class="command">blood --version</span>
+<span class="command">clang --version</span>
+<span class="command">wasm-ld --version</span>
+<span class="command">brotli --version</span></code></pre></div>
+<p>For keg-only Linux Homebrew tools, prepend the two directories before
+checking versions.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command"><span class="keyword">export</span> PATH=<span class="string">&quot;$(brew --prefix llvm@22)/bin:$(brew --prefix lld@22)/bin:$PATH&quot;</span></span>
+<span class="command"><span class="keyword">export</span> BLOOD_WASM_LD=<span class="string">&quot;$(command -v wasm-ld)&quot;</span></span></code></pre></div>
+<p>The CLI and fixture builders search <code>BLOOD_WASM_LD</code>, PATH, then common
+Homebrew locations. For direct <code>blood build</code> commands targeting WASM,
+put the linker on PATH or set <code>BLOOD_WASM_LD</code> to its absolute path.
+The CLI also recognises <code>BLOOD_BIN</code> and <code>EDDA_BROTLI_BIN</code>. Keep the
+commands themselves on PATH for the scripts.</p>
+<h2 id="choose-an-archive">Choose an archive</h2>
+<p>The download examples below use the published release and require the
+0.0.28 toolchain. For 0.0.30, <a href="#package-a-local-checkout">package a local checkout</a>
+or use a CI bundle whose build metadata confirms that compiler.</p>
+<p>Download the verified archives, build metadata and checksums from the
+<a href="https://github.com/eddacraft/edda-web/releases/tag/v0.2.0-rc.1">v0.2.0-rc.1 GitHub prerelease</a>.
+Successful
+<a href="https://github.com/eddacraft/edda-web/actions/workflows/ci.yml">main CI runs</a>
+also retain <code>edda-web-&lt;full SHA&gt;-&lt;attempt&gt;</code> bundles for three days when
+evaluating a newer commit on <code>main</code>. Check the release or run and commit
+in GitHub before executing anything. <code>SHA256SUMS</code> detects damaged files.
+It cannot authenticate an archive obtained from an untrusted source.</p>
+<p>Download the Linux x86-64 SDK (or the source archive below), provenance
+record and checksum manifest into an empty directory, compare the
+<code>commit</code> line in <code>BUILD.txt</code> with the release revision, and compare the
+listed glibc requirements with your host. Extract <strong>one</strong> archive in an
+empty directory. Both use the same top-level name.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command">base=https://github.com/eddacraft/edda-web/releases/download/v0.<span class="number">2.0</span>-rc.<span class="number">1</span></span>
+<span class="command">curl -fsSLO <span class="string">&quot;$base/edda-web-0.2.0-rc.1-linux-x86_64.tar.gz&quot;</span></span>
+<span class="command">curl -fsSLO <span class="string">&quot;$base/BUILD.txt&quot;</span></span>
+<span class="command">curl -fsSLO <span class="string">&quot;$base/SHA256SUMS&quot;</span></span>
+<span class="command">sha256sum --ignore-missing --check SHA256SUMS</span>
+<span class="command">cat BUILD.txt</span>
+<span class="command">getconf GNU_LIBC_VERSION</span>
+<span class="command">tar -xzf edda-web-<span class="number">0.2</span>.<span class="number">0</span>-rc.<span class="number">1</span>-linux-x86_64.tar.gz</span>
+<span class="command"><span class="keyword">export</span> sdk=<span class="string">&quot;$PWD/edda-web-0.2.0-rc.1&quot;</span></span>
+<span class="command"><span class="keyword">export</span> PATH=<span class="string">&quot;$sdk/bin:$PATH&quot;</span></span>
+<span class="command">(cd <span class="string">&quot;$sdk&quot;</span> &amp;&amp; blood pkg fetch)</span>
+<span class="command">edda-web --version</span></code></pre></div>
+<p>Expect <code>edda-web v0.2.0-rc.1</code>. Keep the SDK together. The CLI finds
+templates under <code>cli/edda_web/starter</code> and libraries under <code>pkg</code>.
+If you move the executable elsewhere, set <code>EDDA_WEB_ROOT="$sdk"</code>.
+Unset a previous <code>EDDA_WEB_ROOT</code> before switching SDKs.</p>
+<h3 id="build-from-source">Build from source</h3>
+<p>Use the source archive when rebuilding for your host. Check its checksum
+and revision as above. From an empty directory, download and verify the
+source archive in place of the binary extraction.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command">base=https://github.com/eddacraft/edda-web/releases/download/v0.<span class="number">2.0</span>-rc.<span class="number">1</span></span>
+<span class="command">curl -fsSLO <span class="string">&quot;$base/edda-web-0.2.0-rc.1-source.tar.gz&quot;</span></span>
+<span class="command">curl -fsSLO <span class="string">&quot;$base/BUILD.txt&quot;</span></span>
+<span class="command">curl -fsSLO <span class="string">&quot;$base/SHA256SUMS&quot;</span></span>
+<span class="command">sha256sum --ignore-missing --check SHA256SUMS</span>
+<span class="command">tar -xzf edda-web-<span class="number">0.2</span>.<span class="number">0</span>-rc.<span class="number">1</span>-<span class="keyword">source</span>.tar.gz</span>
+<span class="command"><span class="keyword">export</span> sdk=<span class="string">&quot;$PWD/edda-web-0.2.0-rc.1&quot;</span></span>
+<span class="command">(cd <span class="string">&quot;$sdk&quot;</span> &amp;&amp; blood pkg fetch &amp;&amp; blood build --release -o target/edda-web)</span>
+<span class="command"><span class="keyword">export</span> PATH=<span class="string">&quot;$sdk/target:$PATH&quot;</span></span>
+<span class="command">edda-web --version</span></code></pre></div>
+<p>For a trusted checkout, set <code>sdk</code> to the checkout root and start at the
+<code>blood pkg fetch</code> step. Fetch needs network access the first time. Keep
+the Blood cache outside all checkouts. The SDK and a fresh site use the
+same user cache. After the first fetch, <code>blood pkg fetch --offline</code>
+verifies the locked dependencies from that cache.</p>
+<h2 id="package-a-local-checkout">Package a local checkout</h2>
+<p>From a clean Git checkout, run <code>blood pkg fetch</code> and then
+<code>bash scripts/package-rc.sh</code>. It verifies the source archive, builds the
+Linux SDK and tests a fresh installation. Find the set under
+<code>target/candidates/&lt;full SHA&gt;/</code>. If you package the same commit again,
+the script moves the previous set, including any old measurements, to
+the <code>target/previous-rc.*</code> directory it prints. Local packaging does
+not run the <a href="https://github.com/eddacraft/edda-web/blob/main/BENCHMARKS.md#reproduce-the-run">benchmark</a>. CI runs it
+after packaging and adds its checksum.</p>
+<h2 id="try-a-new-site">Try a new site</h2>
+<p>From a writable directory outside the SDK, run the
+<a href="https://github.com/eddacraft/edda-web/blob/main/README.md#standalone-sites">standalone site commands</a>. Check
+<code>public/index.html</code> and <code>public/_edda/routes.json</code>. Start the native server
+with <code>edda-web dev --port 4173</code>. The starter serves its own page and a
+<code>/api/health</code> response with <code>"status":"ok"</code>. Run <code>blood pkg fetch</code> again
+on each fresh machine that checks out this project.</p>
+<h2 id="add-a-markdown-page">Add a Markdown page</h2>
+<p>Use a <strong>new</strong> site named <code>guide-site</code> for this exercise. The example
+replaces the generated site and runner files and uses the matching package
+name. With <code>sdk</code> from the install steps and <code>edda-web</code> on PATH, run these
+commands in a new parent directory outside your existing project.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command">edda-web new guide-site</span>
+<span class="command">cd guide-site</span>
+<span class="command">cp -R <span class="string">&quot;$sdk/docs/examples/guide-site/.&quot;</span> .</span>
+<span class="command">cp <span class="string">&quot;$sdk/docs/portable/first-page.md&quot;</span> .</span>
+<span class="command">blood pkg lock --offline</span>
+<span class="command">blood check --all-errors</span>
+<span class="command">blood lint</span>
+<span class="command">blood test --engine native</span>
+<span class="command">edda-web verify</span>
+<span class="command">edda-web build --target static --out-dir public</span>
+<span class="command">grep -F <span class="string">&#39;Run &lt;strong&gt;blood check&lt;/strong&gt;&#39;</span> public/docs/start/index.html</span>
+<span class="command">grep -F <span class="string">&#39;Run **blood check**&#39;</span> public/llms-full.txt</span>
+<span class="command">grep -F <span class="string">&#39;/docs/start&#39;</span> public/sitemap.xml</span></code></pre></div>
+<p>The <a href="https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/runner/runner.blood">runner</a> reads a trusted
+<a href="https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/guide.md">article</a>, parses it and passes one document
+to the <a href="https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/guide.blood">view</a> and the content list.
+The portable <a href="../first-page/">first page tutorial</a> builds from the
+same public file that blodbok indexes. Check the result at
+<code>/docs/first-page#change-the-heading</code>. See <a href="../interchange/">sharing articles</a>.
+The <a href="https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/site.blood">route table</a> adds a home link to
+<code>/docs/start#guide</code>. Edit the title or article and rebuild. If you change
+the path, update the route and home link as well. Run <code>verify</code> again to
+catch a missing fragment.</p>
+<p>See <a href="../troubleshooting/">troubleshooting</a> for failed locks, missing tools
+and stale pages. Run <a href="../deployment/">the deployment checks</a> before serving
+any output.</p>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="prev" href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span><small>Previous</small>Overview</span></a><a rel="next" href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><small>Next</small>First page</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#install-edda-web-v020-rc1" class="level0">Overview</a><a href="#prepare-the-toolchain" class="level2">Prepare the toolchain</a><a href="#choose-an-archive" class="level2">Choose an archive</a><a href="#build-from-source" class="level3">Build from source</a><a href="#package-a-local-checkout" class="level2">Package a local checkout</a><a href="#try-a-new-site" class="level2">Try a new site</a><a href="#add-a-markdown-page" class="level2">Add a Markdown page</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># Install edda-web v0.2.0-rc.1
+
+The published v0.2.0-rc.1 SDK and source downloads use **Blood 0.0.28**.
+For those archives, follow the [tagged installation guide](https://github.com/eddacraft/edda-web/blob/v0.2.0-rc.1/docs/installation.md).
+The instructions below prepare the current development checkout. Match
+the compiler to the workspace pin or the archive’s `BUILD.txt`.
+
+Use a trusted Linux x86-64 machine. The development workflow uses Ubuntu 24.04 with Blood
+0.0.30, Clang 22, lld 22 and the Brotli command-line tool. The native CLI
+needs this toolchain even when you use the binary SDK. A site runner is a
+local program that runs with your permissions.
+
+## Prepare the toolchain
+
+Install Clang, lld and Brotli using your package manager. On Ubuntu with
+the LLVM 22 package source configured, use `clang-22`, `lld-22` and
+`brotli`. Add `/usr/lib/llvm-22/bin` to the front of PATH. The
+[CI workflow](https://github.com/eddacraft/edda-web/blob/main/.github/workflows/ci.yml) contains the Ubuntu package
+source and key fingerprint used on the runner.
+
+If you need Blood, unpack the exact toolchain used by CI in a new directory.
+Keep the whole distribution on disk. Run shell examples in Bash.
+
+```sh
+set -euo pipefail
+toolchain=&quot;$HOME/.local/share/edda-blood-0.0.30&quot;
+mkdir -p &quot;$HOME/.local/share&quot;
+mkdir &quot;$toolchain&quot;
+(
+  cd &quot;$toolchain&quot;
+  curl -fsSL https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-linux-x86_64.tar.gz -o blood.tar.gz
+  echo &#39;634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab  blood.tar.gz&#39; | sha256sum --check
+  tar -xzf blood.tar.gz
+)
+export PATH=&quot;$toolchain:$PATH&quot;
+blood --version
+clang --version
+wasm-ld --version
+brotli --version
+```
+
+For keg-only Linux Homebrew tools, prepend the two directories before
+checking versions.
+
+```sh
+export PATH=&quot;$(brew --prefix llvm@22)/bin:$(brew --prefix lld@22)/bin:$PATH&quot;
+export BLOOD_WASM_LD=&quot;$(command -v wasm-ld)&quot;
+```
+
+The CLI and fixture builders search `BLOOD_WASM_LD`, PATH, then common
+Homebrew locations. For direct `blood build` commands targeting WASM,
+put the linker on PATH or set `BLOOD_WASM_LD` to its absolute path.
+The CLI also recognises `BLOOD_BIN` and `EDDA_BROTLI_BIN`. Keep the
+commands themselves on PATH for the scripts.
+
+## Choose an archive
+
+The download examples below use the published release and require the
+0.0.28 toolchain. For 0.0.30, [package a local checkout](#package-a-local-checkout)
+or use a CI bundle whose build metadata confirms that compiler.
+
+Download the verified archives, build metadata and checksums from the
+[v0.2.0-rc.1 GitHub prerelease](https://github.com/eddacraft/edda-web/releases/tag/v0.2.0-rc.1).
+Successful
+[main CI runs](https://github.com/eddacraft/edda-web/actions/workflows/ci.yml)
+also retain `edda-web-&lt;full SHA&gt;-&lt;attempt&gt;` bundles for three days when
+evaluating a newer commit on `main`. Check the release or run and commit
+in GitHub before executing anything. `SHA256SUMS` detects damaged files.
+It cannot authenticate an archive obtained from an untrusted source.
+
+Download the Linux x86-64 SDK (or the source archive below), provenance
+record and checksum manifest into an empty directory, compare the
+`commit` line in `BUILD.txt` with the release revision, and compare the
+listed glibc requirements with your host. Extract **one** archive in an
+empty directory. Both use the same top-level name.
+
+```sh
+base=https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1
+curl -fsSLO &quot;$base/edda-web-0.2.0-rc.1-linux-x86_64.tar.gz&quot;
+curl -fsSLO &quot;$base/BUILD.txt&quot;
+curl -fsSLO &quot;$base/SHA256SUMS&quot;
+sha256sum --ignore-missing --check SHA256SUMS
+cat BUILD.txt
+getconf GNU_LIBC_VERSION
+tar -xzf edda-web-0.2.0-rc.1-linux-x86_64.tar.gz
+export sdk=&quot;$PWD/edda-web-0.2.0-rc.1&quot;
+export PATH=&quot;$sdk/bin:$PATH&quot;
+(cd &quot;$sdk&quot; &amp;&amp; blood pkg fetch)
+edda-web --version
+```
+
+Expect `edda-web v0.2.0-rc.1`. Keep the SDK together. The CLI finds
+templates under `cli/edda_web/starter` and libraries under `pkg`.
+If you move the executable elsewhere, set `EDDA_WEB_ROOT=&quot;$sdk&quot;`.
+Unset a previous `EDDA_WEB_ROOT` before switching SDKs.
+
+### Build from source
+
+Use the source archive when rebuilding for your host. Check its checksum
+and revision as above. From an empty directory, download and verify the
+source archive in place of the binary extraction.
+
+```sh
+base=https://github.com/eddacraft/edda-web/releases/download/v0.2.0-rc.1
+curl -fsSLO &quot;$base/edda-web-0.2.0-rc.1-source.tar.gz&quot;
+curl -fsSLO &quot;$base/BUILD.txt&quot;
+curl -fsSLO &quot;$base/SHA256SUMS&quot;
+sha256sum --ignore-missing --check SHA256SUMS
+tar -xzf edda-web-0.2.0-rc.1-source.tar.gz
+export sdk=&quot;$PWD/edda-web-0.2.0-rc.1&quot;
+(cd &quot;$sdk&quot; &amp;&amp; blood pkg fetch &amp;&amp; blood build --release -o target/edda-web)
+export PATH=&quot;$sdk/target:$PATH&quot;
+edda-web --version
+```
+
+For a trusted checkout, set `sdk` to the checkout root and start at the
+`blood pkg fetch` step. Fetch needs network access the first time. Keep
+the Blood cache outside all checkouts. The SDK and a fresh site use the
+same user cache. After the first fetch, `blood pkg fetch --offline`
+verifies the locked dependencies from that cache.
+
+## Package a local checkout
+
+From a clean Git checkout, run `blood pkg fetch` and then
+`bash scripts/package-rc.sh`. It verifies the source archive, builds the
+Linux SDK and tests a fresh installation. Find the set under
+`target/candidates/&lt;full SHA&gt;/`. If you package the same commit again,
+the script moves the previous set, including any old measurements, to
+the `target/previous-rc.*` directory it prints. Local packaging does
+not run the [benchmark](https://github.com/eddacraft/edda-web/blob/main/BENCHMARKS.md#reproduce-the-run). CI runs it
+after packaging and adds its checksum.
+
+## Try a new site
+
+From a writable directory outside the SDK, run the
+[standalone site commands](https://github.com/eddacraft/edda-web/blob/main/README.md#standalone-sites). Check
+`public/index.html` and `public/_edda/routes.json`. Start the native server
+with `edda-web dev --port 4173`. The starter serves its own page and a
+`/api/health` response with `&quot;status&quot;:&quot;ok&quot;`. Run `blood pkg fetch` again
+on each fresh machine that checks out this project.
+
+## Add a Markdown page
+
+Use a **new** site named `guide-site` for this exercise. The example
+replaces the generated site and runner files and uses the matching package
+name. With `sdk` from the install steps and `edda-web` on PATH, run these
+commands in a new parent directory outside your existing project.
+
+```sh
+edda-web new guide-site
+cd guide-site
+cp -R &quot;$sdk/docs/examples/guide-site/.&quot; .
+cp &quot;$sdk/docs/portable/first-page.md&quot; .
+blood pkg lock --offline
+blood check --all-errors
+blood lint
+blood test --engine native
+edda-web verify
+edda-web build --target static --out-dir public
+grep -F &#39;Run &lt;strong&gt;blood check&lt;/strong&gt;&#39; public/docs/start/index.html
+grep -F &#39;Run **blood check**&#39; public/llms-full.txt
+grep -F &#39;/docs/start&#39; public/sitemap.xml
+```
+
+The [runner](https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/runner/runner.blood) reads a trusted
+[article](https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/guide.md), parses it and passes one document
+to the [view](https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/guide.blood) and the content list.
+The portable [first page tutorial](first-page.md) builds from the
+same public file that blodbok indexes. Check the result at
+`/docs/first-page#change-the-heading`. See [sharing articles](interchange.md).
+The [route table](https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/site.blood) adds a home link to
+`/docs/start#guide`. Edit the title or article and rebuild. If you change
+the path, update the route and home link as well. Run `verify` again to
+catch a missing fragment.
+
+See [troubleshooting](troubleshooting.md) for failed locks, missing tools
+and stale pages. Run [the deployment checks](deployment.md) before serving
+any output.
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>

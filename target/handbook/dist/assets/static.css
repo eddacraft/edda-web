@@ -1,0 +1,4 @@
+.utilities button,.menu,#bb-copy-page,.tools,.copy-code{display:none}
+@media(max-width:760px){
+ #bb-nav{display:block;position:static;width:100%;height:auto;max-height:40vh;border-right:none;border-bottom:1px solid var(--line);padding:16px 0}
+}

@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="../">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use KV, D1 and R2 from a Blood Worker · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="../assets/mark.svg">
+<script src="../assets/mode.js"></script>
+<link rel="stylesheet" href="../assets/blodbok.css">
+
+<script defer src="../assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="../assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="../installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="../storage/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="../troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Build</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="use-kv-d1-and-r2-from-a-blood-worker">Use KV, D1 and R2 from a Blood Worker</h1>
+    <article>
+<p>Bind only the storage services your Worker handler uses: <code>KV</code> for
+key-value reads and staged writes, <code>DB</code> for parameterised D1 SQL and
+<code>BUCKET</code> for bounded R2 binary objects. Use <code>edda_edge.KvRequest</code> for
+KV-backed handlers and <code>edda_edge.StorageRequest&lt;State&gt;</code> when a handler
+needs a D1 or R2 result before choosing its next step. The public
+showcase uses <code>KV</code> only for its optional evaluation ledger and exposes
+no D1 or R2 fixture routes.</p>
+<h2 id="worker-kv">Worker KV</h2>
+<p>Bind a Cloudflare KV namespace as <code>KV</code> for key-value persistence. In the
+showcase evaluation ledger, <code>POST /api/evaluate</code> and
+<code>GET /api/evaluate/stats</code> return 503 when <code>KV</code> is absent, while
+<code>/api/health</code> and <code>/status</code> continue to work without it.</p>
+<p>Site code declares its read keys when creating an <code>edda_edge.KvRequest</code>.
+The generated Worker resumes that request handle for each read and
+staged write, then closes the handle. Writes run in order: a later
+failure can leave earlier writes in place, and concurrent counter
+updates have no atomicity guarantee. A <code>put</code> TTL of <code>0</code> means no expiry.
+Any other TTL must be at least 60 seconds, matching Cloudflare KV's
+minimum <code>expirationTtl</code>. Values from 1 to 59 fail in local memory layers
+and on the Worker instead of succeeding only until deploy.</p>
+<p>Run <code>node js/edge_test.mjs</code> from the framework root after a Cloudflare
+build to exercise the generated Worker locally with a KV double.
+Synchronous sites retain the <code>edda_edge_fetch</code> ABI and need
+<code>edda_edge_flush</code> to return encoded replies over 16 KiB without running
+the handler twice.</p>
+<h2 id="write-a-handler">Write a handler</h2>
+<p>Use <code>edda_edge.StorageRequest&lt;State&gt;</code> when a handler needs one storage
+result before it can choose the next operation — for example, reading a
+D1 row to obtain the key for an R2 object. Keep a separate <code>State</code> for
+each request and pass it to <code>edda_edge.StorageRequest.new(move state)</code>.
+Your handler receives the mutable state and one <code>edda_edge.StorageResult</code>.
+Return an <code>edda_edge.StorageStep</code> to request a host operation or finish
+with <code>.Respond(response)</code>.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="keyword">priv</span> <span class="keyword">fn</span> <span class="command">lookup</span>(<span class="keyword">mut</span> id: str, <span class="keyword">move</span> reply: edda_edge.StorageResult) -&gt; edda_edge.StorageStep {
+    <span class="keyword">match</span> reply {
+        .Start =&gt; .D1Query {
+            sql: <span class="string">&quot;SELECT object_key, size FROM storage_objects WHERE id = ?&quot;</span>,
+            params: [.Text(id.<span class="command">clone</span>())],
+        },
+        .D1Rows(rows) =&gt; .Respond(edda_edge.EdgeResponse.<span class="command">json</span>(<span class="number">200u16</span>, rows)),
+        .D1Missing =&gt; .Respond(edda_edge.EdgeResponse.<span class="command">not_found</span>(<span class="string">&quot;missing_record&quot;</span>)),
+        .Error(detail) =&gt; .Respond(edda_edge.EdgeResponse.<span class="command">text</span>(<span class="number">503u16</span>, detail)),
+        _ =&gt; .Respond(edda_edge.EdgeResponse.<span class="command">text</span>(<span class="number">500u16</span>, <span class="string">&quot;unexpected_reply&quot;</span>)),
+    }
+}</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Successful result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.D1Query { sql, params }</code></td>
+<td><code>.D1Rows(rows)</code> for a nonempty JSON array of row objects, or <code>.D1Missing</code></td>
+</tr>
+<tr>
+<td><code>.D1Execute { sql, params }</code></td>
+<td><code>.D1Changes(count)</code> from <code>meta.changes</code>, including zero</td>
+</tr>
+<tr>
+<td><code>.R2Put { key, bytes }</code></td>
+<td><code>.R2Stored</code></td>
+</tr>
+<tr>
+<td><code>.R2Get(key)</code></td>
+<td><code>.R2Object(bytes)</code> including an empty vector, or <code>.R2Missing</code></td>
+</tr>
+<tr>
+<td><code>.R2Delete(key)</code></td>
+<td><code>.R2Deleted</code> once deletion completes</td>
+</tr>
+</tbody>
+</table>
+<p>Keep SQL in site code and bind user values with <code>D1Param.Text(str)</code> or
+<code>D1Param.Integer(i64)</code>. Integers must fit JavaScript's safe integer range.
+The Worker uses <a href="https://developers.cloudflare.com/d1/worker-api/prepared-statements/">D1 prepared statements</a>
+and passes parameters to <code>bind</code> in order. Decode rows into your own
+<code>@derive(std.Json)</code> type with <code>std.json.decode&lt;Vec&lt;Row&gt;&gt;(rows)</code>. Limit the
+rows and columns in SQL because the entire result crosses the ABI.</p>
+<p>R2 commands carry <code>Vec&lt;u8&gt;</code>. The ABI encodes bytes as JSON numbers and the
+Worker uses <a href="https://developers.cloudflare.com/r2/api/workers/workers-api-reference/">R2's binary API</a>.
+The limit is <code>edda_edge.MAX_R2_OBJECT_BYTES</code> (65,536 bytes inclusive).
+The Worker checks the size before calling <code>put</code> or reading a returned object
+body. The HTTP request and response envelopes still use text.</p>
+<h2 id="connect-the-wasm-exports">Connect the WASM exports</h2>
+<p>Follow the <a href="https://github.com/eddacraft/edda-web/blob/main/tests/storage_consumer/consumer.blood">compiled consumer</a>.
+Its <a href="https://github.com/eddacraft/edda-web/blob/main/tests/storage_consumer/package.blood">package</a> depends only on
+<code>edda_edge</code> and has empty capability lists.</p>
+<ol>
+<li>In <code>edda_edge_begin</code>, decode the request and return a fresh <code>std.hot</code>
+handle for the continuation. Return zero only to select a site's
+synchronous <code>edda_edge_fetch</code> path. The second argument reports KV
+availability. D1 and R2 work independently of KV.</li>
+<li>In <code>edda_edge_resume</code>, take the handle's state, call <code>resume</code> with the
+handler, then restore it. The Worker starts with empty input, awaits each
+command and supplies the result to that same handle.</li>
+<li>In <code>edda_edge_flush_step</code>, call <code>flush</code> on the same state. This copies
+the cached command or response into a larger buffer without replaying
+the handler or writing twice.</li>
+<li>In <code>edda_edge_close</code>, drop the handle. The Worker closes it in <code>finally</code>.
+Reference these exports from your WASM entry so Blood retains them.</li>
+</ol>
+<p>The handler receives <code>.Error(detail)</code> for <code>missing_d1_binding</code>,
+<code>missing_r2_binding</code>, <code>d1_operation_failed</code>, <code>r2_operation_failed</code>,
+<code>r2_object_too_large</code> or <code>invalid_storage_result</code>. Backend diagnostics stay
+out of the reply. <strong>Writes across services are not atomic.</strong> If a later
+command fails, reconcile any completed writes before retrying.</p>
+<h2 id="run-the-isolated-example">Run the isolated example</h2>
+<p>From the framework root with Blood 0.0.30, Clang, wasm-ld, Brotli and
+Node 22+ available, run the following commands.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command">blood build -o target/edda-web</span>
+<span class="command">./target/edda-web build --target cloudflare</span>
+<span class="command">node js/edge_test.mjs</span></code></pre></div>
+<p>The test compiles <code>storage_consumer.root</code> to <code>target/storage_consumer.wasm</code>
+and loads it into the generated Worker with local binding doubles. Node is
+only a test dependency. This run needs no credentials and makes no requests
+to Cloudflare.</p>
+<p>For a separate provider check, pair a copy of <code>dist/worker.mjs</code> with the
+fixture WASM named <code>edda_app.wasm</code> in a private test directory. The fixture
+has no access control. Use an isolated, access-restricted Worker and
+disposable bindings. Its D1 schema is</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>sql<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="keyword">CREATE</span> <span class="keyword">TABLE</span> <span class="command">storage_objects</span> (
+    id TEXT <span class="keyword">PRIMARY</span> <span class="keyword">KEY</span>,
+    object_key TEXT <span class="keyword">NOT</span> NULL,
+    size INTEGER <span class="keyword">NOT</span> NULL
+);</code></pre></div>
+<p>Send <code>PUT /storage/sample</code> with JSON body <code>[0,255,128]</code>. Expect
+<code>{"changes":1}</code>. A GET on the same path should return the array. Repeat with
+<code>[]</code> to verify an empty object. DELETE removes the object and its row.
+The next GET returns 404 with <code>missing_record</code>. A row referencing an absent
+object yields 404 with <code>missing_object</code>. Keep the fixture out of the public
+deployment and remove the isolated resources after the check.</p>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="prev" href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span><small>Previous</small>Portable Markdown</span></a><a rel="next" href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><small>Next</small>Cloudflare Access</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#use-kv-d1-and-r2-from-a-blood-worker" class="level0">Overview</a><a href="#worker-kv" class="level2">Worker KV</a><a href="#write-a-handler" class="level2">Write a handler</a><a href="#connect-the-wasm-exports" class="level2">Connect the WASM exports</a><a href="#run-the-isolated-example" class="level2">Run the isolated example</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># Use KV, D1 and R2 from a Blood Worker
+
+Bind only the storage services your Worker handler uses: `KV` for
+key-value reads and staged writes, `DB` for parameterised D1 SQL and
+`BUCKET` for bounded R2 binary objects. Use `edda_edge.KvRequest` for
+KV-backed handlers and `edda_edge.StorageRequest&lt;State&gt;` when a handler
+needs a D1 or R2 result before choosing its next step. The public
+showcase uses `KV` only for its optional evaluation ledger and exposes
+no D1 or R2 fixture routes.
+
+## Worker KV
+
+Bind a Cloudflare KV namespace as `KV` for key-value persistence. In the
+showcase evaluation ledger, `POST /api/evaluate` and
+`GET /api/evaluate/stats` return 503 when `KV` is absent, while
+`/api/health` and `/status` continue to work without it.
+
+Site code declares its read keys when creating an `edda_edge.KvRequest`.
+The generated Worker resumes that request handle for each read and
+staged write, then closes the handle. Writes run in order: a later
+failure can leave earlier writes in place, and concurrent counter
+updates have no atomicity guarantee. A `put` TTL of `0` means no expiry.
+Any other TTL must be at least 60 seconds, matching Cloudflare KV&#39;s
+minimum `expirationTtl`. Values from 1 to 59 fail in local memory layers
+and on the Worker instead of succeeding only until deploy.
+
+Run `node js/edge_test.mjs` from the framework root after a Cloudflare
+build to exercise the generated Worker locally with a KV double.
+Synchronous sites retain the `edda_edge_fetch` ABI and need
+`edda_edge_flush` to return encoded replies over 16 KiB without running
+the handler twice.
+
+## Write a handler
+
+Use `edda_edge.StorageRequest&lt;State&gt;` when a handler needs one storage
+result before it can choose the next operation — for example, reading a
+D1 row to obtain the key for an R2 object. Keep a separate `State` for
+each request and pass it to `edda_edge.StorageRequest.new(move state)`.
+Your handler receives the mutable state and one `edda_edge.StorageResult`.
+Return an `edda_edge.StorageStep` to request a host operation or finish
+with `.Respond(response)`.
+
+```blood
+priv fn lookup(mut id: str, move reply: edda_edge.StorageResult) -&gt; edda_edge.StorageStep {
+    match reply {
+        .Start =&gt; .D1Query {
+            sql: &quot;SELECT object_key, size FROM storage_objects WHERE id = ?&quot;,
+            params: [.Text(id.clone())],
+        },
+        .D1Rows(rows) =&gt; .Respond(edda_edge.EdgeResponse.json(200u16, rows)),
+        .D1Missing =&gt; .Respond(edda_edge.EdgeResponse.not_found(&quot;missing_record&quot;)),
+        .Error(detail) =&gt; .Respond(edda_edge.EdgeResponse.text(503u16, detail)),
+        _ =&gt; .Respond(edda_edge.EdgeResponse.text(500u16, &quot;unexpected_reply&quot;)),
+    }
+}
+```
+
+| Step | Successful result |
+| --- | --- |
+| `.D1Query { sql, params }` | `.D1Rows(rows)` for a nonempty JSON array of row objects, or `.D1Missing` |
+| `.D1Execute { sql, params }` | `.D1Changes(count)` from `meta.changes`, including zero |
+| `.R2Put { key, bytes }` | `.R2Stored` |
+| `.R2Get(key)` | `.R2Object(bytes)` including an empty vector, or `.R2Missing` |
+| `.R2Delete(key)` | `.R2Deleted` once deletion completes |
+
+Keep SQL in site code and bind user values with `D1Param.Text(str)` or
+`D1Param.Integer(i64)`. Integers must fit JavaScript&#39;s safe integer range.
+The Worker uses [D1 prepared statements](https://developers.cloudflare.com/d1/worker-api/prepared-statements/)
+and passes parameters to `bind` in order. Decode rows into your own
+`@derive(std.Json)` type with `std.json.decode&lt;Vec&lt;Row&gt;&gt;(rows)`. Limit the
+rows and columns in SQL because the entire result crosses the ABI.
+
+R2 commands carry `Vec&lt;u8&gt;`. The ABI encodes bytes as JSON numbers and the
+Worker uses [R2&#39;s binary API](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/).
+The limit is `edda_edge.MAX_R2_OBJECT_BYTES` (65,536 bytes inclusive).
+The Worker checks the size before calling `put` or reading a returned object
+body. The HTTP request and response envelopes still use text.
+
+## Connect the WASM exports
+
+Follow the [compiled consumer](https://github.com/eddacraft/edda-web/blob/main/tests/storage_consumer/consumer.blood).
+Its [package](https://github.com/eddacraft/edda-web/blob/main/tests/storage_consumer/package.blood) depends only on
+`edda_edge` and has empty capability lists.
+
+1. In `edda_edge_begin`, decode the request and return a fresh `std.hot`
+   handle for the continuation. Return zero only to select a site&#39;s
+   synchronous `edda_edge_fetch` path. The second argument reports KV
+   availability. D1 and R2 work independently of KV.
+2. In `edda_edge_resume`, take the handle&#39;s state, call `resume` with the
+   handler, then restore it. The Worker starts with empty input, awaits each
+   command and supplies the result to that same handle.
+3. In `edda_edge_flush_step`, call `flush` on the same state. This copies
+   the cached command or response into a larger buffer without replaying
+   the handler or writing twice.
+4. In `edda_edge_close`, drop the handle. The Worker closes it in `finally`.
+   Reference these exports from your WASM entry so Blood retains them.
+
+The handler receives `.Error(detail)` for `missing_d1_binding`,
+`missing_r2_binding`, `d1_operation_failed`, `r2_operation_failed`,
+`r2_object_too_large` or `invalid_storage_result`. Backend diagnostics stay
+out of the reply. **Writes across services are not atomic.** If a later
+command fails, reconcile any completed writes before retrying.
+
+## Run the isolated example
+
+From the framework root with Blood 0.0.30, Clang, wasm-ld, Brotli and
+Node 22+ available, run the following commands.
+
+```sh
+blood build -o target/edda-web
+./target/edda-web build --target cloudflare
+node js/edge_test.mjs
+```
+
+The test compiles `storage_consumer.root` to `target/storage_consumer.wasm`
+and loads it into the generated Worker with local binding doubles. Node is
+only a test dependency. This run needs no credentials and makes no requests
+to Cloudflare.
+
+For a separate provider check, pair a copy of `dist/worker.mjs` with the
+fixture WASM named `edda_app.wasm` in a private test directory. The fixture
+has no access control. Use an isolated, access-restricted Worker and
+disposable bindings. Its D1 schema is
+
+```sql
+CREATE TABLE storage_objects (
+    id TEXT PRIMARY KEY,
+    object_key TEXT NOT NULL,
+    size INTEGER NOT NULL
+);
+```
+
+Send `PUT /storage/sample` with JSON body `[0,255,128]`. Expect
+`{&quot;changes&quot;:1}`. A GET on the same path should return the array. Repeat with
+`[]` to verify an empty object. DELETE removes the object and its row.
+The next GET returns 404 with `missing_record`. A row referencing an absent
+object yields 404 with `missing_object`. Keep the fixture out of the public
+deployment and remove the isolated resources after the check.
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="../">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protect a portal with Cloudflare Access · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="../assets/mark.svg">
+<script src="../assets/mode.js"></script>
+<link rel="stylesheet" href="../assets/blodbok.css">
+
+<script defer src="../assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="../assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="../installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="../access/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="../troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Build</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="protect-a-portal-with-cloudflare-access">Protect a portal with Cloudflare Access</h1>
+    <article>
+<p>Use the generated Worker for user sign-in on an existing Access application.
+Access handles sign-in and application policy. edda-web checks the application
+assertion again before serving a protected asset or calling the handler.
+The site still decides what that person may read or change.</p>
+<h2 id="choose-paths-when-building">Choose paths when building</h2>
+<p>Add a field to the <code>edda_build.BuildSiteInput</code> returned by <code>bundle()</code> in
+<code>runner/runner.blood</code>.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code>access_paths: [<span class="string">&quot;/portal&quot;</span>, <span class="string">&quot;/api/team&quot;</span>],</code></pre></div>
+<p>An empty list is the public default. Each prefix covers that path and its
+descendants on every method. For example, <code>/portal/inbox</code> is protected and
+<code>/portals</code> is public. Use <code>/</code> to protect the whole host. Otherwise use literal
+ASCII letters, digits, hyphens and underscores in each path segment. Trailing
+slashes, wildcards and route parameters in the policy are invalid. A build
+with a policy rejects ambiguous request paths such as encoded separators.</p>
+<p>Use the following guard inside a protected handler, including any alternate
+routes that can reach the same data.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="keyword">let</span> .Some(person) = req.access <span class="keyword">else</span> {
+    <span class="keyword">return</span> edda_edge.EdgeResponse.<span class="command">text</span>(<span class="number">401u16</span>, <span class="string">&quot;Sign in required&quot;</span>)
+}
+<span class="comment">// Use person.subject for per-user lookups. person.email can be empty.</span>
+<span class="keyword">return</span> edda_edge.EdgeResponse.<span class="command">json</span>(<span class="number">200u16</span>, std.json.<span class="command">encode</span>(person))</code></pre></div>
+<p>Identity is per request. Public routes get <code>.None</code>, even if the request
+carries a token. Never infer identity from request headers or a form field.
+When Access is enabled, the host removes <code>cf-access-*</code>, <code>x-edda-*</code> and the
+Access authorisation cookie before forwarding any route to WASM. Public-only
+builds retain application headers and cookies. Every build reserves
+<code>x-edda-env-*</code> for configured public environment headers. Only accept the
+raw WASM request envelope from your trusted host.</p>
+<p>Keep private data out of prebuilt HTML, content documents, public route
+metadata, JSON-LD, island state and assets. A route policy cannot retract
+information copied to another path such as <code>/llms-full.txt</code>. Render
+sensitive content dynamically after authorisation. Set <code>public_index: false</code>
+on private routes. Route names and summaries may still appear in the route
+manifest and OpenAPI.</p>
+<h2 id="configure-the-worker">Configure the Worker</h2>
+<ol>
+<li>
+<p>Run <code>edda-web verify</code> and <code>edda-web build --target cloudflare</code>.
+Deploy the generated module, WASM and assets as one unit. Retain the
+generated <a href="https://developers.cloudflare.com/workers/static-assets/routing/worker-script/">Worker-first routing</a>
+setting <code>run_worker_first = true</code>. Keep the asset directory private.
+The CLI refuses static export and local serving when Access is enabled.</p>
+</li>
+<li>
+<p>Configure the following Worker variables in the target environment.
+Rebuilding replaces generated configuration files. Keep environment
+configuration separately and apply it with each deployment.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Example or source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ACCESS_ISSUER</code></td>
+<td><code>https://example-team.cloudflareaccess.com</code> without a trailing slash</td>
+</tr>
+<tr>
+<td><code>ACCESS_AUD</code></td>
+<td>The Access application's AUD tag, exactly as issued</td>
+</tr>
+</tbody>
+</table>
+</li>
+<li>
+<p>Check the Access application covers all intended hostnames and paths.
+Avoid additional routes and public aliases to private data. A bare
+Worker URL does not provide an interactive login flow. Use one issuer
+and audience per Worker. Service tokens without a user subject are
+outside this integration.</p>
+</li>
+</ol>
+<p>The Worker verifies the <a href="https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/">application token</a>
+in <code>Cf-Access-Jwt-Assertion</code> with Web Crypto. It uses the configured team's
+<a href="https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/">signing keys</a>,
+matches <code>kid</code>, and checks RS256, issuer, audience, expiry, issue time,
+not-before when present, and a nonempty subject. Public keys are cached
+in the isolate for up to 60 seconds. An unknown key ID is remembered for
+10 seconds so that kid cannot drive a certs fetch on every request. A
+different new kid, such as during rotation, can still refresh the cache
+before it expires. Protected responses are marked private and are not stored.</p>
+<p>The certs fetch uses <code>redirect: "error"</code>. Cloudflare enables that mode by
+default only for <a href="https://developers.cloudflare.com/changelog/post/2026-11-28-fetch-redirect-error/">compatibility dates on or after 2026-12-22</a>.
+The generated <code>wrangler.toml</code> uses <code>2026-12-28</code> and, when Access is on,
+emits <code>compatibility_flags = ["fetch_redirect_error"]</code>. A build with
+<code>access_paths</code> fails if <code>compat_date</code> is earlier than 2026-12-22.</p>
+<h2 id="check-a-deployment">Check a deployment</h2>
+<p>Run <code>blood build -o target/edda-web &amp;&amp; bash tests/access.sh</code> in the framework
+checkout for deterministic tests. The fixture uses generated signing keys,
+a local key source and real compiled handlers. It never signs into Access.</p>
+<p>Use a separate test application. For a partial policy with a public neighbour,
+request that route anonymously and confirm it receives no identity. For a
+whole-host policy (<code>/</code>), expect protection on the home page and assets too.
+Request a protected route anonymously and verify the challenge or denial.
+Sign in with an allowed test account, check the expected subject inside
+the application, then sign out and confirm access ends. Repeat with a
+disallowed user. Confirm denied requests caused no storage operations.
+Do not attach identity tokens or personal data to verification logs.</p>
+<table>
+<thead>
+<tr>
+<th>Worker result</th>
+<th>Check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400 invalid_path</td>
+<td>Use a canonical URL without ambiguous separators or double encoding.</td>
+</tr>
+<tr>
+<td>401 access_required</td>
+<td>Check the application policy, assertion header, AUD, time window, key ID and user subject.</td>
+</tr>
+<tr>
+<td>503 access_unavailable</td>
+<td>Check the two variables and reachability of the configured team's certificate endpoint. Verification errors deny access.</td>
+</tr>
+</tbody>
+</table>
+<p>If qualification fails, remove the affected test route or roll back to
+a known protected deployment. Keep the Access policy active throughout.</p>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="prev" href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span><small>Previous</small>KV, D1 and R2</span></a><a rel="next" href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><small>Next</small>Deployment</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#protect-a-portal-with-cloudflare-access" class="level0">Overview</a><a href="#choose-paths-when-building" class="level2">Choose paths when building</a><a href="#configure-the-worker" class="level2">Configure the Worker</a><a href="#check-a-deployment" class="level2">Check a deployment</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># Protect a portal with Cloudflare Access
+
+Use the generated Worker for user sign-in on an existing Access application.
+Access handles sign-in and application policy. edda-web checks the application
+assertion again before serving a protected asset or calling the handler.
+The site still decides what that person may read or change.
+
+## Choose paths when building
+
+Add a field to the `edda_build.BuildSiteInput` returned by `bundle()` in
+`runner/runner.blood`.
+
+```blood
+access_paths: [&quot;/portal&quot;, &quot;/api/team&quot;],
+```
+
+An empty list is the public default. Each prefix covers that path and its
+descendants on every method. For example, `/portal/inbox` is protected and
+`/portals` is public. Use `/` to protect the whole host. Otherwise use literal
+ASCII letters, digits, hyphens and underscores in each path segment. Trailing
+slashes, wildcards and route parameters in the policy are invalid. A build
+with a policy rejects ambiguous request paths such as encoded separators.
+
+Use the following guard inside a protected handler, including any alternate
+routes that can reach the same data.
+
+```blood
+let .Some(person) = req.access else {
+    return edda_edge.EdgeResponse.text(401u16, &quot;Sign in required&quot;)
+}
+// Use person.subject for per-user lookups. person.email can be empty.
+return edda_edge.EdgeResponse.json(200u16, std.json.encode(person))
+```
+
+Identity is per request. Public routes get `.None`, even if the request
+carries a token. Never infer identity from request headers or a form field.
+When Access is enabled, the host removes `cf-access-*`, `x-edda-*` and the
+Access authorisation cookie before forwarding any route to WASM. Public-only
+builds retain application headers and cookies. Every build reserves
+`x-edda-env-*` for configured public environment headers. Only accept the
+raw WASM request envelope from your trusted host.
+
+Keep private data out of prebuilt HTML, content documents, public route
+metadata, JSON-LD, island state and assets. A route policy cannot retract
+information copied to another path such as `/llms-full.txt`. Render
+sensitive content dynamically after authorisation. Set `public_index: false`
+on private routes. Route names and summaries may still appear in the route
+manifest and OpenAPI.
+
+## Configure the Worker
+
+1. Run `edda-web verify` and `edda-web build --target cloudflare`.
+   Deploy the generated module, WASM and assets as one unit. Retain the
+   generated [Worker-first routing](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/)
+   setting `run_worker_first = true`. Keep the asset directory private.
+   The CLI refuses static export and local serving when Access is enabled.
+2. Configure the following Worker variables in the target environment.
+   Rebuilding replaces generated configuration files. Keep environment
+   configuration separately and apply it with each deployment.
+
+   | Variable | Example or source |
+   | --- | --- |
+   | `ACCESS_ISSUER` | `https://example-team.cloudflareaccess.com` without a trailing slash |
+   | `ACCESS_AUD` | The Access application&#39;s AUD tag, exactly as issued |
+
+3. Check the Access application covers all intended hostnames and paths.
+   Avoid additional routes and public aliases to private data. A bare
+   Worker URL does not provide an interactive login flow. Use one issuer
+   and audience per Worker. Service tokens without a user subject are
+   outside this integration.
+
+The Worker verifies the [application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/)
+in `Cf-Access-Jwt-Assertion` with Web Crypto. It uses the configured team&#39;s
+[signing keys](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/),
+matches `kid`, and checks RS256, issuer, audience, expiry, issue time,
+not-before when present, and a nonempty subject. Public keys are cached
+in the isolate for up to 60 seconds. An unknown key ID is remembered for
+10 seconds so that kid cannot drive a certs fetch on every request. A
+different new kid, such as during rotation, can still refresh the cache
+before it expires. Protected responses are marked private and are not stored.
+
+The certs fetch uses `redirect: &quot;error&quot;`. Cloudflare enables that mode by
+default only for [compatibility dates on or after 2026-12-22](https://developers.cloudflare.com/changelog/post/2026-11-28-fetch-redirect-error/).
+The generated `wrangler.toml` uses `2026-12-28` and, when Access is on,
+emits `compatibility_flags = [&quot;fetch_redirect_error&quot;]`. A build with
+`access_paths` fails if `compat_date` is earlier than 2026-12-22.
+
+## Check a deployment
+
+Run `blood build -o target/edda-web &amp;&amp; bash tests/access.sh` in the framework
+checkout for deterministic tests. The fixture uses generated signing keys,
+a local key source and real compiled handlers. It never signs into Access.
+
+Use a separate test application. For a partial policy with a public neighbour,
+request that route anonymously and confirm it receives no identity. For a
+whole-host policy (`/`), expect protection on the home page and assets too.
+Request a protected route anonymously and verify the challenge or denial.
+Sign in with an allowed test account, check the expected subject inside
+the application, then sign out and confirm access ends. Repeat with a
+disallowed user. Confirm denied requests caused no storage operations.
+Do not attach identity tokens or personal data to verification logs.
+
+| Worker result | Check |
+| --- | --- |
+| 400 invalid_path | Use a canonical URL without ambiguous separators or double encoding. |
+| 401 access_required | Check the application policy, assertion header, AUD, time window, key ID and user subject. |
+| 503 access_unavailable | Check the two variables and reachability of the configured team&#39;s certificate endpoint. Verification errors deny access. |
+
+If qualification fails, remove the affected test route or roll back to
+a known protected deployment. Keep the Access policy active throughout.
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>

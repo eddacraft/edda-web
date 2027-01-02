@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="../">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshoot a site · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="../assets/mark.svg">
+<script src="../assets/mode.js"></script>
+<link rel="stylesheet" href="../assets/blodbok.css">
+
+<script defer src="../assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="../assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="../installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="../troubleshooting/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Operate</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="troubleshoot-a-site">Troubleshoot a site</h1>
+    <article>
+<p>Start in the trusted site root. Record <code>edda-web --version</code>,
+<code>blood --version</code>, the failing command, target and first diagnostic.
+Keep access tokens, cookies, request bodies and private content out of
+issue reports.</p>
+<h2 id="installation-and-builds">Installation and builds</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GLIBC_… not found</code></td>
+<td>Compare <code>getconf GNU_LIBC_VERSION</code> with <code>BUILD.txt</code>. Use the <a href="../installation/#build-from-source">source build</a> on the target machine.</td>
+</tr>
+<tr>
+<td>Blood says the cache is inside a checkout</td>
+<td>Put <code>BLOOD_CACHE_DIR</code> in a writable directory outside the checkout, including any parent Git checkout. Run <code>blood pkg fetch</code> from the SDK with that environment, then use it in the site too.</td>
+</tr>
+<tr>
+<td><code>edda-web new</code> cannot find the starter</td>
+<td>Check that <code>$EDDA_WEB_ROOT</code> is unset or points to the matching SDK. Keep <code>bin/edda-web</code> or <code>target/edda-web</code> alongside the SDK tree. Check <code>cli/edda_web/starter/site.blood.in</code> and <code>pkg/</code>.</td>
+</tr>
+<tr>
+<td><code>new</code> copied the files but package resolution failed</td>
+<td>Populate the same cache with <code>blood pkg fetch</code> in the SDK. Enter the partial project and run <code>blood pkg lock --offline</code>, then <code>blood check --all-errors</code>. If resolving changed dependencies online, run <code>blood pkg lock</code> and review the lock. A second <code>new</code> will refuse a non-empty directory.</td>
+</tr>
+<tr>
+<td><code>missing edda.toml</code></td>
+<td>Change to the project root. Check the runner entry in <code>edda.toml</code> and its package entry. Only the framework checkout has a built-in showcase.</td>
+</tr>
+<tr>
+<td><code>invalid build options</code> or a version mismatch</td>
+<td>Compare the CLI with <code>_edda/routes.json</code>. Follow <a href="../migration/#a-standalone-workspace-with-eddatoml">the workspace upgrade</a> to refresh the seven packages and runner together.</td>
+</tr>
+<tr>
+<td><code>expected a JSON build receipt on stdout</code> or HTTP 502 in dev</td>
+<td>Check the runner's exit status, timeout and stderr. Keep stdout exclusively for the receipt or encoded response. Use the generated <a href="https://github.com/eddacraft/edda-web/blob/main/cli/edda_web/starter/runner/runner.blood.in">adapter</a> as a reference.</td>
+</tr>
+<tr>
+<td>Missing Brotli, compiler or linker</td>
+<td>Check <code>command -v blood clang wasm-ld brotli</code>. Verify <a href="../installation/#prepare-the-toolchain">tool versions and paths</a>. For direct compiler calls, export <code>BLOOD_WASM_LD</code> when lld is keg-only.</td>
+</tr>
+<tr>
+<td>Blood says another build superseded the source</td>
+<td>Stop overlapping compiler jobs in this workspace. Retry the failed command after the other build exits or use independent checkouts.</td>
+</tr>
+</tbody>
+</table>
+<p>For an island compile failure, run the entry directly from its owning
+workspace. This command is for the framework showcase.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command">blood build eddacraft_islands.island_root --emit cdylib --target wasm32-unknown --opt z --lto full -o target/island_cohort.wasm</span></code></pre></div>
+<p>Check that the module exports <code>edda_island_open</code>, <code>edda_island_hydrate</code>,
+<code>edda_island_event</code>, <code>edda_island_flush</code> and <code>edda_island_close</code>.
+The application Worker entry cannot serve as an island entry.</p>
+<h2 id="links-and-payloads">Links and payloads</h2>
+<ul>
+<li>Rebuild to a <strong>fresh output directory</strong>. A build can leave partial
+files on error or retain files from an old route. Keep each target's
+output separate. Do not deploy a failed directory.</li>
+<li>For <code>output_collision</code>, check the route and file in the diagnostic.
+The home page and <code>/index.html</code> write the same file. Keep one declaration
+and link to it from both places. If a custom JSON-LD URL conflicts with
+a generated script, index or another page's metadata, give the document
+a distinct URL such as <code>/_edda/ld/intro.jsonld</code>. Rebuild and follow the
+page's JSON-LD link to confirm it leads to the expected document.</li>
+<li>Run <code>edda-web verify</code> and then build the intended target. A link that
+reaches an Edge GET handler in dev can fail in a static build. Check
+the referring page's directory, route method, actual heading ID and
+fragment encoding. Open both the canonical path and the directory URL.</li>
+<li>For a tier mismatch, compare the declared tier to actions and islands in
+the document tree. Inspect the emitted HTML, not the dev server's
+injected reload script. Recheck raw and Brotli sizes against
+<a href="https://github.com/eddacraft/edda-web/blob/main/BENCHMARKS.md#transferred-code-and-styles">the budgets</a>.</li>
+<li>If a page appears stale, restart the development server after source
+changes. On a host inspect the response body, MIME type and cache
+headers for each module and stylesheet. An old immutable response can
+survive a deployment. Follow <a href="../migration/#check-behaviour-before-switching">the cache guidance</a>.</li>
+</ul>
+<h2 id="browser-and-worker-failures">Browser and Worker failures</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Next check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A button does nothing</td>
+<td>Check the console, delegated action attributes, unique target IDs and matching runtime. For clipboard actions check the browser's clipboard permission and use a secure context or loopback.</td>
+</tr>
+<tr>
+<td>An island stays static</td>
+<td>Check its trigger, module name, props, WASM URL and <code>application/wasm</code> response. Exercise the visibility or interaction trigger. After a transient failure, reload or call <code>installIslands(document)</code> again. Call <code>closeIsland(root)</code> before removing a mounted island.</td>
+</tr>
+<tr>
+<td>State updates reach the wrong row</td>
+<td>Use unique, stable keys within one parent. Keep command IDs distinct for overlapping operations and register replies on each render. See <a href="../api/#keyed-rows-and-browser-commands">keyed rows</a>.</td>
+</tr>
+<tr>
+<td>Sandboxed Chrome cannot launch</td>
+<td>Set <code>CHROME_BIN</code> to an installed executable and run as an unprivileged user on a host supporting the Chrome sandbox. Run <code>npm ci --prefix tests --ignore-scripts</code> from the checkout for browser tests.</td>
+</tr>
+<tr>
+<td>HTTP 400 or 413 on a Worker request</td>
+<td>Check the path and body. The default host accepts UTF-8 request bodies up to 1,048,576 bytes. R2 has a separate 65,536-byte object limit.</td>
+</tr>
+<tr>
+<td>HTTP 401 or 503 on a protected route</td>
+<td>Check <a href="../access/#check-a-deployment">Access configuration and claims</a>. Keep the policy and Worker-first routing enabled while diagnosing.</td>
+</tr>
+<tr>
+<td>HTTP 503 on storage operations</td>
+<td>Confirm the target has the correct <code>KV</code>, <code>DB</code> or <code>BUCKET</code> binding and review <a href="../storage/">storage failures</a>. Inspect the last successful write before retrying. Isolated previews have no data bindings.</td>
+</tr>
+<tr>
+<td>No PR URL after green CI</td>
+<td>Check <a href="../previews/">preview eligibility, approval and cleanup</a>. Missing configuration or an ineligible run can skip publishing.</td>
+</tr>
+</tbody>
+</table>
+<p>For a failed staged deployment, keep traffic on the last known good
+version and follow <a href="../deployment/#rollback">rollback</a>.</p>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="prev" href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span><small>Previous</small>Migration</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#troubleshoot-a-site" class="level0">Overview</a><a href="#installation-and-builds" class="level2">Installation and builds</a><a href="#links-and-payloads" class="level2">Links and payloads</a><a href="#browser-and-worker-failures" class="level2">Browser and Worker failures</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># Troubleshoot a site
+
+Start in the trusted site root. Record `edda-web --version`,
+`blood --version`, the failing command, target and first diagnostic.
+Keep access tokens, cookies, request bodies and private content out of
+issue reports.
+
+## Installation and builds
+
+| Symptom | What to check |
+| --- | --- |
+| `GLIBC_… not found` | Compare `getconf GNU_LIBC_VERSION` with `BUILD.txt`. Use the [source build](installation.md#build-from-source) on the target machine. |
+| Blood says the cache is inside a checkout | Put `BLOOD_CACHE_DIR` in a writable directory outside the checkout, including any parent Git checkout. Run `blood pkg fetch` from the SDK with that environment, then use it in the site too. |
+| `edda-web new` cannot find the starter | Check that `$EDDA_WEB_ROOT` is unset or points to the matching SDK. Keep `bin/edda-web` or `target/edda-web` alongside the SDK tree. Check `cli/edda_web/starter/site.blood.in` and `pkg/`. |
+| `new` copied the files but package resolution failed | Populate the same cache with `blood pkg fetch` in the SDK. Enter the partial project and run `blood pkg lock --offline`, then `blood check --all-errors`. If resolving changed dependencies online, run `blood pkg lock` and review the lock. A second `new` will refuse a non-empty directory. |
+| `missing edda.toml` | Change to the project root. Check the runner entry in `edda.toml` and its package entry. Only the framework checkout has a built-in showcase. |
+| `invalid build options` or a version mismatch | Compare the CLI with `_edda/routes.json`. Follow [the workspace upgrade](migration.md#a-standalone-workspace-with-eddatoml) to refresh the seven packages and runner together. |
+| `expected a JSON build receipt on stdout` or HTTP 502 in dev | Check the runner&#39;s exit status, timeout and stderr. Keep stdout exclusively for the receipt or encoded response. Use the generated [adapter](https://github.com/eddacraft/edda-web/blob/main/cli/edda_web/starter/runner/runner.blood.in) as a reference. |
+| Missing Brotli, compiler or linker | Check `command -v blood clang wasm-ld brotli`. Verify [tool versions and paths](installation.md#prepare-the-toolchain). For direct compiler calls, export `BLOOD_WASM_LD` when lld is keg-only. |
+| Blood says another build superseded the source | Stop overlapping compiler jobs in this workspace. Retry the failed command after the other build exits or use independent checkouts. |
+
+For an island compile failure, run the entry directly from its owning
+workspace. This command is for the framework showcase.
+
+```sh
+blood build eddacraft_islands.island_root --emit cdylib --target wasm32-unknown --opt z --lto full -o target/island_cohort.wasm
+```
+
+Check that the module exports `edda_island_open`, `edda_island_hydrate`,
+`edda_island_event`, `edda_island_flush` and `edda_island_close`.
+The application Worker entry cannot serve as an island entry.
+
+## Links and payloads
+
+- Rebuild to a **fresh output directory**. A build can leave partial
+  files on error or retain files from an old route. Keep each target&#39;s
+  output separate. Do not deploy a failed directory.
+- For `output_collision`, check the route and file in the diagnostic.
+  The home page and `/index.html` write the same file. Keep one declaration
+  and link to it from both places. If a custom JSON-LD URL conflicts with
+  a generated script, index or another page&#39;s metadata, give the document
+  a distinct URL such as `/_edda/ld/intro.jsonld`. Rebuild and follow the
+  page&#39;s JSON-LD link to confirm it leads to the expected document.
+- Run `edda-web verify` and then build the intended target. A link that
+  reaches an Edge GET handler in dev can fail in a static build. Check
+  the referring page&#39;s directory, route method, actual heading ID and
+  fragment encoding. Open both the canonical path and the directory URL.
+- For a tier mismatch, compare the declared tier to actions and islands in
+  the document tree. Inspect the emitted HTML, not the dev server&#39;s
+  injected reload script. Recheck raw and Brotli sizes against
+  [the budgets](https://github.com/eddacraft/edda-web/blob/main/BENCHMARKS.md#transferred-code-and-styles).
+- If a page appears stale, restart the development server after source
+  changes. On a host inspect the response body, MIME type and cache
+  headers for each module and stylesheet. An old immutable response can
+  survive a deployment. Follow [the cache guidance](migration.md#check-behaviour-before-switching).
+
+## Browser and Worker failures
+
+| Symptom | Next check |
+| --- | --- |
+| A button does nothing | Check the console, delegated action attributes, unique target IDs and matching runtime. For clipboard actions check the browser&#39;s clipboard permission and use a secure context or loopback. |
+| An island stays static | Check its trigger, module name, props, WASM URL and `application/wasm` response. Exercise the visibility or interaction trigger. After a transient failure, reload or call `installIslands(document)` again. Call `closeIsland(root)` before removing a mounted island. |
+| State updates reach the wrong row | Use unique, stable keys within one parent. Keep command IDs distinct for overlapping operations and register replies on each render. See [keyed rows](api.md#keyed-rows-and-browser-commands). |
+| Sandboxed Chrome cannot launch | Set `CHROME_BIN` to an installed executable and run as an unprivileged user on a host supporting the Chrome sandbox. Run `npm ci --prefix tests --ignore-scripts` from the checkout for browser tests. |
+| HTTP 400 or 413 on a Worker request | Check the path and body. The default host accepts UTF-8 request bodies up to 1,048,576 bytes. R2 has a separate 65,536-byte object limit. |
+| HTTP 401 or 503 on a protected route | Check [Access configuration and claims](access.md#check-a-deployment). Keep the policy and Worker-first routing enabled while diagnosing. |
+| HTTP 503 on storage operations | Confirm the target has the correct `KV`, `DB` or `BUCKET` binding and review [storage failures](storage.md). Inspect the last successful write before retrying. Isolated previews have no data bindings. |
+| No PR URL after green CI | Check [preview eligibility, approval and cleanup](previews.md). Missing configuration or an ineligible run can skip publishing. |
+
+For a failed staged deployment, keep traffic on the last known good
+version and follow [rollback](deployment.md#rollback).
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>

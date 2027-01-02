@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="./">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>edda-web handbook · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="./assets/mark.svg">
+<script src="./assets/mode.js"></script>
+<link rel="stylesheet" href="./assets/blodbok.css">
+
+<script defer src="./assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="./assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="./"><img src="./assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="./" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="./installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="./first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="./api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="./interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="./storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="./access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="./deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="./previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="./migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="./troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Get started</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="edda-web-handbook">edda-web handbook</h1>
+    <article>
+<p>Build a website in Blood. Start with HTML, add interactive components
+where you need them, and use a Cloudflare Worker for requests that need
+server code. Try the
+<a href="https://edda-web-preview.anvil-spikes.workers.dev">live Cloudflare showcase</a>
+to inspect the running routes before installing the toolchain. This
+release candidate is for evaluation with trusted inputs.</p>
+<h2 id="build-your-first-site">Build your first site</h2>
+<ol>
+<li><a href="./installation/">Install the toolchain and CLI</a> on Linux x86-64.</li>
+<li><a href="./first-page/">Edit your first page</a> and inspect the static HTML.</li>
+<li><a href="./installation/#add-a-markdown-page">Add a Markdown article</a> and find it
+in the files generated for agents.</li>
+<li><a href="./interchange/">Share Markdown between edda-web and blodbok</a>.</li>
+</ol>
+<h2 id="develop-an-application">Develop an application</h2>
+<p>Use the <a href="./api/">API reference</a> to add routes, actions and islands. On the
+Worker, <a href="./storage/">use KV, query D1 or read objects from R2</a> and
+<a href="./access/">protect selected routes with Cloudflare Access</a>. Keep private
+data out of static files, generated indexes and build inputs.</p>
+<h2 id="ship-and-maintain-a-site">Ship and maintain a site</h2>
+<ul>
+<li><a href="./deployment/">Plan a deployment and rollback</a> for static files or a Worker.</li>
+<li><a href="./previews/">Review a pull request</a> in an isolated preview environment.</li>
+<li><a href="./migration/">Upgrade an existing project</a> and verify the result.</li>
+<li><a href="./troubleshooting/">Troubleshoot build and runtime failures</a>.</li>
+</ul>
+<h2 id="rebuild-this-handbook">Rebuild this handbook</h2>
+<p>You only need blodbok for the searchable manual. It is in private preview.
+You can read these pages on GitHub and build edda-web without it.
+To render the <a href="./first-page/">first page tutorial</a>
+in an edda-web site, follow <a href="./installation/#add-a-markdown-page">the Markdown example</a>.</p>
+<p>Maintainers with access to blodbok need Python 3.10 or later and the Blood build of blodbok.
+On Linux x86-64 you can reuse Clang 22. Run <code>make</code> in the blodbok checkout
+to download its pinned compiler and build <code>target/blood/blodbok</code>.</p>
+<p>From the edda-web repository root, run these commands. Adjust the path if
+your blodbok checkout is elsewhere. If <code>blodbok</code> is already on your
+<code>PATH</code>, skip the export.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command"><span class="keyword">export</span> BLODBOK_BIN=<span class="string">&quot;$PWD/../blodbok/target/blood/blodbok&quot;</span></span>
+<span class="command">python3 -I -B tests/handbook_test.py</span>
+<span class="command">python3 -I -B scripts/build-handbook.py</span>
+<span class="command">python3 -m http.server <span class="number">8000</span> --bind <span class="number">127.0</span>.<span class="number">0.1</span> --directory target/handbook/dist</span></code></pre></div>
+<p>Open <code>http://127.0.0.1:8000/</code>, press Ctrl K and search for “Change the
+heading”. Follow the result to the tutorial. The reader and search index
+are local. Source links open the repository on GitHub.</p>
+<p>The script stages only the reviewed pages listed in
+<a href="https://github.com/eddacraft/edda-web/blob/main/scripts/build-handbook.py">the builder</a>. To add a page, review it for
+publication, add it to that list and link it here. Start each page with
+a plain H1. The builder supplies the reader navigation metadata and checks
+local links, fragments and search results. Only the contents of
+<code>target/handbook/dist/</code> belong on a static host with directory indexes.
+The command does not deploy the site.</p>
+<p>For the automated search and layout checks, install the test dependencies
+with <code>npm ci --prefix tests --ignore-scripts</code> using Node 24 and run
+<code>node tests/handbook-browser.mjs</code> after the build. Set <code>CHROME_BIN</code> if
+Chrome is outside <code>/usr/bin/google-chrome</code>.</p>
+<h2 id="publish-a-checked-download">Publish a checked download</h2>
+<p>Start from a clean, trusted edda-web checkout. Use the same <code>BLODBOK_BIN</code>
+or <code>PATH</code> and browser dependencies as in the rebuild steps above.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command">bash scripts/stage-handbook.sh</span></code></pre></div>
+<p>The script builds the edition, checks it in Chrome and prints review and
+push commands. It creates a local child commit using a temporary Git index.
+Check its diff against the reviewed parent. Only the generated site belongs
+in the child. Push the printed ref to publish the documentation download.
+The <a href="https://github.com/eddacraft/edda-web/blob/main/.github/workflows/handbook.yml">Handbook workflow</a> checks the source
+revision, page inventory, links, search, notices and layout. Download the
+artifact from the successful run within 14 days. Serve the extracted files
+with directory indexes. Keep these generated branches out of main.</p>
+<p>This process lets a maintainer use a local blodbok checkout while the two
+repositories have separate read permissions. It grants no cross-repository
+access to CI and does not turn on Pages or modify a live host.</p>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="next" href="./installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><small>Next</small>Installation</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#edda-web-handbook" class="level0">Overview</a><a href="#build-your-first-site" class="level2">Build your first site</a><a href="#develop-an-application" class="level2">Develop an application</a><a href="#ship-and-maintain-a-site" class="level2">Ship and maintain a site</a><a href="#rebuild-this-handbook" class="level2">Rebuild this handbook</a><a href="#publish-a-checked-download" class="level2">Publish a checked download</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># edda-web handbook
+
+Build a website in Blood. Start with HTML, add interactive components
+where you need them, and use a Cloudflare Worker for requests that need
+server code. Try the
+[live Cloudflare showcase](https://edda-web-preview.anvil-spikes.workers.dev)
+to inspect the running routes before installing the toolchain. This
+release candidate is for evaluation with trusted inputs.
+
+## Build your first site
+
+1. [Install the toolchain and CLI](installation.md) on Linux x86-64.
+2. [Edit your first page](first-page.md) and inspect the static HTML.
+3. [Add a Markdown article](installation.md#add-a-markdown-page) and find it
+   in the files generated for agents.
+4. [Share Markdown between edda-web and blodbok](interchange.md).
+
+## Develop an application
+
+Use the [API reference](api.md) to add routes, actions and islands. On the
+Worker, [use KV, query D1 or read objects from R2](storage.md) and
+[protect selected routes with Cloudflare Access](access.md). Keep private
+data out of static files, generated indexes and build inputs.
+
+## Ship and maintain a site
+
+- [Plan a deployment and rollback](deployment.md) for static files or a Worker.
+- [Review a pull request](previews.md) in an isolated preview environment.
+- [Upgrade an existing project](migration.md) and verify the result.
+- [Troubleshoot build and runtime failures](troubleshooting.md).
+
+## Rebuild this handbook
+
+You only need blodbok for the searchable manual. It is in private preview.
+You can read these pages on GitHub and build edda-web without it.
+To render the [first page tutorial](first-page.md)
+in an edda-web site, follow [the Markdown example](installation.md#add-a-markdown-page).
+
+Maintainers with access to blodbok need Python 3.10 or later and the Blood build of blodbok.
+On Linux x86-64 you can reuse Clang 22. Run `make` in the blodbok checkout
+to download its pinned compiler and build `target/blood/blodbok`.
+
+From the edda-web repository root, run these commands. Adjust the path if
+your blodbok checkout is elsewhere. If `blodbok` is already on your
+`PATH`, skip the export.
+
+```sh
+export BLODBOK_BIN=&quot;$PWD/../blodbok/target/blood/blodbok&quot;
+python3 -I -B tests/handbook_test.py
+python3 -I -B scripts/build-handbook.py
+python3 -m http.server 8000 --bind 127.0.0.1 --directory target/handbook/dist
+```
+
+Open `http://127.0.0.1:8000/`, press Ctrl K and search for “Change the
+heading”. Follow the result to the tutorial. The reader and search index
+are local. Source links open the repository on GitHub.
+
+The script stages only the reviewed pages listed in
+[the builder](https://github.com/eddacraft/edda-web/blob/main/scripts/build-handbook.py). To add a page, review it for
+publication, add it to that list and link it here. Start each page with
+a plain H1. The builder supplies the reader navigation metadata and checks
+local links, fragments and search results. Only the contents of
+`target/handbook/dist/` belong on a static host with directory indexes.
+The command does not deploy the site.
+
+For the automated search and layout checks, install the test dependencies
+with `npm ci --prefix tests --ignore-scripts` using Node 24 and run
+`node tests/handbook-browser.mjs` after the build. Set `CHROME_BIN` if
+Chrome is outside `/usr/bin/google-chrome`.
+
+## Publish a checked download
+
+Start from a clean, trusted edda-web checkout. Use the same `BLODBOK_BIN`
+or `PATH` and browser dependencies as in the rebuild steps above.
+
+```sh
+bash scripts/stage-handbook.sh
+```
+
+The script builds the edition, checks it in Chrome and prints review and
+push commands. It creates a local child commit using a temporary Git index.
+Check its diff against the reviewed parent. Only the generated site belongs
+in the child. Push the printed ref to publish the documentation download.
+The [Handbook workflow](https://github.com/eddacraft/edda-web/blob/main/.github/workflows/handbook.yml) checks the source
+revision, page inventory, links, search, notices and layout. Download the
+artifact from the successful run within 14 days. Serve the extracted files
+with directory indexes. Keep these generated branches out of main.
+
+This process lets a maintainer use a local blodbok checkout while the two
+repositories have separate read permissions. It grants no cross-repository
+access to CI and does not turn on Pages or modify a live host.
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>

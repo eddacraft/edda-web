@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="../">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share Markdown with blodbok · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="../assets/mark.svg">
+<script src="../assets/mode.js"></script>
+<link rel="stylesheet" href="../assets/blodbok.css">
+
+<script defer src="../assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="../assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="../installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="../interchange/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="../troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Build</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="share-markdown-with-blodbok">Share Markdown with blodbok</h1>
+    <article>
+<p>Keep one Markdown source and give each tool its own navigation and routes.
+For example, the <a href="../first-page/">first page tutorial</a> appears at
+<code>/first-page/#change-the-heading</code> in the <a href="../#rebuild-this-handbook">searchable handbook</a>
+and <code>/docs/first-page#change-the-heading</code> in the
+<a href="../installation/#add-a-markdown-page">standalone site</a>.</p>
+<h2 id="write-a-shared-article">Write a shared article</h2>
+<p>Use only trusted content approved for public release. Keep drafts, unlisted
+pages and their attachments outside both build trees.</p>
+<p>Start each file with one plain H1. Leave frontmatter out of shared files.
+Store related files together, and link to sibling filenames, including
+the <code>.md</code> suffix. Use unique headings made of ASCII words separated by
+spaces. Use lower-case words and hyphens in the corresponding fragments.</p>
+<p>If you have access to the <a href="../#rebuild-this-handbook">blodbok preview</a>,
+run <code>blodbok init manual</code> in a directory where <code>manual</code> does not exist.
+Replace <code>manual/docs/index.md</code> with the following Markdown.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>md<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code># Handbook
+
+[Read the guide](guide.md#first-steps)</code></pre></div>
+<p>Replace <code>manual/docs/guide.md</code> with the destination page.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>md<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code># Guide
+
+## first steps
+
+[Home](index.md)</code></pre></div>
+<h2 id="build-the-manual">Build the manual</h2>
+<p>Run both commands from the directory containing <code>manual</code>.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command">blodbok check manual</span>
+<span class="command">blodbok build manual</span></code></pre></div>
+<p>In <code>manual/dist/index.html</code>, blodbok writes <code>./guide/#first-steps</code>.
+When you serve <code>manual/dist/</code> at the site root, the link opens
+<code>/guide/#first-steps</code>.</p>
+<h2 id="map-the-same-files-to-edda-web-routes">Map the same files to edda-web routes</h2>
+<p>Read the same files in your <a href="https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/runner/runner.blood">native runner</a>.
+For the index page, pass the contents of <code>manual/docs/index.md</code> as <code>source</code>.
+Supply the page metadata and map both filenames to site routes.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="keyword">let</span> article = edda_content.<span class="command">parse_portable_doc</span>(source, edda_content.PortablePage {
+    path: <span class="string">&quot;/book&quot;</span>,
+    description: <span class="string">&quot;Find your way around the manual and open the first walkthrough.&quot;</span>,
+    date: <span class="string">&quot;2026-12-30&quot;</span>,
+}, [(<span class="string">&quot;index.md&quot;</span>, <span class="string">&quot;/book&quot;</span>), (<span class="string">&quot;guide.md&quot;</span>, <span class="string">&quot;/book/guide&quot;</span>)])?</code></pre></div>
+<p>The rendered link now points to <code>/book/guide#first-steps</code>. Parse <code>guide.md</code>
+with the same mapping and its own metadata at <code>/book/guide</code>. Its Home link
+points to <code>/book</code>.</p>
+<p><code>raw_markdown</code> keeps the original Markdown with normalised line endings
+and surrounding whitespace trimmed. A code example showing the link stays literal.
+The returned <code>ContentDoc</code> includes the H1 in <code>html_body</code>. Render it once
+without adding another title. Use the <a href="../api/">API guide</a> to register
+the route, page and content entry. Run the site checks and follow the
+links on each host, including fragments in raw HTML.</p>
+<p>Use HTTPS or HTTP links, same-page fragments or mapped sibling links.
+An unmapped local link or duplicate filename fails the portable parse.
+Check the output before using images, nested directories, rich headings,
+extensions or raw HTML. Those are outside this shared convention.
+Only pass trusted public inputs. Neither renderer is a sandbox.</p>
+<h2 id="move-existing-articles">Move existing articles</h2>
+<p>Review publication status before removing metadata. A draft flag can hide
+a page while its attachments still appear in the output.</p>
+<ul>
+<li>For a public edda-web article, check the TOML fields, export only the
+reviewed body, supply one H1 and replace site paths with sibling
+Markdown links. The Blood build of blodbok rejects a leading <code>+++</code> fence.</li>
+<li>For a public blodbok article, retain navigation settings in the handbook
+build configuration. Move the reviewed body into a shared file and
+supply the edda-web description, route and date at the call site.</li>
+<li>Keep using <code>parse_markdown_doc</code> for native edda-web articles with TOML.
+The portable entry point rejects both frontmatter formats. The Rust
+compatibility preview of blodbok has its own parser.</li>
+</ul>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="prev" href="../api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span><small>Previous</small>API reference</span></a><a rel="next" href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><small>Next</small>KV, D1 and R2</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#share-markdown-with-blodbok" class="level0">Overview</a><a href="#write-a-shared-article" class="level2">Write a shared article</a><a href="#build-the-manual" class="level2">Build the manual</a><a href="#map-the-same-files-to-edda-web-routes" class="level2">Map the same files to edda-web routes</a><a href="#move-existing-articles" class="level2">Move existing articles</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># Share Markdown with blodbok
+
+Keep one Markdown source and give each tool its own navigation and routes.
+For example, the [first page tutorial](first-page.md) appears at
+`/first-page/#change-the-heading` in the [searchable handbook](index.md#rebuild-this-handbook)
+and `/docs/first-page#change-the-heading` in the
+[standalone site](installation.md#add-a-markdown-page).
+
+## Write a shared article
+
+Use only trusted content approved for public release. Keep drafts, unlisted
+pages and their attachments outside both build trees.
+
+Start each file with one plain H1. Leave frontmatter out of shared files.
+Store related files together, and link to sibling filenames, including
+the `.md` suffix. Use unique headings made of ASCII words separated by
+spaces. Use lower-case words and hyphens in the corresponding fragments.
+
+If you have access to the [blodbok preview](index.md#rebuild-this-handbook),
+run `blodbok init manual` in a directory where `manual` does not exist.
+Replace `manual/docs/index.md` with the following Markdown.
+
+```md
+# Handbook
+
+[Read the guide](guide.md#first-steps)
+```
+
+Replace `manual/docs/guide.md` with the destination page.
+
+```md
+# Guide
+
+## first steps
+
+[Home](index.md)
+```
+
+## Build the manual
+
+Run both commands from the directory containing `manual`.
+
+```sh
+blodbok check manual
+blodbok build manual
+```
+
+In `manual/dist/index.html`, blodbok writes `./guide/#first-steps`.
+When you serve `manual/dist/` at the site root, the link opens
+`/guide/#first-steps`.
+
+## Map the same files to edda-web routes
+
+Read the same files in your [native runner](https://github.com/eddacraft/edda-web/blob/main/docs/examples/guide-site/runner/runner.blood).
+For the index page, pass the contents of `manual/docs/index.md` as `source`.
+Supply the page metadata and map both filenames to site routes.
+
+```blood
+let article = edda_content.parse_portable_doc(source, edda_content.PortablePage {
+    path: &quot;/book&quot;,
+    description: &quot;Find your way around the manual and open the first walkthrough.&quot;,
+    date: &quot;2026-12-30&quot;,
+}, [(&quot;index.md&quot;, &quot;/book&quot;), (&quot;guide.md&quot;, &quot;/book/guide&quot;)])?
+```
+
+The rendered link now points to `/book/guide#first-steps`. Parse `guide.md`
+with the same mapping and its own metadata at `/book/guide`. Its Home link
+points to `/book`.
+
+`raw_markdown` keeps the original Markdown with normalised line endings
+and surrounding whitespace trimmed. A code example showing the link stays literal.
+The returned `ContentDoc` includes the H1 in `html_body`. Render it once
+without adding another title. Use the [API guide](api.md) to register
+the route, page and content entry. Run the site checks and follow the
+links on each host, including fragments in raw HTML.
+
+Use HTTPS or HTTP links, same-page fragments or mapped sibling links.
+An unmapped local link or duplicate filename fails the portable parse.
+Check the output before using images, nested directories, rich headings,
+extensions or raw HTML. Those are outside this shared convention.
+Only pass trusted public inputs. Neither renderer is a sandbox.
+
+## Move existing articles
+
+Review publication status before removing metadata. A draft flag can hide
+a page while its attachments still appear in the output.
+
+- For a public edda-web article, check the TOML fields, export only the
+  reviewed body, supply one H1 and replace site paths with sibling
+  Markdown links. The Blood build of blodbok rejects a leading `+++` fence.
+- For a public blodbok article, retain navigation settings in the handbook
+  build configuration. Move the reviewed body into a shared file and
+  supply the edda-web description, route and date at the call site.
+- Keep using `parse_markdown_doc` for native edda-web articles with TOML.
+  The portable entry point rejects both frontmatter formats. The Rust
+  compatibility preview of blodbok has its own parser.
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>

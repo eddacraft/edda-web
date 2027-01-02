@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="../">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upgrade to v0.2.0-rc.1 · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="../assets/mark.svg">
+<script src="../assets/mode.js"></script>
+<link rel="stylesheet" href="../assets/blodbok.css">
+
+<script defer src="../assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="../assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="../installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../deployment/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="../migration/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="../troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Operate</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="upgrade-to-v020-rc1">Upgrade to v0.2.0-rc.1</h1>
+    <article>
+<p>Work on a copy or a branch. Keep the last working CLI, dependency lock,
+configuration, deployment and asset tree together until the candidate has
+passed the same site-specific checks. The upgrade does not move any
+provider data or migrate a running application.</p>
+<p>Start with <a href="../installation/">the matching SDK</a>. Confirm <code>edda-web --version</code>
+reports <code>edda-web v0.2.0-rc.1</code>. Run <code>blood pkg fetch</code> in the SDK and
+unset any stale <code>EDDA_WEB_ROOT</code>. Pick the section that matches your source
+tree.</p>
+<h2 id="upgrade-a-blood-0025-0026-or-0028-checkout">Upgrade a Blood 0.0.25, 0.0.26 or 0.0.28 checkout</h2>
+<p>For the development checkout, install Blood 0.0.30 as described in the installation guide. Refresh the
+CLI, all seven vendored libraries and the framework files under
+<code>pkg/LICENSE</code>, <code>pkg/ACKNOWLEDGEMENTS.md</code> and <code>pkg/notices/blood/</code> together.
+Preserve your own application licence. Update the workspace toolchain to
+<code>0.0.30</code>. Add <code>source: .Blood</code> to every <code>Grant</code> that covers a Blood
+package. Run <code>blood pkg lock</code> and review the resolved dependencies.
+Rebuild static and Worker targets and repeat the browser checks.
+Earlier archives can have the same candidate version. Match the full
+revision and compiler in BUILD.txt before using an archive.</p>
+<h2 id="review-draft-metadata">Review draft metadata</h2>
+<p>Use a TOML boolean for draft. Quoted values now fail parsing. Remove draft
+articles from the page list and the public content set before building.
+A page carrying draft metadata now fails the build with a <code>draft_page</code>
+violation. Retire any previously published copies separately.</p>
+<h2 id="a-v010-site-with-three-files">A v0.1.0 site with three files</h2>
+<p>The original starter produced <code>package.blood</code>, <code>site.blood</code> and
+<code>site_tests.blood</code>. It lacks the external runner, WASM exports, local
+libraries and route table expected by this CLI.</p>
+<ol>
+<li>Create a fresh site with the same basename in a separate parent
+directory. For an old directory named <code>field-guide</code>, run
+<code>edda-web new field-guide</code> there. Keep the new workspace, lock,
+dependencies, <code>edda.toml</code>, <code>runner/</code>, <code>wasm.blood</code> and starter tests.</li>
+<li>Port the old view into <code>site.blood</code>. Use the new namespace throughout.
+A one-word project such as <code>test</code> now has a <code>site_test</code> site namespace
+and a <code>test_runner</code> runner. Keep the generated <code>routes()</code>. Register
+additional pages in the <a href="../api/#add-a-static-page">table and bundle</a>.</li>
+<li>Keep the starter's GET and HEAD checks. Port the old handler a route at
+a time. The synchronous WASM adapter expects a function without an
+unsatisfied effect row. If you need to exercise the old handler locally,
+rename it to <code>original_handler</code> and adapt the call as shown below.</li>
+<li>Merge the old tests into the new namespace. Both starters include a
+test named <code>home document renders pure Tier 0 HTML without scripts</code>.
+Keep one copy or rename the older test. Preserve the checks for
+content, links and API methods you depend on.</li>
+</ol>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>blood<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="keyword">pub</span> <span class="keyword">fn</span> <span class="command">handle_edge</span>(req: edda_edge.EdgeRequest) -&gt; edda_edge.EdgeResponse {
+    <span class="keyword">if</span> req.path == <span class="string">&quot;/api/health&quot;</span> &amp;&amp; req.method != <span class="string">&quot;GET&quot;</span> &amp;&amp; req.method != <span class="string">&quot;HEAD&quot;</span> {
+        <span class="keyword">return</span> edda_edge.EdgeResponse.<span class="command">method_not_allowed</span>(<span class="string">&quot;GET, HEAD&quot;</span>)
+    }
+    <span class="keyword">provide</span> { edda_edge.EdgeKv.Memory, edda_edge.EdgeEnv.Empty } {
+        <span class="keyword">let</span> response = <span class="command">original_handler</span>(req)
+        <span class="keyword">if</span> req.path == <span class="string">&quot;/api/health&quot;</span> {
+            <span class="keyword">return</span> response.<span class="command">with_cache_control</span>(<span class="string">&quot;no-store&quot;</span>)
+        }
+        <span class="keyword">move</span> response
+    }
+}</code></pre></div>
+<p>This wrapper has no persistence or host environment values. Keep a
+<code>no-store</code> policy on health responses when porting the new health test.
+For real persistence, implement the <a href="../storage/#worker-kv">asynchronous KV handler</a>
+or <a href="../storage/">D1 and R2 request flow</a> and configure the required bindings.</p>
+<h2 id="a-standalone-workspace-with-eddatoml">A standalone workspace with edda.toml</h2>
+<p>The CLI and the runner exchange JSON. A runner using older vendored
+libraries can reject the development target with <code>invalid build options</code>.
+Update both sides together.</p>
+<ol>
+<li>Generate a fresh site with the same basename in a temporary parent.
+Compare its manifests, runner, WASM entry and tests with your copy.
+Reconcile your custom changes first. Retain the current project name,
+routes, data model and asset policy.</li>
+<li>Refresh the seven vendored directories under <code>pkg/</code> from the new site.
+They are <code>edda_build</code>, <code>edda_content</code>, <code>edda_dom</code>, <code>edda_edge</code>,
+<code>edda_island</code>, <code>edda_router</code> and <code>edda_verify</code>. Replace each complete
+framework directory after checking for local edits. Preserve unrelated
+packages. Copying the SDK's raw <code>pkg/</code> tree would also bring its
+framework tests into the consumer.</li>
+<li>Compare <code>runner/runner.blood</code> with the new adapter. Keep build receipts
+and response JSON on stdout and write diagnostics to stderr. Handle
+<code>.Development</code> in any custom <code>BuildTarget</code> match. Update request
+construction for the optional <code>access</code> identity when supplying a
+custom host. Public requests have <code>.None</code>.</li>
+<li>Regenerate the lockfile with <code>blood pkg lock --offline</code>. If you
+changed dependencies, review the resolution with <code>blood pkg lock</code>
+online before committing it.</li>
+</ol>
+<h2 id="check-behaviour-before-switching">Check behaviour before switching</h2>
+<ul>
+<li>Build static pages with real static destinations. Replace links to
+Worker-only routes with static alternatives or use the Worker target.
+Verify slash and index forms, query strings, anchors and literal code
+samples. Use one output directory per target and revision. The builder
+does not purge files from older builds.</li>
+<li>Set <code>island_wasm_entry</code> to the actual island entry, separate from
+<code>edge_wasm_entry</code>. A missing or failed island compile stops the build.
+Confirm hydration and a real event after changing the source.</li>
+<li>Preserve <code>_headers</code> or equivalent host settings. Stable JS and WASM URLs
+now revalidate. A visitor with a previous immutable response may keep
+using it until expiry. Test with a returning browser. If affected, use
+a versioned asset URL or a separate origin and update the HTML references
+together. Purging a shared cache cannot invalidate an existing browser
+cache.</li>
+<li>Review public indexes and metadata. Keep protected data out of static
+files. Access is opt-in and requires the <a href="../access/">Worker-first configuration</a>.
+Authentication does not supply application permissions.</li>
+</ul>
+<p>From the upgraded site root, use a new stage for every run.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command"><span class="keyword">set</span> -eu</span>
+<span class="command">blood pkg lock --offline</span>
+<span class="command">blood check --all-errors</span>
+<span class="command">blood lint</span>
+<span class="command">blood test --engine native</span>
+<span class="command">edda-web verify</span>
+<span class="command">mkdir -p target</span>
+<span class="command">stage=$(mktemp -d target/upgrade.XXXXXXXX)</span>
+<span class="command">edda-web build --target cloudflare --out-dir <span class="string">&quot;$stage/cloud/output&quot;</span></span></code></pre></div>
+<p>For sites supporting static export, also run
+<code>edda-web build --target static --out-dir "$stage/public"</code> in that shell.
+Check <code>/_edda/routes.json</code> and <code>/_edda/openapi.json</code> for <code>0.2.0-rc.1</code>,
+then compare user-visible content, APIs and byte budgets with your
+baseline. Follow the <a href="../deployment/">deployment checks and rollback procedure</a>.</p>
+<p>The migration rehearsal used generated sites from <code>v0.1.0</code> and
+a later development build, both with a custom text change. Both passed native tests,
+verification, static and Cloudflare builds and a local Worker health
+request. Existing applications still require their own qualification.</p>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="prev" href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span><small>Previous</small>Worker previews</span></a><a rel="next" href="../troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><small>Next</small>Troubleshooting</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#upgrade-to-v020-rc1" class="level0">Overview</a><a href="#upgrade-a-blood-0025-0026-or-0028-checkout" class="level2">Upgrade a Blood 0.0.25, 0.0.26 or 0.0.28 checkout</a><a href="#review-draft-metadata" class="level2">Review draft metadata</a><a href="#a-v010-site-with-three-files" class="level2">A v0.1.0 site with three files</a><a href="#a-standalone-workspace-with-eddatoml" class="level2">A standalone workspace with edda.toml</a><a href="#check-behaviour-before-switching" class="level2">Check behaviour before switching</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># Upgrade to v0.2.0-rc.1
+
+Work on a copy or a branch. Keep the last working CLI, dependency lock,
+configuration, deployment and asset tree together until the candidate has
+passed the same site-specific checks. The upgrade does not move any
+provider data or migrate a running application.
+
+Start with [the matching SDK](installation.md). Confirm `edda-web --version`
+reports `edda-web v0.2.0-rc.1`. Run `blood pkg fetch` in the SDK and
+unset any stale `EDDA_WEB_ROOT`. Pick the section that matches your source
+tree.
+
+## Upgrade a Blood 0.0.25, 0.0.26 or 0.0.28 checkout
+
+For the development checkout, install Blood 0.0.30 as described in the installation guide. Refresh the
+CLI, all seven vendored libraries and the framework files under
+`pkg/LICENSE`, `pkg/ACKNOWLEDGEMENTS.md` and `pkg/notices/blood/` together.
+Preserve your own application licence. Update the workspace toolchain to
+`0.0.30`. Add `source: .Blood` to every `Grant` that covers a Blood
+package. Run `blood pkg lock` and review the resolved dependencies.
+Rebuild static and Worker targets and repeat the browser checks.
+Earlier archives can have the same candidate version. Match the full
+revision and compiler in BUILD.txt before using an archive.
+
+## Review draft metadata
+
+Use a TOML boolean for draft. Quoted values now fail parsing. Remove draft
+articles from the page list and the public content set before building.
+A page carrying draft metadata now fails the build with a `draft_page`
+violation. Retire any previously published copies separately.
+
+## A v0.1.0 site with three files
+
+The original starter produced `package.blood`, `site.blood` and
+`site_tests.blood`. It lacks the external runner, WASM exports, local
+libraries and route table expected by this CLI.
+
+1. Create a fresh site with the same basename in a separate parent
+   directory. For an old directory named `field-guide`, run
+   `edda-web new field-guide` there. Keep the new workspace, lock,
+   dependencies, `edda.toml`, `runner/`, `wasm.blood` and starter tests.
+2. Port the old view into `site.blood`. Use the new namespace throughout.
+   A one-word project such as `test` now has a `site_test` site namespace
+   and a `test_runner` runner. Keep the generated `routes()`. Register
+   additional pages in the [table and bundle](api.md#add-a-static-page).
+3. Keep the starter&#39;s GET and HEAD checks. Port the old handler a route at
+   a time. The synchronous WASM adapter expects a function without an
+   unsatisfied effect row. If you need to exercise the old handler locally,
+   rename it to `original_handler` and adapt the call as shown below.
+4. Merge the old tests into the new namespace. Both starters include a
+   test named `home document renders pure Tier 0 HTML without scripts`.
+   Keep one copy or rename the older test. Preserve the checks for
+   content, links and API methods you depend on.
+
+```blood
+pub fn handle_edge(req: edda_edge.EdgeRequest) -&gt; edda_edge.EdgeResponse {
+    if req.path == &quot;/api/health&quot; &amp;&amp; req.method != &quot;GET&quot; &amp;&amp; req.method != &quot;HEAD&quot; {
+        return edda_edge.EdgeResponse.method_not_allowed(&quot;GET, HEAD&quot;)
+    }
+    provide { edda_edge.EdgeKv.Memory, edda_edge.EdgeEnv.Empty } {
+        let response = original_handler(req)
+        if req.path == &quot;/api/health&quot; {
+            return response.with_cache_control(&quot;no-store&quot;)
+        }
+        move response
+    }
+}
+```
+
+This wrapper has no persistence or host environment values. Keep a
+`no-store` policy on health responses when porting the new health test.
+For real persistence, implement the [asynchronous KV handler](storage.md#worker-kv)
+or [D1 and R2 request flow](storage.md) and configure the required bindings.
+
+## A standalone workspace with edda.toml
+
+The CLI and the runner exchange JSON. A runner using older vendored
+libraries can reject the development target with `invalid build options`.
+Update both sides together.
+
+1. Generate a fresh site with the same basename in a temporary parent.
+   Compare its manifests, runner, WASM entry and tests with your copy.
+   Reconcile your custom changes first. Retain the current project name,
+   routes, data model and asset policy.
+2. Refresh the seven vendored directories under `pkg/` from the new site.
+   They are `edda_build`, `edda_content`, `edda_dom`, `edda_edge`,
+   `edda_island`, `edda_router` and `edda_verify`. Replace each complete
+   framework directory after checking for local edits. Preserve unrelated
+   packages. Copying the SDK&#39;s raw `pkg/` tree would also bring its
+   framework tests into the consumer.
+3. Compare `runner/runner.blood` with the new adapter. Keep build receipts
+   and response JSON on stdout and write diagnostics to stderr. Handle
+   `.Development` in any custom `BuildTarget` match. Update request
+   construction for the optional `access` identity when supplying a
+   custom host. Public requests have `.None`.
+4. Regenerate the lockfile with `blood pkg lock --offline`. If you
+   changed dependencies, review the resolution with `blood pkg lock`
+   online before committing it.
+
+## Check behaviour before switching
+
+- Build static pages with real static destinations. Replace links to
+  Worker-only routes with static alternatives or use the Worker target.
+  Verify slash and index forms, query strings, anchors and literal code
+  samples. Use one output directory per target and revision. The builder
+  does not purge files from older builds.
+- Set `island_wasm_entry` to the actual island entry, separate from
+  `edge_wasm_entry`. A missing or failed island compile stops the build.
+  Confirm hydration and a real event after changing the source.
+- Preserve `_headers` or equivalent host settings. Stable JS and WASM URLs
+  now revalidate. A visitor with a previous immutable response may keep
+  using it until expiry. Test with a returning browser. If affected, use
+  a versioned asset URL or a separate origin and update the HTML references
+  together. Purging a shared cache cannot invalidate an existing browser
+  cache.
+- Review public indexes and metadata. Keep protected data out of static
+  files. Access is opt-in and requires the [Worker-first configuration](access.md).
+  Authentication does not supply application permissions.
+
+From the upgraded site root, use a new stage for every run.
+
+```sh
+set -eu
+blood pkg lock --offline
+blood check --all-errors
+blood lint
+blood test --engine native
+edda-web verify
+mkdir -p target
+stage=$(mktemp -d target/upgrade.XXXXXXXX)
+edda-web build --target cloudflare --out-dir &quot;$stage/cloud/output&quot;
+```
+
+For sites supporting static export, also run
+`edda-web build --target static --out-dir &quot;$stage/public&quot;` in that shell.
+Check `/_edda/routes.json` and `/_edda/openapi.json` for `0.2.0-rc.1`,
+then compare user-visible content, APIs and byte budgets with your
+baseline. Follow the [deployment checks and rollback procedure](deployment.md).
+
+The migration rehearsal used generated sites from `v0.1.0` and
+a later development build, both with a custom text change. Both passed native tests,
+verification, static and Cloudflare builds and a local Worker health
+request. Existing applications still require their own qualification.
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>

@@ -1,0 +1,4 @@
+edda-web handbook — https://github.com/eddacraft/edda-web
+Reader and assets from blodbok by eddacraft
+Both projects use Apache-2.0. See LICENSE.txt.
+Inter — https://rsms.me/inter/ — see assets/Inter-OFL.txt.

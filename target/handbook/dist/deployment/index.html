@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-base="../">
+<head>
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy a static site or a Cloudflare Worker · edda-web</title>
+<meta name="description" content="">
+<link rel="icon" href="../assets/mark.svg">
+<script src="../assets/mode.js"></script>
+<link rel="stylesheet" href="../assets/blodbok.css">
+
+<script defer src="../assets/blodbok.js"></script>
+<noscript><link rel="stylesheet" href="../assets/static.css"></noscript>
+</head>
+<body id="bb-top">
+<a href="#bb-content" class="skip">Skip to content</a>
+<header><div class="wrap bar">
+  <div class="identity">
+    <button type="button" aria-label="Toggle navigation" aria-controls="bb-nav" aria-expanded="false" class="menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <a class="brand" href="../"><img src="../assets/mark.svg" width="36" height="32" alt="">edda-web</a>
+  </div>
+  <nav class="tabs" aria-label="Main"></nav>
+  <div class="utilities">
+    <button class="find" aria-label="Search docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Search docs…</span><kbd>Ctrl K</kbd></button>
+    <a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <button class="mode" aria-label="Switch theme" title="Switch theme"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+  </div>
+</div></header>
+<div class="wrap grid">
+  <nav id="bb-nav" aria-label="Documentation">
+    <div class="mobile-tabs"><a class="repo" href="https://github.com/eddacraft/edda-web">Repository<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div><details open><summary>Get started<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Overview</span></a><a href="../installation/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Installation</span></a><a href="../first-page/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>First page</span></a></details><details open><summary>Build<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../api/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>API reference</span></a><a href="../interchange/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Portable Markdown</span></a><a href="../storage/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>KV, D1 and R2</span></a><a href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Cloudflare Access</span></a></details><details open><summary>Operate<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><a href="../deployment/" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Deployment</span></a><a href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Worker previews</span></a><a href="../migration/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Migration</span></a><a href="../troubleshooting/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg><span>Troubleshooting</span></a></details>
+  </nav>
+  <button class="shade" aria-label="Close navigation" tabindex="-1"></button>
+  <main id="bb-content">
+    <div class="context"><span>Operate</span><button id="bb-copy-page" title="Copy as Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg>Copy page</button></div>
+    <h1 id="deploy-a-static-site-or-a-cloudflare-worker">Deploy a static site or a Cloudflare Worker</h1>
+    <article>
+<p>Choose the target by what has to happen when a visitor makes a request.
+Both targets support browser islands. The edda-web CLI builds local files.
+Publishing needs a separate, authorised deployment.</p>
+<table>
+<thead>
+<tr>
+<th>Choose</th>
+<th>When you need</th>
+<th>Files to deliver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#static-host">Static host</a></td>
+<td>Public, prebuilt HTML, CSS and browser assets</td>
+<td>Contents of the static build directory</td>
+</tr>
+<tr>
+<td><a href="#cloudflare-worker">Cloudflare Worker</a></td>
+<td>Dynamic HTML, APIs, Worker storage or Access</td>
+<td>Worker module, server WASM, static assets and reviewed configuration together</td>
+</tr>
+</tbody>
+</table>
+<h2 id="preflight">Preflight</h2>
+<p>Start at the root of the trusted site with the <a href="../installation/">toolchain installed</a>
+and dependencies fetched. Review <code>edda.toml</code> and the native runner before
+executing them. Check the route table's origin, document canonical URLs,
+public metadata and any <code>access_paths</code>. Replace the starter's
+<code>https://example.com</code> before release.</p>
+<p>Run the commands in one Bash session and keep <code>stage</code> for the chosen target.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command"><span class="keyword">set</span> -eu</span>
+<span class="command">edda-web --version</span>
+<span class="command">blood check --all-errors</span>
+<span class="command">blood lint</span>
+<span class="command">blood test --engine native</span>
+<span class="command">edda-web verify</span>
+<span class="command">mkdir -p target</span>
+<span class="command">stage=$(mktemp -d target/release.XXXXXXXX)</span>
+<span class="command">printf <span class="string">&#39;Staging in %s\n&#39;</span> <span class="string">&quot;$stage&quot;</span></span></code></pre></div>
+<p>Expect <code>edda-web v0.2.0-rc.1</code> for this release candidate, successful tests
+and a navigation proof with zero violations. <code>verify</code> performs its own
+development build. Run the target build below even when verification
+passes.</p>
+<p><strong>Use a fresh staging directory.</strong> Builds write files in place without
+cleaning old ones. Reusing a Worker directory for a static build can leave
+server files in the public tree. A failed build can leave partial output.
+Keep the previous working bundle and settings available for rollback.</p>
+<h2 id="static-host">Static host</h2>
+<p>Pass <code>--origin</code> (or <code>EDDA_ORIGIN</code>) whenever the deployment hostname
+differs from the default origin in <code>RouteTable.new</code>.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command">edda-web build --target static --origin https://guide.example.net \</span>
+<span class="command">  --out-dir <span class="string">&quot;$stage/public&quot;</span></span>
+<span class="command">root=<span class="string">&quot;$stage/public&quot;</span></span>
+<span class="command">test -s <span class="string">&quot;$root/index.html&quot;</span></span>
+<span class="command">test -s <span class="string">&quot;$root/_edda/routes.json&quot;</span></span>
+<span class="command">test -s <span class="string">&quot;$root/_edda/openapi.json&quot;</span></span></code></pre></div>
+<p>With the default output directory, the home page is <code>dist/index.html</code>.
+Serve the contents of <code>$root</code> at the origin's root. Support directory
+indexes so <code>/docs/start</code> can resolve to <code>docs/start/index.html</code>. Configure
+the host to return a real 404 on missing paths. If you supply a custom
+<code>404.html</code>, check the status as well as the page.</p>
+<p>OpenAPI <code>paths</code> is empty for static builds. The starter's <code>/api/health</code> has
+no handler on this target. A link to an Edge-only destination will fail
+the build. Add a static alternative or change the target. The showcase
+includes a static explanation at <code>/status</code>. A non-empty <code>access_paths</code>
+policy prevents static export.</p>
+<h2 id="cloudflare-worker">Cloudflare Worker</h2>
+<p>Use an explicit Worker name and deployment origin for the intended
+environment. This example builds an isolated candidate locally.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command">edda-web build --target cloudflare --worker-name field-guide-test \</span>
+<span class="command">  --origin https://field-guide-test.example-sub.workers.dev \</span>
+<span class="command">  --out-dir <span class="string">&quot;$stage/cloud/output&quot;</span></span>
+<span class="command">root=<span class="string">&quot;$stage/cloud/output/static&quot;</span></span>
+<span class="command">test -s <span class="string">&quot;$root/index.html&quot;</span></span>
+<span class="command">test -s <span class="string">&quot;$stage/cloud/output/worker.mjs&quot;</span></span>
+<span class="command">test -s <span class="string">&quot;$stage/cloud/output/edda_app.wasm&quot;</span></span>
+<span class="command">cat <span class="string">&quot;$stage/cloud/wrangler.toml&quot;</span></span></code></pre></div>
+<p>The default target is <code>cloudflare</code> and the default output is <code>dist/</code>.
+<strong>The build writes or replaces <code>wrangler.toml</code> one directory above the
+output</strong>, in the site root for <code>dist/</code>. Paths in the generated file are
+relative to that file. Keep environment settings separately. Reapply and
+review them for each deployment.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Check before upload</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>Without an override, <code>field_guide_runner.main</code> gives <code>field-guide</code>. The showcase defaults to <code>eddacraft-web</code>. Check the target account, Worker and hostnames independently.</td>
+</tr>
+<tr>
+<td><code>main</code></td>
+<td><code>output/worker.mjs</code> in this example. Keep the imported <code>edda_app.wasm</code> beside it and outside the public assets.</td>
+</tr>
+<tr>
+<td><code>compatibility_date</code></td>
+<td>The CLI emits <code>2026-12-28</code>. Confirm the target accepts it. Access-protected Workers need <code>2026-12-22</code> or later, or the <code>fetch_redirect_error</code> flag, because the certs fetch uses <code>redirect: "error"</code>.</td>
+</tr>
+<tr>
+<td><code>[assets]</code></td>
+<td><code>directory = "./output/static"</code>, <code>binding = "ASSETS"</code>, <code>html_handling = "drop-trailing-slash"</code> and <code>not_found_handling = "none"</code>. Check that a static file cannot mask a dynamic path.</td>
+</tr>
+<tr>
+<td><code>[observability]</code> and <code>[observability.traces]</code></td>
+<td>Both enabled with <code>head_sampling_rate = 1.0</code>. Review log content, retention, sampling and expected costs.</td>
+</tr>
+</tbody>
+</table>
+<p>The generated config supplies the asset binding. Configure only the
+additional services the handler uses.</p>
+<ul>
+<li>For <a href="../storage/#worker-kv">Worker KV</a>, bind <code>KV</code>. The showcase's
+evaluation POST and stats GET return 503 without it. Health and status
+can still work.</li>
+<li>For <a href="../storage/">D1 and R2</a>, bind <code>DB</code> and <code>BUCKET</code> as required and
+check the schema and object limits. Test writes only in an authorised
+environment with disposable data.</li>
+<li>For <a href="../access/">Access</a>, keep <code>run_worker_first = true</code>, set
+<code>ACCESS_ISSUER</code> and <code>ACCESS_AUD</code> in the target environment and check
+the policy on every hostname. Keep the asset directory private.
+<code>dev</code> refuses local serving for a protected site. The ordinary
+<a href="../previews/">PR preview</a> uses its own routing and bindings and cannot
+qualify a protected site.</li>
+</ul>
+<h2 id="check-the-staged-files">Check the staged files</h2>
+<p>Review the <a href="../api/#inspect-the-build">generated indexes</a>, including
+<code>llms-full.txt</code>, JSON-LD and OpenAPI. Look for private content, missing
+routes and incorrect origins. Check every required file before upload.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command"><span class="keyword">for</span> file <span class="keyword">in</span> llms.txt llms-full.txt sitemap.xml robots.txt _edda/routes.json \</span>
+<span class="command">            _edda/openapi.json _edda/dom.min.js _edda/island.min.js _headers</span>
+<span class="command"><span class="keyword">do</span></span>
+<span class="command">  test -s <span class="string">&quot;$root/$file&quot;</span></span>
+<span class="command"><span class="keyword">done</span></span>
+<span class="command">cat <span class="string">&quot;$root/_headers&quot;</span></span></code></pre></div>
+<p>Keep the generated header rules or translate them into equivalent host
+settings. Check the <strong>served</strong> headers too.</p>
+<table>
+<thead>
+<tr>
+<th>Asset</th>
+<th>Expected behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/assets/site.&lt;hash&gt;.css</code></td>
+<td>Immutable for one year. The name tracks CSS content.</td>
+</tr>
+<tr>
+<td><code>/assets/site.css</code></td>
+<td>Revalidate with <code>no-cache</code> for dynamic HTML. Static-only builds omit this alias.</td>
+</tr>
+<tr>
+<td><code>/_edda/dom.min.js</code>, <code>/_edda/island.min.js</code></td>
+<td>JavaScript MIME type and <code>no-cache</code></td>
+</tr>
+<tr>
+<td><code>/_edda/islands/*.wasm</code></td>
+<td><code>application/wasm</code> and <code>no-cache</code>. The URL tracks the module names and can stay the same when code changes.</td>
+</tr>
+<tr>
+<td><code>/llms.txt</code>, <code>/llms-full.txt</code></td>
+<td>Plain text with a five-minute public cache lifetime on public paths</td>
+</tr>
+</tbody>
+</table>
+<h2 id="smoke-checks">Smoke checks</h2>
+<p>After approval for an isolated test deployment, publish the selected files
+with your host's deployment process. For a Worker, use the reviewed Wrangler
+configuration from this build and its matching bundle. Keep credentials
+in the deployment environment. Record the revision, host, deployment ID
+and target before testing.</p>
+<p>For a public home page with unchanged asset bytes, set <code>SITE_URL</code> to the
+approved origin without a trailing slash. Use the same <code>root</code> as above.
+These read-only checks use Python 3, Bash, curl and cmp to confirm every
+<code>/sitemap.xml</code> <code>&lt;loc&gt;</code> URL, <code>&lt;link rel="canonical"&gt;</code>, JSON-LD document,
+discovery file and dynamic Edge route against the deployed hostname. A
+redirect, server error or byte difference needs investigation.</p>
+<div class="codebox"><div class="codebar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9 0h7"/></svg>Terminal<button type="button" class="copy-code" aria-label="Copy code" title="Copy code"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2"/></svg></button></div><pre><code><span class="command"><span class="keyword">set</span> -euo pipefail</span>
+<span class="command">: <span class="string">&quot;${SITE_URL:?Set the approved test origin}&quot;</span></span>
+<span class="command">: <span class="string">&quot;${stage:?Use the staging directory from preflight}&quot;</span></span>
+<span class="command">: <span class="string">&quot;${root:?Use the asset root from the target build}&quot;</span></span>
+<span class="command">python3 -I -B scripts/check-deployment.py <span class="string">&quot;$SITE_URL&quot;</span> --static-dir <span class="string">&quot;$root&quot;</span></span>
+<span class="command"><span class="keyword">for</span> path <span class="keyword">in</span> / /_edda/dom.min.js /_edda/routes.json</span>
+<span class="command"><span class="keyword">do</span></span>
+<span class="command">  file=${path#/}</span>
+<span class="command">  http_code=$(curl -sS --max-time 15 -o &quot;$stage/response&quot; -w &#39;%{http_code}&#39; &quot;$SITE_URL$path&quot;)</span>
+<span class="command">  test <span class="string">&quot;$http_code&quot;</span> = <span class="number">200</span></span>
+<span class="command">  cmp <span class="string">&quot;$stage/response&quot;</span> <span class="string">&quot;$root/${file:-index.html}&quot;</span></span>
+<span class="command"><span class="keyword">done</span></span></code></pre></div>
+<ol>
+<li>Open a nested route, follow a cross-page fragment and check a missing
+URL. Inspect CSS, JavaScript and WASM requests in the browser. Repeat
+with a warm cache. Exercise the controls and islands your site uses.</li>
+<li>For the starter Worker, GET <code>/api/health</code> should return 200 and JSON
+<code>{"status":"ok"}</code>. On the static starter expect a missing path. For
+dynamic pages check the rendered HTML, stylesheet, cache policy and a
+known error response.</li>
+<li>Run the <a href="../access/#check-a-deployment">Access checks</a> and
+<a href="../storage/#run-the-isolated-example">storage checks</a> that apply.
+Confirm both allowed and denied outcomes. Keep credentials, identity
+tokens and personal data out of the evidence.</li>
+</ol>
+<h2 id="sign-off">Sign-off</h2>
+<p>Keep the build receipt, revision, artifact checksums, configuration review
+and smoke results together. Record skipped checks and unresolved failures.
+Local tests demonstrate local behaviour. An isolated deployment qualifies
+only its own routes, bindings and environment. Obtain the service owner's
+approval for the production target, cost and rollback plan before release.
+Repeat the authorised read-only checks on that target and record acceptance
+separately. Remove temporary deployments and data when testing ends.</p>
+<h2 id="rollback">Rollback</h2>
+<p>Stop promotion on a failed check. If traffic has switched, restore the
+previous static tree and headers or redeploy the previous Worker, server
+WASM, assets and matching settings together. Keep Access active. Recheck
+the affected URL, health and cache behaviour with a returning browser.
+Rolling back code leaves storage writes in place. Reconcile any partial
+writes and schema changes with the data owner before retrying.</p>
+</article>
+    <nav class="pager" aria-label="More pages"><a rel="prev" href="../access/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg><span><small>Previous</small>Cloudflare Access</span></a><a rel="next" href="../previews/"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><small>Next</small>Worker previews</span></a></nav>
+  </main>
+  <aside>
+    <div class="contents"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h8M3 6h.1M3 12h.1M3 18h.1"/></svg>On this page</div>
+    <nav aria-label="On this page"><a href="#deploy-a-static-site-or-a-cloudflare-worker" class="level0">Overview</a><a href="#preflight" class="level2">Preflight</a><a href="#static-host" class="level2">Static host</a><a href="#cloudflare-worker" class="level2">Cloudflare Worker</a><a href="#check-the-staged-files" class="level2">Check the staged files</a><a href="#smoke-checks" class="level2">Smoke checks</a><a href="#sign-off" class="level2">Sign-off</a><a href="#rollback" class="level2">Rollback</a></nav>
+    <div class="tools">
+      <button class="source-view"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>View Markdown</button>
+      <button class="permalink"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 1 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 1 1-6-6l2-2"/></svg>Copy link</button>
+      <button class="print"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print page</button>
+    </div>
+  </aside>
+</div><footer class="site-footer"><div class="wrap"><p>Built with blodbok</p></div></footer>
+<dialog id="bb-search" aria-label="Search documentation">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input id="bb-query" type="search" autocomplete="off" placeholder="Search docs…" aria-label="Search docs" aria-controls="bb-results" autofocus><button class="dismiss" aria-label="Close search">Esc</button></div>
+  <div id="bb-results" aria-live="polite"></div>
+  <footer>↑ ↓ &nbsp;Navigate <span>↵ &nbsp;Open page</span></footer>
+</dialog>
+<dialog id="bb-zoom" aria-label="Expanded image"><button class="dismiss" aria-label="Close image"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><img alt=""><p></p></dialog>
+<dialog id="bb-source" aria-label="Page Markdown">
+  <div class="dialog-title"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18"/></svg>Markdown<button class="dismiss" aria-label="Close Markdown"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div>
+  <pre># Deploy a static site or a Cloudflare Worker
+
+Choose the target by what has to happen when a visitor makes a request.
+Both targets support browser islands. The edda-web CLI builds local files.
+Publishing needs a separate, authorised deployment.
+
+| Choose | When you need | Files to deliver |
+| --- | --- | --- |
+| [Static host](#static-host) | Public, prebuilt HTML, CSS and browser assets | Contents of the static build directory |
+| [Cloudflare Worker](#cloudflare-worker) | Dynamic HTML, APIs, Worker storage or Access | Worker module, server WASM, static assets and reviewed configuration together |
+
+## Preflight
+
+Start at the root of the trusted site with the [toolchain installed](installation.md)
+and dependencies fetched. Review `edda.toml` and the native runner before
+executing them. Check the route table&#39;s origin, document canonical URLs,
+public metadata and any `access_paths`. Replace the starter&#39;s
+`https://example.com` before release.
+
+Run the commands in one Bash session and keep `stage` for the chosen target.
+
+```sh
+set -eu
+edda-web --version
+blood check --all-errors
+blood lint
+blood test --engine native
+edda-web verify
+mkdir -p target
+stage=$(mktemp -d target/release.XXXXXXXX)
+printf &#39;Staging in %s\n&#39; &quot;$stage&quot;
+```
+
+Expect `edda-web v0.2.0-rc.1` for this release candidate, successful tests
+and a navigation proof with zero violations. `verify` performs its own
+development build. Run the target build below even when verification
+passes.
+
+**Use a fresh staging directory.** Builds write files in place without
+cleaning old ones. Reusing a Worker directory for a static build can leave
+server files in the public tree. A failed build can leave partial output.
+Keep the previous working bundle and settings available for rollback.
+
+## Static host
+
+Pass `--origin` (or `EDDA_ORIGIN`) whenever the deployment hostname
+differs from the default origin in `RouteTable.new`.
+
+```sh
+edda-web build --target static --origin https://guide.example.net \
+  --out-dir &quot;$stage/public&quot;
+root=&quot;$stage/public&quot;
+test -s &quot;$root/index.html&quot;
+test -s &quot;$root/_edda/routes.json&quot;
+test -s &quot;$root/_edda/openapi.json&quot;
+```
+
+With the default output directory, the home page is `dist/index.html`.
+Serve the contents of `$root` at the origin&#39;s root. Support directory
+indexes so `/docs/start` can resolve to `docs/start/index.html`. Configure
+the host to return a real 404 on missing paths. If you supply a custom
+`404.html`, check the status as well as the page.
+
+OpenAPI `paths` is empty for static builds. The starter&#39;s `/api/health` has
+no handler on this target. A link to an Edge-only destination will fail
+the build. Add a static alternative or change the target. The showcase
+includes a static explanation at `/status`. A non-empty `access_paths`
+policy prevents static export.
+
+## Cloudflare Worker
+
+Use an explicit Worker name and deployment origin for the intended
+environment. This example builds an isolated candidate locally.
+
+```sh
+edda-web build --target cloudflare --worker-name field-guide-test \
+  --origin https://field-guide-test.example-sub.workers.dev \
+  --out-dir &quot;$stage/cloud/output&quot;
+root=&quot;$stage/cloud/output/static&quot;
+test -s &quot;$root/index.html&quot;
+test -s &quot;$stage/cloud/output/worker.mjs&quot;
+test -s &quot;$stage/cloud/output/edda_app.wasm&quot;
+cat &quot;$stage/cloud/wrangler.toml&quot;
+```
+
+The default target is `cloudflare` and the default output is `dist/`.
+**The build writes or replaces `wrangler.toml` one directory above the
+output**, in the site root for `dist/`. Paths in the generated file are
+relative to that file. Keep environment settings separately. Reapply and
+review them for each deployment.
+
+| Setting | Check before upload |
+| --- | --- |
+| `name` | Without an override, `field_guide_runner.main` gives `field-guide`. The showcase defaults to `eddacraft-web`. Check the target account, Worker and hostnames independently. |
+| `main` | `output/worker.mjs` in this example. Keep the imported `edda_app.wasm` beside it and outside the public assets. |
+| `compatibility_date` | The CLI emits `2026-12-28`. Confirm the target accepts it. Access-protected Workers need `2026-12-22` or later, or the `fetch_redirect_error` flag, because the certs fetch uses `redirect: &quot;error&quot;`. |
+| `[assets]` | `directory = &quot;./output/static&quot;`, `binding = &quot;ASSETS&quot;`, `html_handling = &quot;drop-trailing-slash&quot;` and `not_found_handling = &quot;none&quot;`. Check that a static file cannot mask a dynamic path. |
+| `[observability]` and `[observability.traces]` | Both enabled with `head_sampling_rate = 1.0`. Review log content, retention, sampling and expected costs. |
+
+The generated config supplies the asset binding. Configure only the
+additional services the handler uses.
+
+- For [Worker KV](storage.md#worker-kv), bind `KV`. The showcase&#39;s
+  evaluation POST and stats GET return 503 without it. Health and status
+  can still work.
+- For [D1 and R2](storage.md), bind `DB` and `BUCKET` as required and
+  check the schema and object limits. Test writes only in an authorised
+  environment with disposable data.
+- For [Access](access.md), keep `run_worker_first = true`, set
+  `ACCESS_ISSUER` and `ACCESS_AUD` in the target environment and check
+  the policy on every hostname. Keep the asset directory private.
+  `dev` refuses local serving for a protected site. The ordinary
+  [PR preview](previews.md) uses its own routing and bindings and cannot
+  qualify a protected site.
+
+## Check the staged files
+
+Review the [generated indexes](api.md#inspect-the-build), including
+`llms-full.txt`, JSON-LD and OpenAPI. Look for private content, missing
+routes and incorrect origins. Check every required file before upload.
+
+```sh
+for file in llms.txt llms-full.txt sitemap.xml robots.txt _edda/routes.json \
+            _edda/openapi.json _edda/dom.min.js _edda/island.min.js _headers
+do
+  test -s &quot;$root/$file&quot;
+done
+cat &quot;$root/_headers&quot;
+```
+
+Keep the generated header rules or translate them into equivalent host
+settings. Check the **served** headers too.
+
+| Asset | Expected behaviour |
+| --- | --- |
+| `/assets/site.&lt;hash&gt;.css` | Immutable for one year. The name tracks CSS content. |
+| `/assets/site.css` | Revalidate with `no-cache` for dynamic HTML. Static-only builds omit this alias. |
+| `/_edda/dom.min.js`, `/_edda/island.min.js` | JavaScript MIME type and `no-cache` |
+| `/_edda/islands/*.wasm` | `application/wasm` and `no-cache`. The URL tracks the module names and can stay the same when code changes. |
+| `/llms.txt`, `/llms-full.txt` | Plain text with a five-minute public cache lifetime on public paths |
+
+## Smoke checks
+
+After approval for an isolated test deployment, publish the selected files
+with your host&#39;s deployment process. For a Worker, use the reviewed Wrangler
+configuration from this build and its matching bundle. Keep credentials
+in the deployment environment. Record the revision, host, deployment ID
+and target before testing.
+
+For a public home page with unchanged asset bytes, set `SITE_URL` to the
+approved origin without a trailing slash. Use the same `root` as above.
+These read-only checks use Python 3, Bash, curl and cmp to confirm every
+`/sitemap.xml` `&lt;loc&gt;` URL, `&lt;link rel=&quot;canonical&quot;&gt;`, JSON-LD document,
+discovery file and dynamic Edge route against the deployed hostname. A
+redirect, server error or byte difference needs investigation.
+
+```bash
+set -euo pipefail
+: &quot;${SITE_URL:?Set the approved test origin}&quot;
+: &quot;${stage:?Use the staging directory from preflight}&quot;
+: &quot;${root:?Use the asset root from the target build}&quot;
+python3 -I -B scripts/check-deployment.py &quot;$SITE_URL&quot; --static-dir &quot;$root&quot;
+for path in / /_edda/dom.min.js /_edda/routes.json
+do
+  file=${path#/}
+  http_code=$(curl -sS --max-time 15 -o &quot;$stage/response&quot; -w &#39;%{http_code}&#39; &quot;$SITE_URL$path&quot;)
+  test &quot;$http_code&quot; = 200
+  cmp &quot;$stage/response&quot; &quot;$root/${file:-index.html}&quot;
+done
+```
+
+1. Open a nested route, follow a cross-page fragment and check a missing
+   URL. Inspect CSS, JavaScript and WASM requests in the browser. Repeat
+   with a warm cache. Exercise the controls and islands your site uses.
+2. For the starter Worker, GET `/api/health` should return 200 and JSON
+   `{&quot;status&quot;:&quot;ok&quot;}`. On the static starter expect a missing path. For
+   dynamic pages check the rendered HTML, stylesheet, cache policy and a
+   known error response.
+3. Run the [Access checks](access.md#check-a-deployment) and
+   [storage checks](storage.md#run-the-isolated-example) that apply.
+   Confirm both allowed and denied outcomes. Keep credentials, identity
+   tokens and personal data out of the evidence.
+
+## Sign-off
+
+Keep the build receipt, revision, artifact checksums, configuration review
+and smoke results together. Record skipped checks and unresolved failures.
+Local tests demonstrate local behaviour. An isolated deployment qualifies
+only its own routes, bindings and environment. Obtain the service owner&#39;s
+approval for the production target, cost and rollback plan before release.
+Repeat the authorised read-only checks on that target and record acceptance
+separately. Remove temporary deployments and data when testing ends.
+
+## Rollback
+
+Stop promotion on a failed check. If traffic has switched, restore the
+previous static tree and headers or redeploy the previous Worker, server
+WASM, assets and matching settings together. Keep Access active. Recheck
+the affected URL, health and cache behaviour with a returning browser.
+Rolling back code leaves storage writes in place. Reconcile any partial
+writes and schema changes with the data owner before retrying.
+</pre>
+</dialog>
+<div id="bb-toast" role="status"></div>
+</body>
+</html>
