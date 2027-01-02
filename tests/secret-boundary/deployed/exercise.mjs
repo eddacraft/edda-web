@@ -55,6 +55,10 @@ async function probe(method, authorised, from) {
   });
   const body=await response.text();
   observe(response.url,JSON.stringify([...response.headers]),body);
+  if (!post && !authorised && response.status!==404) {
+    if ([502,503,504,530].includes(response.status)) throw Error("pending-"+response.status);
+    throw Error("unexpected-"+response.status);
+  }
   check(response.status===(authorised?403:404)&&body===(authorised?"Origin denied":""),"probe");
 }
 async function lane(engine, round, ready) {
@@ -135,12 +139,22 @@ let phase="configuration";
 try {
   check(configured===host&&/^[a-z0-9-]+\.trycloudflare\.com$/.test(host),"host");
   phase="public TLS and anonymous denial";
-  let up=false;
-  for(let i=0;i<30;i++){
+  let up=false, last;
+  const deadline=Date.now()+120000;
+  while(Date.now()<deadline){
     try {await probe("GET",false);up=true;break;}
-    catch(e){ if(e.message==="marker") throw e; await delay(1500); }
+    catch(e){
+      const code=e.cause?.code ?? e.message;
+      const reason=/^(pending-\d{3}|unexpected-\d{3}|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)$/.test(code)
+        ? code : "invalid readiness response or certificate";
+      if(last!==reason) console.log("ZJ-11 readiness",reason);
+      last=reason;
+      if(!/^(pending-|ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)/.test(reason)) throw e;
+      await delay(2500);
+    }
   }
   check(up,"timeout");
+  phase="anonymous POST";
   await probe("POST",false);
   phase="origin controls";
   await probe("POST",true);
