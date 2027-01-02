@@ -99,9 +99,28 @@ async function trial(name, round, ready) {
       const trusted = await bad.goto(origin + "/sign-in");
       check(trusted.status() === 200 && (await trusted.text()) === html, step);
       step = "hostname rejection";
+      // Settle the first navigation before testing a failing one.
+      await bad.waitForLoadState("networkidle");
       let rejected = false, reason = "";
       bad.on("requestfailed", req => { reason = req.failure()?.errorText || ""; });
-      try { await bad.goto(fronts[2] + "/"); }
+      try {
+        if (name === "webkit") {
+          // Keep the document alive while WebKit reports the network error.
+          // A standalone empty observer page has no application CSP or inputs.
+          const observer = await context.newPage();
+          const result = observer.waitForEvent("requestfailed", {
+            predicate: req => req.url() === fronts[2] + "/", timeout: 5000,
+          }).then(req => req.failure()?.errorText ?? "", () => "");
+          const loaded = await observer.evaluate(url =>
+            fetch(url, {mode:"no-cors"}).then(() => true, () => false), fronts[2] + "/");
+          reason = await result;
+          await observer.close();
+          if (!loaded && /certificate/i.test(reason)) rejected = true;
+          if (!rejected) console.error(id, name, "TLS observer", reason.slice(0, 120));
+        } else {
+          await bad.goto(fronts[2] + "/");
+        }
+      }
       catch (error) {
         reason += " " + error.message;
         rejected = /CERT_COMMON_NAME_INVALID|SSL_ERROR_BAD_CERT_DOMAIN|certificate/i.test(reason);

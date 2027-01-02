@@ -10,13 +10,10 @@ export function endpoints(name, round) {
 
 export async function proxy(dir, fronts, upstreams) {
   for (const file of ["access.log", "error.log"]) writeFileSync(dir + "/" + file, "");
-  // Keep the negative listener on a full TLS 1.2 handshake. Trusted listeners
-  // still negotiate the platform defaults. Cancellation never counts as denial.
   const blocks = fronts.map((url, i) => {
     const key = i === 2 ? "wrong" : "valid";
     return `server {
       listen ${new URL(url).host} ssl;
-      ${i === 2 ? "ssl_protocols TLSv1.2;" : ""}
       ssl_certificate ../${key}.pem;
       ssl_certificate_key ../${key}.key;
       location / {
