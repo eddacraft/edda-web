@@ -41,3 +41,4 @@ No build or runtime dependency on APS. No real credentials in tests.
 
 - [ADR-001](../docs/decisions/001-zero-js.md) accepted on 1 January 2027. ZJS-005 and ZJS-008 are authorised in parallel. ZJS-006 authorised on 2 January 2027. ZJS-007 authorised on 2 January 2027 for the isolated HTTPS trial with synthetic data.
 - ZJS-009 staging qualification authorised on 2 January 2027. ZJS-008 remains blocked on the private ABI.
+- ZJS-010 authorised 2 January 2027. Prefer zero-JS for credential handling. JavaScript remains optional for ordinary application functionality. ZJS-008 remains blocked.
