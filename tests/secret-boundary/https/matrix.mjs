@@ -94,6 +94,11 @@ async function trial(name, round, ready) {
     if (staged) {
       step = "hostname rejection";
       const bad = await context.newPage();
+      // Establish a committed document before testing a failing navigation.
+      step = "trusted control";
+      const trusted = await bad.goto(origin + "/sign-in");
+      check(trusted.status() === 200 && (await trusted.text()) === html, step);
+      step = "hostname rejection";
       let rejected = false, reason = "";
       bad.on("requestfailed", req => { reason = req.failure()?.errorText || ""; });
       try { await bad.goto(fronts[2] + "/"); }
@@ -191,7 +196,7 @@ async function trial(name, round, ready) {
 }
 
 let failed = false;
-for (const round of [1, 2]) {
+for (const round of (staged ? [1, 2, 3, 4] : [1, 2])) {
   const names = Object.keys(engines);
   let count = 0, release;
   const gate = new Promise(resolve => { release = resolve; });

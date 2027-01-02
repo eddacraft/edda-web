@@ -62,8 +62,16 @@ marker appeared in the inspected outputs. All four seeded streams and
 the missing-record control failed closed. The original direct trial also
 passed twice on all engines.
 
-This closes the disposable staging scope only. Before making a deployed
+This result covers the disposable staging scope only. Before making a deployed
 claim, repeat with the actual staging hostname, certificate chain, intended
 receiver and ingress configuration. Have a separate reader verify that
 the synthetic transaction reached each expected logging and tracing sink
 and that none retained the value. Missing sink access leaves that gate open.
+
+The [evidence repeat](https://github.com/eddacraft/edda-web/actions/runs/53239633288)
+failed ZJ-10A in WebKit round two with "Operation was cancelled".
+Cancellation does not count as certificate rejection. Require a successful
+navigation to the trusted document on the same page before moving to the
+wrong-host endpoint. Keep the explicit certificate error requirement and
+run four full parallel rounds per staging invocation. The current PR check
+is authoritative for this revision. Any failure reopens qualification.
