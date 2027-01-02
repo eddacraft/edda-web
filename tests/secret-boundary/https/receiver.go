@@ -38,7 +38,13 @@ func main() {
 	primary := must(net.Listen("tcp4", "127.0.0.1:0"))
 	sibling := must(net.Listen("tcp4", "127.0.0.1:0"))
 	origin := "https://" + primary.Addr().String()
+	if front := os.Getenv("ZJS_FRONT"); front != "" {
+		origin = front
+	}
 	other := "https://" + sibling.Addr().String()
+	if control := os.Getenv("ZJS_CONTROL"); control != "" {
+		other = control
+	}
 	cert := must(tls.LoadX509KeyPair("cert.pem", "key.pem"))
 	serve := func(l net.Listener, control bool) {
 		handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +60,11 @@ func main() {
 				w.WriteHeader(status)
 				io.WriteString(w, body)
 			}
-			if r.Host != l.Addr().String() || r.TLS == nil {
+			expected := origin
+			if control {
+				expected = other
+			}
+			if "https://"+r.Host != expected || r.TLS == nil {
 				reply(400, "Invalid")
 				return
 			}
@@ -120,6 +130,6 @@ func main() {
 	}
 	go serve(primary, false)
 	go serve(sibling, true)
-	fmt.Println(origin, other)
+	fmt.Println("https://"+primary.Addr().String(), "https://"+sibling.Addr().String())
 	in.Scan()
 }
