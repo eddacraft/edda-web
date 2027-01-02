@@ -3,8 +3,8 @@ import { once } from "node:events";
 import { readFileSync, writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
-export function endpoints(name) {
-  const base = 24170 + ["chromium", "firefox", "webkit"].indexOf(name) * 10;
+export function endpoints(name, round) {
+  const base = 24170 + 100 * round + ["chromium", "firefox", "webkit"].indexOf(name) * 10;
   return [0, 1, 2].map(n => "https://127.0.0.1:" + (base + n));
 }
 
@@ -17,7 +17,7 @@ export async function proxy(dir, fronts, upstreams) {
       ssl_certificate ../${key}.pem;
       ssl_certificate_key ../${key}.key;
       location / {
-        ${i === 2 ? "return 204;" : `
+        ${i === 2 ? "return 200 valid;" : `
         proxy_ssl_verify on;
         proxy_ssl_trusted_certificate ../ca.pem;
         proxy_ssl_name receiver.test;
