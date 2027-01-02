@@ -14,7 +14,8 @@ code can see a credential and what a cleanup claim actually covers.
 ## Success Criteria
 
 - [x] Record four reproducible feasibility outcomes with negative controls.
-- [ ] Verify a declared sensitive route from build through delivery before making a production claim.
+- [x] Exercise the closed form over isolated HTTPS on Chromium, Firefox and WebKit.
+- [ ] Verify the intended deployed origin and telemetry before making a production claim.
 
 ## Constraints
 

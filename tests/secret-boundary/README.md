@@ -87,3 +87,6 @@ All ten locked Blood dependencies verified. No live credentials or deployments.
 [Follow-up obligations and results](obligations.md) cover the JavaScript
 policy and the separate compiler experiment. The four-lane runner above
 does not include the blocked compiler gate.
+
+[ZJS-007 isolated HTTPS trial](https/README.md) covers two parallel rounds
+of Chromium, Firefox and WebKit. Its Go receiver is a test-only dependency.

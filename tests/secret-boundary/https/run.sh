@@ -7,6 +7,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 revision=$(git rev-parse HEAD)
 cli="$PWD/target/edda-web"
+"${BLOOD_BIN:-blood}" build -o "$cli"
 go version
 CGO_ENABLED=0 go build -trimpath -o "$tmp/receiver" "$root/receiver.go"
 digest=$(sha256sum "$tmp/receiver" | cut -d' ' -f1)
