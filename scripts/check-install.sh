@@ -46,6 +46,9 @@ python3 -I -B scripts/check-docs.py
 python3 -I -B tests/secret-boundary/release_test.py "$sdk/bin/edda-web" "$revision" \
     "$tmp/source/$name/tests/secret-boundary/site" "$sdk/tests/secret-boundary/site"
 blood pkg fetch --offline
+# Repeat the documented credential flow with both sets of packaged templates.
+EDDA_WEB_ROOT="$tmp/source/$name" bash "$tmp/source/$name/tests/secret-boundary/credentials.sh" "$sdk/bin/edda-web"
+bash tests/secret-boundary/credentials.sh "$sdk/bin/edda-web"
 cd "$tmp/consumer"
 test "$(edda-web --version)" = "edda-web $version"
 edda-web new release-check

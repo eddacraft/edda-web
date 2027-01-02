@@ -13,7 +13,12 @@ CGO_ENABLED=0 go build -trimpath -o "$tmp/receiver" "$root/receiver.go"
 digest=$(sha256sum "$tmp/receiver" | cut -d' ' -f1)
 echo "ZJ-08 revision=$revision receiver=$digest"
 "$cli" secret-release-report "$root/../site" "$revision" "$digest" > "$tmp/approval"
-tar -C "$root/.." -czf "$tmp/profile.tgz" site
+# Serve the actual starter. Preserve the independent approved reference above.
+"$cli" new "$tmp/login" --credentials
+(cd "$tmp/login" && "$cli" build && "$cli" verify)
+mv "$tmp/login/dist" "$tmp/site"
+diff -r --no-dereference "$root/../site" "$tmp/site"
+tar -C "$tmp" -czf "$tmp/profile.tgz" site
 for engine in chromium firefox webkit; do
   mkdir "$tmp/$engine"
   tar -xzf "$tmp/profile.tgz" -C "$tmp/$engine"
