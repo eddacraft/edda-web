@@ -1,4 +1,5 @@
 """Run the private, pinned comparison in disposable Linux scratch space."""
+import contextlib
 import hashlib
 import json
 import os
@@ -57,7 +58,8 @@ def compare(work):
     dist = ROOT / 'target/handbook/dist'
     if dist.resolve() != dist:
         raise ValueError('Expected a local handbook directory')
-    runpy.run_path(str(ROOT / 'scripts/build-handbook.py'))['verify_distribution'](dist)
+    with contextlib.redirect_stdout(sys.stderr):
+        runpy.run_path(str(ROOT / 'scripts/build-handbook.py'))['verify_distribution'](dist)
     tree = fingerprint(dist)
     revision = subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
