@@ -41,7 +41,7 @@ async function trial(name, round, ready) {
   const value = marker + "+&=%";
   const safe = text => !text.includes(marker);
   check(!safe("control:" + encodeURIComponent(value)), "scanner control");
-  const fronts = endpoints(name);
+  const fronts = endpoints(name, round);
   let stop;
   const server = spawn(join(tmp, "receiver"), [revision], { cwd: dir,
     env: staged ? { ZJS_FRONT: fronts[0], ZJS_CONTROL: fronts[1] } : {} });
@@ -69,6 +69,13 @@ async function trial(name, round, ready) {
     step = "TLS and request controls";
     const form = { "Content-Type": "application/x-www-form-urlencoded" };
     const ca = read(staged ? "../ca.pem" : "cert.pem");
+    if (staged) {
+      step = "independent hostname check";
+      const mismatch = await probe(fronts[2], ca, form, "x", 200, "valid")
+        .then(() => false, err => err.code === "ERR_TLS_CERT_ALTNAME_INVALID");
+      check(mismatch, step);
+      step = "TLS and request controls";
+    }
     await probe(origin, ca, form, "credential=x", 403, "Origin denied");
     await probe(origin, ca, { Origin: origin, "Content-Type": "text/plain" }, "x", 415, "Unsupported");
     await probe(origin, ca, { Origin: origin, ...form }, "x".repeat(513), 413, "Size");
@@ -87,10 +94,16 @@ async function trial(name, round, ready) {
     if (staged) {
       step = "hostname rejection";
       const bad = await context.newPage();
-      let rejected = false;
+      let rejected = false, reason = "";
+      bad.on("requestfailed", req => { reason = req.failure()?.errorText || ""; });
       try { await bad.goto(fronts[2] + "/"); }
       catch (error) {
-        rejected = /CERT_COMMON_NAME_INVALID|SSL_ERROR_BAD_CERT_DOMAIN|certificate|TLS|SSL/i.test(error.message);
+        reason += " " + error.message;
+        rejected = /CERT_COMMON_NAME_INVALID|SSL_ERROR_BAD_CERT_DOMAIN|certificate/i.test(reason);
+        if (!rejected) {
+          // Only this fixed, synthetic-free navigation can emit a diagnostic.
+          console.error(id, name, "negative TLS control", reason.split("\n")[0].slice(0, 160));
+        }
       }
       await bad.close();
       check(rejected, step);

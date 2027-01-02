@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 cd "$(git rev-parse --show-toplevel)"
 root="$PWD/tests/secret-boundary/https"
+node "$root/audit.test.mjs"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 revision=$(git rev-parse HEAD)
