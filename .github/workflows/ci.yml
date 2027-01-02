@@ -76,6 +76,8 @@ jobs:
           tests/node_modules/.bin/playwright-core install --with-deps firefox webkit
           node tests/browser.mjs firefox
           node tests/browser.mjs webkit
+      - name: Verify isolated HTTPS submission on three engines
+        run: bash tests/secret-boundary/https/run.sh
       - run: node js/edge_test.mjs
       - run: bash tests/access.sh
       - run: bash tests/external_workspace.sh --browser
