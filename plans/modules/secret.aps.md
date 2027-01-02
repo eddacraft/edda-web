@@ -103,3 +103,12 @@ skipped evidence leaves the corresponding obligation open.
 - **Verification mapping:** [ZJ-11](../../tests/secret-boundary/deployed/README.md)
 - **Authority:** Authorised 2 January 2027 for temporary staging only. No real users, production credentials or persistent routes.
 - **Evidence:** [Two successful deployments and readiness failures](../../tests/secret-boundary/deployed/README.md#final-qualification). Applies to temporary staging only.
+
+### ZJS-011: Persistent staging integration
+- **Status:** In Progress
+- **Dependencies:** ZJS-010
+- **Intent:** Qualify zero-JS edda-vault passphrase authentication on a persistent, dedicated staging origin using only synthetic vaults.
+- **Expected Outcome:** ZJ-12A through D pass. Local integration evidence cannot close deployment or observability obligations.
+- **Validation:** `bash tests/secret-boundary/https/stage.sh`
+- **Verification mapping:** [ZJ-12](../../tests/secret-boundary/vault.md)
+- **Authority:** Authorised on 2 January 2027 for isolated staging. No production data, remote access to user vaults or change to the local CLI contract.
