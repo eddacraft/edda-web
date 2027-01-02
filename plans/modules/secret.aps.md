@@ -71,11 +71,12 @@ skipped evidence leaves the corresponding obligation open.
 - **Evidence:** [ZJ-07](../../tests/secret-boundary/obligations.md#zj-07-results) and the mandatory source and SDK installation checks.
 
 ### ZJS-007: Isolated origin trial
-- **Status:** In Progress
+- **Status:** Complete: 2027-01-02
 - **Dependencies:** ZJS-006
 - **Intent:** Establish the actual boundary through a native receiver.
 - **Expected Outcome:** ZJ-08 passes on three browser engines with no JS adapter or telemetry exposure.
-- **Validation:** Verify the ZJS-006 package on an isolated HTTPS origin with a native receiver. Record acceptance, rejection, delivered headers, origin isolation, absence of service workers, CSRF rejection and synthetic marker checks across telemetry and outputs for Chromium, Firefox and WebKit. Keep ZJ-08 open for any missing evidence.
+- **Validation:** `bash tests/secret-boundary/https/run.sh`
+- **Evidence:** [ZJ-08 matrix, controls and scope](../../tests/secret-boundary/https/README.md). Qualification covers only the isolated trial with synthetic values.
 
 ### ZJS-008: Compiler and lifecycle research
 - **Status:** Blocked: private ABI still exports memory and runtime helpers
