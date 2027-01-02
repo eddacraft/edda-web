@@ -32,3 +32,38 @@ the foreign-origin control. The log observer runs after shutdown and
 checks method and status records. It has no production log access.
 Run `node tests/secret-boundary/https/audit.test.mjs` for the standalone
 observer controls. Diagnostics are limited to the pre-input certificate control and fixed test outcomes.
+
+## Observed evidence on 2 January 2027
+
+The [first attempt](https://github.com/eddacraft/edda-web/actions/runs/53238365856)
+failed ZJ-10A in WebKit round two. Five lanes passed. The original
+diagnostics could not distinguish an unexpected navigation outcome from
+an unrecognised error. No inference about browser acceptance is justified.
+Use distinct ports per round, a 200 response if the wrong host is reached,
+an independent Node check for ERR_TLS_CERT_ALTNAME_INVALID and explicit
+browser certificate errors. Preserve failures and never retry individual lanes.
+
+[Qualification run](https://github.com/eddacraft/edda-web/actions/runs/53238884987/job/164869255569)
+on d252154d69094ffe8464cc850147e1be0fe7c206f00394c9b5a91b8134e652d8
+used Nginx 1.24.0 and receiver SHA-256
+`e9c90e38095ddd0defbe0d36c6723ae5cde4b4bd60cc52114036262e3963bef9`.
+
+| Engine | Round 1 | Round 2 |
+| --- | --- | --- |
+| Chromium 158.0.8127.88 | Pass, 626 ms | Pass, 514 ms |
+| Firefox 162.0 | Pass, 824 ms | Pass, 718 ms |
+| WebKit 27.2 | Pass, 950 ms | Pass, 844 ms |
+
+ZJ-10A through E passed. Each three-form interval overlapped the other
+engines by at least 625 ms in round one and 514 ms in round two. These
+durations include automation. Each lane produced the expected six POST
+records (three HTTPS probes and three native submissions). No synthetic
+marker appeared in the inspected outputs. All four seeded streams and
+the missing-record control failed closed. The original direct trial also
+passed twice on all engines.
+
+This closes the disposable staging scope only. Before making a deployed
+claim, repeat with the actual staging hostname, certificate chain, intended
+receiver and ingress configuration. Have a separate reader verify that
+the synthetic transaction reached each expected logging and tracing sink
+and that none retained the value. Missing sink access leaves that gate open.
