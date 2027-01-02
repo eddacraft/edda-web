@@ -49,3 +49,10 @@ ZJ-12C@1 and D@1 remain open. The hosted CI runner used loopback and a
 test CA. A persistent service needs its own approved native origin,
 deployment and restart evidence, and read-only access to its log and
 trace destinations. No user vault or CLI was exposed to a network.
+
+## Closure decision
+
+On 2 January 2027 the operator closed ZJS-011 at the existing local
+integration evidence (A and B). C and D are deferred and unverified.
+This decision does not change their pass criteria, authorise a hosted
+unlock service or establish a production claim.

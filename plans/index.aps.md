@@ -44,3 +44,4 @@ No build or runtime dependency on APS. No real credentials in tests.
 - ZJS-009 staging qualification authorised on 2 January 2027. ZJS-008 remains blocked on the private ABI.
 - ZJS-010 authorised 2 January 2027. Prefer zero-JS for credential handling. JavaScript remains optional for ordinary application functionality. ZJS-008 remains blocked.
 - ZJS-011 authorised 2 January 2027 for edda-vault on persistent staging. Preserve the zero-JS credential profile and optional JavaScript elsewhere. ZJS-008 remains blocked.
+- On 2 January 2027 close ZJS-011 at local integration only. Defer persistent staging and authorise ZJS-012 for the framework. ZJS-008 remains blocked.
