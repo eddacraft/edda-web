@@ -78,3 +78,10 @@ mobile hardware.
   settings, generated sites, dependency caches and release archives.
 - Keep publication, preview approvals and production deployments separate
   from code review. See the [candidate assessment](docs/readiness.md).
+
+## Optional handbook comparison
+
+The existing handbook browser check remains required. The [advisory
+shadow](tests/handbook-shadow/README.md) compares it with an independently
+built Blood client in a disposable Linux environment. No private checkout
+or shadow tooling is needed to contribute.
