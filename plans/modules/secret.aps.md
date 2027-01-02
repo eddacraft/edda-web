@@ -85,3 +85,11 @@ skipped evidence leaves the corresponding obligation open.
 - **Expected Outcome:** ZJ-09 establishes compiler, authority and failure semantics independently of forms.
 - **Validation:** `node tests/secret-boundary/lifecycle.mjs`
 - **Blocker:** Blood 0.0.30 with wasm-ld 23.1.5 still exports memory, allocation, free and trap-pointer functions. Exit 2 is a failed ABI gate. Repeat with a supported private-memory link profile. No binary rewriting or trap-time erasure claim.
+
+### ZJS-009: Staging qualification
+- **Status:** In Progress
+- **Dependencies:** ZJS-007
+- **Intent:** Qualify the packaged sign-in route through a TLS reverse proxy with synthetic inputs only.
+- **Expected Outcome:** ZJ-10 passes twice in parallel on three engines with browser trust checks and independent log inspection. Record deployment-specific gaps separately.
+- **Validation:** `bash tests/secret-boundary/https/stage.sh`
+- **Evidence:** [Scope and acceptance criteria](../../tests/secret-boundary/https/staging.md). Authorised 2 January 2027. No production deployment.
