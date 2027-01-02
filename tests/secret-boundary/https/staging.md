@@ -75,3 +75,11 @@ navigation to the trusted document on the same page before moving to the
 wrong-host endpoint. Keep the explicit certificate error requirement and
 run four full parallel rounds per staging invocation. The current PR check
 is authoritative for this revision. Any failure reopens qualification.
+
+The deployed trial exposed further WebKit navigation cancellations in
+the local control. Restricting the wrong listener to TLS 1.2 did not
+resolve them and was reverted. For WebKit, use a separate empty observer
+page in the trusted context to request the wrong host without replacing
+the document. Require a failed browser fetch and a certificate-specific
+network event for the exact URL. Cancellation alone is still a failure.
+No change to the credential form, public deployment or trust settings.

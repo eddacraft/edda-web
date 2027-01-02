@@ -66,3 +66,26 @@ Secure, HttpOnly test cookie instead. Limit browser CONNECT requests to
 the assigned hostname on port 443 with no TLS interception. Node probes
 reject redirects. Read tunnel logs after stop and require a successful
 container listing to confirm removal.
+
+## Live staging evidence
+
+[First public deployment](https://github.com/eddacraft/edda-web/actions/runs/53256645230/job/164925963411)
+on 23b6c58, 2 January 2027. Go 1.26.11, Cloudflared 2025.11.1,
+OpenTelemetry Collector Contrib 0.139.0. Both image digests from this
+run are pinned for the repeat. The branch-only CI step runs after the
+ordinary build and direct HTTPS trial on a fresh hosted Ubuntu VM.
+
+| Engine | Round 1 | Round 2 |
+| --- | --- | --- |
+| Chromium 158.0.8127.88 | Pass, 862 ms | Pass, 720 ms |
+| Firefox 162.0 | Pass, 1086 ms | Pass, 1069 ms |
+| WebKit 27.2 | Pass, 1052 ms | Pass, 927 ms |
+
+ZJ-11A through D passed. Overlap was 862 and 719 ms. The two control
+requests plus twelve browser submissions produced 14 matching access,
+log and span records per sink, zero markers. Anonymous GET and POST
+returned 404. The hostname digest and receiver digest are in the job log.
+The tunnel, collector and temporary files were removed. The overall run
+failed the separate ZJ-10 WebKit control. Its cancellation is not evidence
+of certificate rejection. The earlier run 53256059978 stopped at that
+same control before deployment.

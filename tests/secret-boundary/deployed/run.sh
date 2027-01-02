@@ -54,8 +54,8 @@ mkdir out
 cp "$root/collector.yaml" collector.yaml
 docker run -d --name "$sink" --network host --user "$(id -u):$(id -g)" \
   -v "$tmp/out:/out" -v "$tmp/collector.yaml:/config.yaml:ro" \
-  otel/opentelemetry-collector-contrib:0.139.0 --config=/config.yaml
-docker run -d --name "$edge" --network host cloudflare/cloudflared:2025.11.1 \
+  otel/opentelemetry-collector-contrib:0.139.0@sha256:faf125d656fa47cea568b2f3b4494efd2525083bc75c1e96038bc23f05cd68fd --config=/config.yaml
+docker run -d --name "$edge" --network host cloudflare/cloudflared:2025.11.1@sha256:89ee50efb1e9cb2ae30281a8a404fed95eb8f02f0a972617526f8c5b417acae2 \
   tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:18419
 for attempt in {1..45}; do
   docker logs "$edge" >out/tunnel.log 2>&1
