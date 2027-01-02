@@ -71,7 +71,7 @@ skipped evidence leaves the corresponding obligation open.
 - **Evidence:** [ZJ-07](../../tests/secret-boundary/obligations.md#zj-07-results) and the mandatory source and SDK installation checks.
 
 ### ZJS-007: Isolated origin trial
-- **Status:** Ready
+- **Status:** In Progress
 - **Dependencies:** ZJS-006
 - **Intent:** Establish the actual boundary through a native receiver.
 - **Expected Outcome:** ZJ-08 passes on three browser engines with no JS adapter or telemetry exposure.
