@@ -9,6 +9,9 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 const [tmp, revision, digest, cli] = process.argv.slice(2);
+import { endpoints, proxy, audit } from "./proxy.mjs";
+const staged = process.argv[6] === "stage";
+const id = staged ? "ZJ-10" : "ZJ-08";
 const engines = { chromium, firefox, webkit };
 function check(condition, code) {
   if (!condition) throw Error(code);
@@ -38,15 +41,24 @@ async function trial(name, round, ready) {
   const value = marker + "+&=%";
   const safe = text => !text.includes(marker);
   check(!safe("control:" + encodeURIComponent(value)), "scanner control");
-  const server = spawn(join(tmp, "receiver"), [revision], { cwd: dir });
+  const fronts = endpoints(name);
+  let stop;
+  const server = spawn(join(tmp, "receiver"), [revision], { cwd: dir,
+    env: staged ? { ZJS_FRONT: fronts[0], ZJS_CONTROL: fronts[1] } : {} });
   const exit = once(server, "close");
   const stream = createInterface({ input: server.stdout });
   const telemetry = [];
-  server.stderr.on("data", part => telemetry.push(part.toString()));
+  let logs = "";
+  server.stderr.on("data", part => { logs += part; });
   let browser, step = "receiver";
   try {
     server.stdin.write(value + "\n");
-    const [origin, other] = (await once(stream, "line"))[0].split(" ");
+    const backends = (await once(stream, "line"))[0].split(" ");
+    if (staged) {
+      step = "proxy";
+      stop = await proxy(dir, fronts, backends);
+    }
+    const [origin, other] = staged ? fronts : backends;
     check(origin !== other && [origin, other].every(s => /^https:\/\/127\.0\.0\.1:\d+$/.test(s)), step);
     step = "release";
     const verified = execFileSync(cli, ["verify-secret-release", join(dir, "site"), revision,
@@ -56,17 +68,33 @@ async function trial(name, round, ready) {
     const csp = read("site/csp.txt").trimEnd();
     step = "TLS and request controls";
     const form = { "Content-Type": "application/x-www-form-urlencoded" };
-    const ca = read("cert.pem");
+    const ca = read(staged ? "../ca.pem" : "cert.pem");
     await probe(origin, ca, form, "credential=x", 403, "Origin denied");
     await probe(origin, ca, { Origin: origin, "Content-Type": "text/plain" }, "x", 415, "Unsupported");
     await probe(origin, ca, { Origin: origin, ...form }, "x".repeat(513), 413, "Size");
     step = "launch";
-    browser = await engines[name].launch(name === "chromium" ? {
-      executablePath: process.env.CHROME_BIN || "/usr/bin/google-chrome", chromiumSandbox: true,
-    } : {});
+    let context;
+    if (staged && name === "firefox") {
+      context = await firefox.launchPersistentContext(join(tmp, "ff" + round));
+      browser = context.browser();
+    } else {
+      browser = await engines[name].launch(name === "chromium" ? {
+        executablePath: process.env.CHROME_BIN || "/usr/bin/google-chrome", chromiumSandbox: true,
+      } : {});
+      context = await browser.newContext({ ignoreHTTPSErrors: !staged });
+    }
     const version = browser.version();
-    // Ephemeral self-signed certificate. Keep normal service worker behaviour.
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    if (staged) {
+      step = "hostname rejection";
+      const bad = await context.newPage();
+      let rejected = false;
+      try { await bad.goto(fronts[2] + "/"); }
+      catch (error) {
+        rejected = /CERT_COMMON_NAME_INVALID|SSL_ERROR_BAD_CERT_DOMAIN|certificate|TLS|SSL/i.test(error.message);
+      }
+      await bad.close();
+      check(rejected, step);
+    }
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     page.on("console", msg => telemetry.push(msg.text()));
@@ -122,19 +150,28 @@ async function trial(name, round, ready) {
     check(JSON.stringify(traffic) === JSON.stringify(expected), step);
     await browser.close();
     browser = null;
+    step = "proxy shutdown";
+    const diagnostic = stop ? await stop() : "";
+    stop = null;
     server.stdin.end();
     check((await exit)[0] === 0, "receiver exit");
+    if (staged) {
+      step = "independent log audit";
+      audit(dir, marker, logs, diagnostic);
+    }
     step = "telemetry";
+    telemetry.push(logs);
     telemetry.push(read("host"), readFileSync(join(tmp, "approval"), "utf8"));
     for (const file of readdirSync(join(dir, "site"))) telemetry.push(read("site/" + file));
     check(safe(telemetry.join("")), step);
-    console.log("ZJ-08", name, version, "round", round, "PASS 403/200/403 TLS+headers isolated SW=0 markers=0", end - start, "ms");
+    console.log(id, name, version, "round", round, "PASS 403/200/403 TLS+headers isolated SW=0 markers=0", end - start, "ms");
     return { start, end };
   } catch {
     // Never emit framework exceptions, URLs, submitted values or arbitrary output.
-    console.error("ZJ-08", name, "round", round, "FAIL", step);
+    console.error(id, name, "round", round, "FAIL", step);
     throw Error("trial failed");
   } finally {
+    if (stop) await stop().catch(() => {});
     if (server.exitCode === null) server.kill();
     if (browser) await browser.close();
   }
@@ -154,7 +191,7 @@ for (const round of [1, 2]) {
   clearTimeout(timeout);
   if (results.every(r => r.status === "fulfilled")) {
     const overlap = Math.min(...results.map(r => r.value.end)) - Math.max(...results.map(r => r.value.start));
-    console.log("ZJ-08 overlap", overlap, "ms");
+    console.log(id, "overlap", overlap, "ms");
     if (overlap <= 0) failed = true;
   }
   if (results.some(result => result.status !== "fulfilled")) failed = true;

@@ -78,6 +78,10 @@ jobs:
           node tests/browser.mjs webkit
       - name: Verify isolated HTTPS submission on three engines
         run: bash tests/secret-boundary/https/run.sh
+      - name: Qualify staged TLS and proxy logs across three engines
+        run: |
+          sudo apt-get install -y nginx libnss3-tools
+          bash tests/secret-boundary/https/stage.sh
       - run: node js/edge_test.mjs
       - run: bash tests/access.sh
       - run: bash tests/external_workspace.sh --browser
