@@ -96,3 +96,37 @@ distinguish DNS propagation from other readiness failures. Allow up to
 120 seconds for DNS, connection startup and transient gateway statuses
 only. Reject unexpected responses and certificate errors immediately.
 Never repeat an individual submission to turn a failure into a pass.
+
+## Final qualification
+
+[Attempt one](https://github.com/eddacraft/edda-web/actions/runs/53257794181/job/164929575407)
+on 452de024c6277419f1bf3b156a2cdf4c3adc84ad742968553a0f84449c3d52cf
+observed ENOTFOUND and then an unresolved readiness error before sign-in.
+The diagnostic does not establish whether the cause was the certificate
+or the gateway response. The 120-second limit controls when a new probe
+can start. An in-flight request and backoff can take another 14.5 seconds.
+Both failed readiness attempts removed their tunnels and temporary files.
+
+[Fresh deployment of the same revision](https://github.com/eddacraft/edda-web/actions/runs/53257794181/job/164931386835)
+passed all ZJ-11 rows and the full CI suite. The dedicated hostname SHA-256
+was 68a07944c1946bb455716a7b9e4f41ae04317155245ef3583333bb68ba5f991b.
+The receiver SHA-256 on both successful runs was
+f034d04a0d594a5c4f74c6cebced5ae105eb6f0a7c70d2cecf965b38f2ef182b.
+
+| Engine | Round 1 | Round 2 |
+| --- | --- | --- |
+| Chromium 158.0.8127.88 | Pass, 772 ms | Pass, 673 ms |
+| Firefox 162.0 | Pass, 893 ms | Pass, 901 ms |
+| WebKit 27.2 | Pass, 979 ms | Pass, 987 ms |
+
+Overlap was 772 and 673 ms. The observer running as nobody matched 14
+access records, 14 exported logs and 14 linked spans with no markers.
+All 12 local ZJ-10 lanes passed as well. These are test flow durations.
+Two successes in four public deployments qualify behaviour on the
+reachable hosts only. Do not infer availability or production readiness.
+
+For an authorised repeat use a fresh GitHub-hosted Ubuntu runner, Docker,
+Go 1.26 and the CI build and browser setup. Run the Validation command
+in APS immediately after the direct HTTPS step. The one-off PR invocation
+was removed after evidence capture. Ordinary CI keeps the full ZJ-10 gate.
+A new build, host or receiver needs fresh live evidence before qualification.
