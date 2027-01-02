@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add `edda-web new login --credentials` for a fixed, script-free sign-in
+  form. Blood checks the typed profile and the CLI verifies the final
+  HTML, policy and file inventory. See the [walkthrough](docs/credentials.md)
+  for native receiver and hosting requirements.
+
 - Keep the development server on loopback Host values and same-origin
   requests, and only serve files inside the static directory.
 - Keep build output inside `--out-dir`, including page files and JSON-LD

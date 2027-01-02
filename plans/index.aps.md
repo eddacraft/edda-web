@@ -17,6 +17,7 @@ code can see a credential and what a cleanup claim actually covers.
 - [x] Exercise the closed form over isolated HTTPS on Chromium, Firefox and WebKit.
 - [x] Qualify the synthetic native receiver and proxy logs on a disposable staging stack.
 - [x] Exercise a temporary public hostname and inspect final staging access logs, exported logs and traces.
+- [x] Compile, build and verify a zero-JS sign-in project from both packaged template sets.
 - [ ] Verify the intended deployed origin and telemetry before making a production claim.
 
 ## Constraints

@@ -30,3 +30,24 @@ with a successful unchanged site and require the rejected variant's name.
 The direct HTTPS matrix packages a freshly built starter after comparing
 it with the independently approved fixture. The proxy matrix retains its
 existing inputs. Neither test accesses a production system.
+
+## Results
+
+[CI evidence for ff855026](https://github.com/eddacraft/edda-web/actions/runs/53267713622/job/164960907092),
+2 January 2027. Blood 0.0.30. Independent static review passed before
+publication. All 111 workspace native tests passed.
+
+- **ZJ-13A@1 passed.** A new target produced the documented site. Force,
+  existing directories and overwriting a credential starter failed.
+  The ordinary starter remained usable.
+- **ZJ-13B@1 passed.** Each of `.Runtime`, `.Worker` and `.Custom` failed
+  with its own variant diagnostic. The restored example compiled.
+- **ZJ-13C@1 passed.** The two outputs matched the reviewed fixture. A
+  compiling runner that injected script, modified CSP, an extra script,
+  a linked output directory, dev reload and alternate build flags were
+  rejected. All 36 release controls passed. The fresh starter passed two
+  parallel rounds on Chromium 158, Firefox 162 and WebKit 27.2. The
+  unchanged staging fixture passed four rounds on the same engines.
+- **ZJ-13D@1 passed.** The native SDK CLI exercised the source templates
+  and installed templates separately with JavaScript tools blocked.
+  The example matched the generated source in both trials.
