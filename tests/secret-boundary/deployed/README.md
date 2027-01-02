@@ -89,3 +89,10 @@ The tunnel, collector and temporary files were removed. The overall run
 failed the separate ZJ-10 WebKit control. Its cancellation is not evidence
 of certificate rejection. The earlier run 53256059978 stopped at that
 same control before deployment.
+
+Run 53257197750 passed the local matrix but failed public readiness
+before exercising a credential. The first 45-second window did not
+distinguish DNS propagation from other readiness failures. Allow up to
+120 seconds for DNS, connection startup and transient gateway statuses
+only. Reject unexpected responses and certificate errors immediately.
+Never repeat an individual submission to turn a failure into a pass.

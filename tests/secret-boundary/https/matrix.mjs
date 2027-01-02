@@ -122,6 +122,7 @@ async function trial(name, round, ready) {
         }
       }
       catch (error) {
+        if (name === "webkit") throw error;
         reason += " " + error.message;
         rejected = /CERT_COMMON_NAME_INVALID|SSL_ERROR_BAD_CERT_DOMAIN|certificate/i.test(reason);
         if (!rejected) {

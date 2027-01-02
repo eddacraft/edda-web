@@ -75,7 +75,7 @@ echo "ZJ-11 dedicated hostname digest $(printf %s "$host" | sha256sum)"
 echo "$digest  receiver" | sha256sum -c -
 ./receiver <input >out/access.log 2>out/receiver.log &
 receiver=$!
-timeout 180 node "$root/exercise.mjs" "$host"
+timeout 280 node "$root/exercise.mjs" "$host"
 stop
 [[ $(docker inspect -f '{{.State.Running}}' "$edge") == false ]]
 docker logs "$edge" >out/tunnel.log 2>&1
