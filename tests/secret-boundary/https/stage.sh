@@ -33,7 +33,7 @@ done
 rm root.key
 openssl verify -CAfile ca.pem -verify_ip 127.0.0.1 valid.pem
 openssl verify -CAfile ca.pem -verify_hostname wrong.invalid wrong.pem
-for db in "$HOME/.pki/nssdb" "$HOME/.local/share/pki/nssdb" ff1 ff2; do
+for db in "$HOME/.pki/nssdb" "$HOME/.local/share/pki/nssdb" ff1 ff2 ff3 ff4; do
   mkdir -p "$db"
   certutil -N --empty-password -d "sql:$db"
   certutil -A -d "sql:$db" -n ZJS -t 'C,,' -i ca.pem
